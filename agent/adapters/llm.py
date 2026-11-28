@@ -7,14 +7,14 @@ from typing import Literal
 import httpx
 from pydantic import BaseModel, ConfigDict, ValidationError
 
-from agent.core.acceptance import asks_for_email, explicit_yes, normalize, opt_out
+from agent.core.acceptance import asks_for_email, asks_for_whatsapp, explicit_yes, normalize, opt_out
 from agent.core.idempotency import key
 from agent.runtime.limiter import AdaptiveLimiter
 
 
 class Observation(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    intent: Literal["unclear", "travel", "matching", "offer_requested", "channel", "accept", "decline", "question"]
+    intent: Literal["unclear", "travel", "matching", "offer_requested", "channel", "accept", "decline", "question", "program"]
     channel: Literal["voice", "email", "whatsapp", "none"]
     suppression: Literal["voice", "email", "whatsapp", "all", "none"]
     language: Literal["tr", "en", "mixed"]
@@ -33,9 +33,15 @@ def local(text, channel, language):
         ch = "whatsapp"
     if scope == "whatsapp" and asks_for_email(text):
         intent, ch = "channel", "email"
+    elif scope == "email" and asks_for_whatsapp(text):
+        intent, ch = "channel", "whatsapp"
     elif t in {"hayır", "hayir", "hayır, teşekkürler", "no", "no, thanks"} or any(
             p in t for p in ("ilgilenmiyorum", "istemiyorum", "don't want", "not interested", "no thanks")):
         intent = "decline"
+    elif (re.search(r"\b(?:program(?:me|[ıi]\w*)?|agenda|schedule)\b", t)
+          and not re.search(r"don't|do not|never|gönderme|paylaşma|yollama", t)
+          and re.search(r"\?|gönder|paylaş|incele|send|share|see the|yes to the|e-?mail (?:me )?the", t)):
+        intent = "program"
     elif any(p in t for p in ("uçak", "uçuş", "otel", "travel", "flight", "hotel")):
         intent = "travel"
     elif any(p in t for p in ("yatırımcı", "guarantee", "investor meeting")):
@@ -48,8 +54,13 @@ def local(text, channel, language):
         intent = "accept"
     else:
         intent = "unclear"
-    return Observation(intent=intent, channel=ch, suppression=scope or "none",
-                       language="en" if language.startswith("en") else "tr")
+    lang = "en" if language.startswith("en") else "tr"
+    for label, forms in (("tr", "türkçe|turkish"), ("en", "ingilizce|english")):
+        if re.search(rf"\b(?:{forms}) (?:devam edebilir miyiz|konuşabilir miyiz|devam edelim|lütfen|please)\b|"
+                     rf"\b(?:switch to|can we (?:speak|continue in)|let.s (?:speak|continue in)) (?:{forms})\b", t):
+            lang = label
+            break
+    return Observation(intent=intent, channel=ch, suppression=scope or "none", language=lang)
 
 
 INSTRUCTIONS = """Classify the synthetic customer message, in Turkish or English, given the last sales action.
@@ -77,7 +88,7 @@ class Perception:
 
     async def observe(self, text, channel, language, last_act):
         base = local(text, channel, language)
-        if channel == "email" and last_act in {"offer", "clarify"}:
+        if channel in {"whatsapp", "email"} and last_act in {"offer", "clarify"}:
             last_act = "confirm_order"
         reply = normalize(text)
         if reply in {"merhaba", "selam", "buyurun", "merhaba, buyurun", "hello", "hi"}:
@@ -89,10 +100,10 @@ class Perception:
             elif channel == "whatsapp" and last_act == "follow":
                 base.intent, base.channel = "channel", "email"
             return base
-        if self.http is None or base.suppression != "none" or base.intent == "decline":
+        if self.http is None or base.suppression != "none" or base.intent in {"decline", "program"} or base.language != language:
             return base
         fields = {"channel": channel, "language": language, "previous_action": last_act, "customer_message": text[:4000]}
-        cache_key = key("nlu-v2", self.model, "extract", json.dumps(fields, sort_keys=True))
+        cache_key = key("nlu-v3", self.model, "extract", json.dumps(fields, sort_keys=True))
         cached = self.store.db.execute("SELECT data FROM llm_cache WHERE key=?", (cache_key,)).fetchone()
         if cached:
             self.usage["cache_hits"] += 1

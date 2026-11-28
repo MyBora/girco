@@ -1,4 +1,5 @@
 from datetime import datetime
+from decimal import Decimal
 import re
 
 
@@ -18,12 +19,22 @@ def mentions_other_pass(text, tier_id):
     return any(f"pass_{name}" != tier_id for name in names)
 
 
-def campaign_for_founder(campaigns, lead, now):
-    """Use one eligible published code. The server computes the only quoted amount."""
-    for code in ("EARLY20", "USFOUNDER40"):
-        for c in campaigns:
-            if (c["code"] == code and lead.interested_tier in c["eligible_tiers"]
-                and datetime.fromisoformat(c["starts_at"]) <= now <= datetime.fromisoformat(c["ends_at"])
-                and (not c["eligible_residence_countries"] or lead.location.get("country") in c["eligible_residence_countries"])):
-                return code
-    return None
+def campaign_for_founder(campaigns, lead, now, unit_price):
+    """Rank published discounts for one ticket. Only the server quote is shown."""
+    price = Decimal(str(unit_price))
+    best_code, best_saving = None, Decimal(0)
+    for c in campaigns:
+        countries = c["eligible_residence_countries"]
+        if (lead.interested_tier not in c["eligible_tiers"] or countries and lead.location.get("country") not in countries
+                or not datetime.fromisoformat(c["starts_at"]) <= now <= datetime.fromisoformat(c["ends_at"])):
+            continue
+        value = Decimal(str(c["value"]))
+        if c["discount_type"] == "percentage":
+            saving = price * value / 100
+        elif c["discount_type"] == "fixed_usd":
+            saving = min(price, value)
+        else:
+            continue
+        if saving > best_saving:
+            best_code, best_saving = c["code"], saving
+    return best_code

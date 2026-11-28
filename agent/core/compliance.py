@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 import re
 
 from agent.core.acceptance import explicit_yes
-from agent.core.channels import message
+from agent.core.channels import message, offer_channel
 from agent.core.crm import advance_stage, valid_activity
 from agent.core.models import Lead, Quote
 from agent.core.offers import REVIEW_TIERS, TICKET_NAMES, serves
@@ -50,6 +50,7 @@ class Context:
     quote: Quote | None = None
     dev_helper: bool = False
     expected_kind: str = "dev"
+    agenda: list[dict] = field(default_factory=list)
 
 
 def path_id(value):
@@ -61,6 +62,12 @@ def channel_allowed(ctx, channel):
     p = ctx.lead.permissions
     return (channel in {"voice", "whatsapp", "email"} and getattr(p, channel)
             and not p.opted_out_all and not {"all", channel}.intersection(ctx.state.get("dnc", [])))
+
+
+def can_start_journey(lead, dnc):
+    p = lead.permissions
+    # A previously recorded stop never initiates a new cold call on another channel.
+    return serves(lead) and not dnc and p.voice and not p.opted_out_all and (p.whatsapp or p.email)
 
 
 def eligibility_state(ctx):
@@ -116,25 +123,31 @@ def authorize(action, body, ctx, *, replay_confirm=False):
         require(channel_allowed(ctx, channel), "Channel suppressed")
     if action == "message":
         require(channel in {"whatsapp", "email"} and s["touches"] < 3, "Follow-up limit or channel")
+        require(isinstance(body.get("text"), str) and 0 < len(body["text"]) <= 4000, "Invalid message length")
         require(body.get("thread_id") == s.get("threads", {}).get(channel), "Unverified conversation thread")
         if "in_reply_to" in body:
-            require(body["in_reply_to"] == s.get("reply_to"), "Unverified reply reference")
+            require(body["in_reply_to"] == s.get("reply_to") and channel == s.get("reply_channel", "email")
+                    and body.get("thread_id"), "Unverified reply reference")
         if "subject" in body:
             name = TICKET_NAMES[s.get("tier", "pass_founder")]
             require(channel == "email" and body["subject"] in {"Your Istanbul event quote", "İstanbul etkinliği teklifiniz",
+                    "Istanbul event program", "İstanbul etkinlik programı",
                     name + " application", name + " başvurunuz"}, "Unverified subject")
     if action in {"turn", "message"}:
         act = s.get("act")
-        if act in {"student_requested", "student_documents", "student_rejected", "investor_requested", "investor_rejected"}:
+        if act in {"student_requested", "student_documents", "student_rejected", "investor_requested", "investor_rejected",
+                   "student_requested_here", "student_documents_here", "investor_requested_here"}:
             allowed = {"rejected"} if act.endswith("_rejected") else {"requested", "approved"}
             require(action == "message" and lead.interested_tier == "pass_" + act.split("_")[0],
                     "Invalid eligibility notice")
             if eligibility_state(ctx) not in allowed:
                 raise EligibilityChanged("Eligibility notice no longer current")
         else:
-            require(act in {"open", "travel", "matching", "fit", "follow", "offer", "clarify"}, "Unknown template")
+            require(act in {"open", "travel", "matching", "fit", "follow", "offer", "clarify", "program"}, "Unknown template")
+        if act == "program":
+            require(s.get("program_channel") == channel and s.get("program_source"), "Missing program request")
         require(body["text"] == message(act, s["language"], ctx.quote, s.get("discussed", []), s.get("copy_version", 1),
-                                        tier_id=s.get("tier", "pass_founder")),
+                                        tier_id=s.get("tier", "pass_founder"), agenda=ctx.agenda),
                 "Unverified outgoing text")
         if act in {"offer", "clarify"}:
             require(ctx.quote and ctx.quote.lead_id == lead.id and ctx.quote.valid(ctx.now, ctx.version), "Stale price")
@@ -146,7 +159,7 @@ def authorize(action, body, ctx, *, replay_confirm=False):
     if action in {"eligibility", "quote"}:
         require(body.get("tier_id") == s.get("tier") == lead.interested_tier
                 and s.get("interest") and not s.get("open_issue")
-                and channel_allowed(ctx, "email" if s.get("wa") else s.get("offer_channel", "whatsapp")), "Offer gate")
+                and channel_allowed(ctx, offer_channel(s)), "Offer gate")
     if action == "eligibility":
         require(lead.interested_tier in REVIEW_TIERS and body == {"lead_id": lead.id, "tier_id": lead.interested_tier}
                 and not s.get("eligibility_id"), "Invalid eligibility application")
@@ -162,7 +175,7 @@ def authorize(action, body, ctx, *, replay_confirm=False):
         q = ctx.quote
         if q and not booked_replay:
             check_budget(q, lead)
-        require(channel_allowed(ctx, "email"), "Consent withdrawn during checkout")
+        require(channel_allowed(ctx, s.get("closing_channel", "email")), "Consent withdrawn during checkout")
         require(q and q.lead_id == lead.id and q.tier_id == s.get("tier", "pass_founder") and q.quantity == 1
                 and (q.valid(ctx.now, ctx.version) or booked_replay)
                 and q.quote_id == body["quote_id"] == s.get("asked_quote")

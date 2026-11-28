@@ -55,10 +55,12 @@ def current_customer_answer(history, message_id, prompt=None):
     if prompt is not None:
         outgoing = prompt.get("message_id")
         thread = prompt.get("thread_id")
-        if not outgoing or not thread or event.get("thread_id") != thread or event.get("channel") != "email":
+        channel = prompt.get("channel", "email")
+        if (not outgoing or not thread or channel not in {"email", "whatsapp"}
+                or event.get("thread_id") != thread or event.get("channel") != channel):
             return False
         refs = {v for v in (answer.get("in_reply_to"), event.get("in_reply_to")) if v}
-        queued = [e for e in history if e.get("thread_id") == thread and e.get("channel") == "email"
+        queued = [e for e in history if e.get("thread_id") == thread and e.get("channel") == channel
                   and e.get("event_type") == "message.queued"]
         def outbound_id(e):
             return e.get("message_id") or (e.get("message") or {}).get("message_id")

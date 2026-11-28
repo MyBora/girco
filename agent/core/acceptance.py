@@ -25,6 +25,19 @@ def asks_for_email(text):
                           r"\b(?:send (?:it|the quote|me the quote) (?:by|via) e-?mail|e-?mail me instead)\b", t))
 
 
+def asks_for_whatsapp(text):
+    t = normalize(text)
+    if opt_out(t, "whatsapp") in {"whatsapp", "all"}:
+        return False
+    return bool(re.search(r"\b(?:sadece|yalnızca|only|just) (?:on |via )?whatsapp\b|\bwhatsapp only\b|"
+                          r"\b(?:whatsapp(?:['’]?(?:tan|ta)| üzerinden)?|buradan) (?:gönder|paylaş|yolla)|"
+                          r"\bsend (?:it|the quote|me the quote) (?:here|(?:on|via) whatsapp)\b", t))
+
+
+def whatsapp_only(text):
+    return bool(re.search(r"\b(?:sadece|yalnızca|only|just) (?:on |via )?whatsapp\b|\bwhatsapp only\b", normalize(text)))
+
+
 def opt_out(text, channel):
     t = normalize(text).replace("’", "'")
     if re.search(r"stop contacting|do not contact|don't contact|leave me alone|do not reach out|remove me|"
