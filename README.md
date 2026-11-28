@@ -6,6 +6,8 @@ Girişimciler Global Connect hackathonu için outbound satış ajanı. Ajan, org
 
 ## Belgeler
 
+Projeyi devralan ekip üyesi [güncel durum ve devir belgesinden](docs/devir/DEVIR.md) başlayabilir. [Yeni ajana gönderilecek prompt](docs/devir/sonraki-ajana-prompt.txt)
+
 | Belge | İçerik |
 |---|---|
 | [docs/07-uygulama-spesifikasyonu.md](docs/07-uygulama-spesifikasyonu.md) | **Başlangıç noktası.** Kesinleşmiş kararlar, modüller, akışlar, invariantlar, bilinmeyenler, iş paketleri |

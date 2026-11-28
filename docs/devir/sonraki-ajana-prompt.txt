@@ -1,0 +1,10 @@
+MyBora/girco deposundaki Global Connect satış ajanını devralıyorsun. GitHub’da feat/m2 dalını aç. Önce AGENTS.md ve docs/devir/DEVIR.md dosyalarını oku. Devir belgesindeki iddiaları docs/07-uygulama-spesifikasyonu.md, çalışan kod ve eval/rounds/persona-review/rapor.md ile karşılaştır. Erişimin varsa yerel pytest ve 100 persona karşılaştırmasını çalıştır.
+
+İlk yanıtının başında incelediğin commit’i belirt. Ardından dört soruyu kısaca yanıtla.
+
+1. Bir Founder satışının hangi müşteri sözü ve hangi sunucu kaydıyla tamamlandığını anlat.
+2. Yerel test ve persona sonuçlarını, gerçek GPT-6 Luna ölçümünü ve organizatörün sandbox’ında henüz doğrulanacakları ayır. 94/100’ün neyi ölçtüğünü ve altı açık vakanın nedenini açıkla.
+3. Finali en çok riske atan iki konuyu belirle. Devirdeki önerileri otomatik kabul etme. En az bir mimari kararı kendi gözünden sorgula ve görüşünü değiştirecek kanıtı belirt.
+4. Kendi seçtiğin ilk işi, dokunacağın dosyaları ve başarılı sayacağın testi yaz. Çalıştıramadığın bir kontrol varsa bunu açıkça belirt.
+
+Model bütçesini koru. Canlı sandbox için ekibin açık iznini bekle. Anahtarlar yalnızca yerel .env’de kalmalı. Çalışmanı test edip küçük commit’lerle çalışma dalına push’la. PR açmadan önce ekibe sor ve main’e merge etme.
