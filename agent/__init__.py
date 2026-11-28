@@ -1,0 +1,1 @@
+"""Global Connect sales agent."""
