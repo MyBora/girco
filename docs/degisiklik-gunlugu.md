@@ -13,6 +13,10 @@
 - Karar: korundu / geri alındı
 -->
 
+## 28 Kasım 2026 · Community Pass
+
+Community bileti için yerel ses, WhatsApp, e-posta ve doğrulanmış sipariş akışı eklendi. Yazılı teklifte sunucunun tutarı kullanılıyor. Bilet tercihi değişirse ekip için görev açılıyor. p028 ve p075 geçti, kalan 98 vakanın sonuçları korundu. [Ölçüm](../eval/rounds/community-mock/rapor.md)
+
 ## 28 Kasım 2026 · Gizli koşuda Founder siparişi
 
 Önceki işçi gizli koşuyu başlarken reddediyordu. Açıkça seçilen gizli kipte dev yardımcısı kapalı kalıyor ve işçi eşleşen sunucu onayını bekliyor. Yerel testte kayıp confirm yanıtı ve yeniden başlatma sonrasında tek sipariş oluştu. 100 personanın sonuçları kayıtlı referansla eşleşti. [Koşu raporu](../eval/rounds/hidden-mock/rapor.md)

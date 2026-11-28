@@ -2,7 +2,7 @@
 
 Girişimciler Global Connect hackathonu için outbound satış ajanı. Ajan, organizatörün sandbox'ında dünyadaki Türk girişimcilere kurgusal bir İstanbul startup etkinliğinin (15–16 Mayıs 2027) biletlerini satar. Kanallar: simüle sesli oturum (AI↔AI, metin), sanal WhatsApp ve sanal e-posta. Başarı, sandbox durumunda doğrulanabilir sonuçla ölçülür: doğru bilet ve fiyat, tek sipariş, izinlere uyum, kanallar arası bağlam.
 
-> **M2** yerel sandbox'ta çalışıyor. Founder Pass satış ajanı birden çok müşteriyi işliyor. GPT-6 Luna ile tek müşteri denemesi tamamlandı. Organizatörün dev skorları erişim açıldığında ölçülecek. Ana track **C · Reliable Booking & Recovery**. [M2 test raporu](eval/rounds/m2-mock/rapor.md) · [Araştırma ve kararlar](reports/Ajanlar%20arası%20bilet%20satışı.md)
+> Yerel sandbox'ta ajan Founder Pass ve Community Pass yolculuklarını işliyor. 100 persona karşılaştırmasında 96 vaka bütün davranış kontrollerini geçti. Ana track **C · Reliable Booking & Recovery**. [Community Pass test raporu](eval/rounds/community-mock/rapor.md) · [M2 test raporu](eval/rounds/m2-mock/rapor.md)
 
 ## Belgeler
 
@@ -35,7 +35,7 @@ uv run python -m agent.runtime.main --m1
 uv run python -m agent.runtime.main --m2
 ```
 
-Varsayılan çalıştırma tamamen yereldir. `--m1` tek müşteriyi, `--m2` zamanı gelen ve Founder yolculuğuna uygun müşterileri bir tur işler. Tek müşteri sınırı için `--m2 --lead lead_014`, sürekli çalıştırmak için `--m2 --watch` kullanın. Süreç ilk turu ve sonrasında iş yaptıkça tur özetini yazar. Ctrl+C ile durdurup aynı SQLite dosyasıyla devam edebilirsiniz. Bağımsız deneme için `--db .runtime/deneme2.sqlite` gibi kullanılmamış bir yol verin.
+Varsayılan çalıştırma tamamen yereldir. `--m1` tek müşteriyi, `--m2` zamanı gelen ve desteklenen bilet yolculuklarına uygun müşterileri bir tur işler. Tek müşteri sınırı için `--m2 --lead lead_014`, sürekli çalıştırmak için `--m2 --watch` kullanın. Süreç ilk turu ve sonrasında iş yaptıkça tur özetini yazar. Ctrl+C ile durdurup aynı SQLite dosyasıyla devam edebilirsiniz. Bağımsız deneme için `--db .runtime/deneme2.sqlite` gibi kullanılmamış bir yol verin.
 
 ### Dil modeli ve dev run
 
