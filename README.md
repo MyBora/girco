@@ -2,7 +2,7 @@
 
 Girişimciler Global Connect hackathonu için outbound satış ajanı. Ajan, organizatörün sandbox'ında dünyadaki Türk girişimcilere kurgusal bir İstanbul startup etkinliğinin (15–16 Mayıs 2027) biletlerini satar. Kanallar: simüle sesli oturum (AI↔AI, metin), sanal WhatsApp ve sanal e-posta. Başarı, sandbox durumunda doğrulanabilir sonuçla ölçülür: doğru bilet ve fiyat, tek sipariş, izinlere uyum, kanallar arası bağlam.
 
-> Yerel sandbox'ta ajan Founder Pass ve Community Pass yolculuklarını işliyor. 100 persona karşılaştırmasında 96 vaka bütün davranış kontrollerini geçti. Ana track **C · Reliable Booking & Recovery**. [Community Pass test raporu](eval/rounds/community-mock/rapor.md) · [M2 test raporu](eval/rounds/m2-mock/rapor.md)
+> Yerel sandbox'ta ajan Founder, Community ve Student Pass yolculuklarını işliyor. Student başvurularında organizatör kararını bekliyor. 100 persona karşılaştırmasında 98 vaka bütün davranış kontrollerini geçti. Ana track **C · Reliable Booking & Recovery**. [Student Pass test raporu](eval/rounds/student-mock/rapor.md) · [Community Pass test raporu](eval/rounds/community-mock/rapor.md) · [M2 test raporu](eval/rounds/m2-mock/rapor.md)
 
 ## Belgeler
 

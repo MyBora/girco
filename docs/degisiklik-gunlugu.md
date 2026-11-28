@@ -13,6 +13,10 @@
 - Karar: korundu / geri alındı
 -->
 
+## 28 Kasım 2026 · Student Pass
+
+Student Pass başvurusu teklif kapısına bağlandı. CRM eksik belgeyi, bekleyen başvuruyu, organizatör kararını ve onay bekleyen sipariş makbuzunu kaydediyor. Güncel teklif için ayrıca müşteri kabulü ve sunucu onay kaydı gerekiyor. Yerel karşılaştırmada p018 ve p047 geçti. Önceki 96 başarılı vaka korundu, 100 persona koşusundaki sipariş sayısı 21 kaldı. [Ölçüm](../eval/rounds/student-mock/rapor.md)
+
 ## 28 Kasım 2026 · Community Pass
 
 Community bileti için yerel ses, WhatsApp, e-posta ve doğrulanmış sipariş akışı eklendi. Yazılı teklifte sunucunun tutarı kullanılıyor. Bilet tercihi değişirse ekip için görev açılıyor. p028 ve p075 geçti, kalan 98 vakanın sonuçları korundu. [Ölçüm](../eval/rounds/community-mock/rapor.md)
