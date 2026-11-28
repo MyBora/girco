@@ -9,6 +9,7 @@ from string import Template
 
 from agent.config import ROOT
 from agent.runtime.event_loop import inbound
+from agent.runtime import learning
 
 
 def status(profile, state, suppressed, initial):
@@ -54,7 +55,50 @@ def timeline(db, run):
     return history
 
 
-def card(lid, profile, state, blocked, label, events):
+def travel_panel(db, run):
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='travel_trials'").fetchone():
+        return "", {}
+    cohorts = defaultdict(list)
+    notes = {}
+    rows = db.execute("""SELECT lead,tier,language,turn_no,phase,arm,question,sent_text,reply,outcome
+        FROM travel_trials WHERE run=? ORDER BY rowid""", (run,))
+    for lead, tier, lang, turn, phase, arm, question, sent, reply, outcome in rows:
+        cohorts[tier, lang, turn].append((phase, arm, outcome))
+        fields = {"Aşama": learning.PHASES[phase], "Atanan yanıt": learning.ARMS[arm], "Müşterinin sorusu": question,
+                  "Dayanak": "Etkinlik SSS · Seyahat ve otel dahil mi?",
+                  "Gönderilen metin": sent, "Sonraki müşteri sözü": reply,
+                  "Gözlenen sonuç": learning.OUTCOMES.get(outcome, "Yanıt kaydı yok")}
+        notes[lead] = "<h3>Seyahat itirazı · tur " + str(int(turn)) + "</h3><dl>" + "".join(
+            f"<div><dt>{k}</dt><dd>{escape(v)}</dd></div>" for k, v in fields.items() if v) + "</dl>"
+    if not cohorts:
+        return "", notes
+    parts = ["<section><h2>Seyahat itirazı deneyi · v1</h2><p>Otel giderini bir örnekle açıklamak, "
+             "hemen sonraki turda açık teklif talebini artırıyor mu? Her çiftte bir müşteri her yanıtı alır. "
+             "Karar sekiz çiftin yanıtı tamamlandığında verilir.</p>"]
+    for (tier, lang, turn), trials in sorted(cohorts.items()):
+        phase, selected = learning.next_phase(trials)
+        decision = learning.PHASES[phase]
+        if phase == "selected":
+            decision += " · Sonraki müşteri için " + learning.ARMS[selected]
+            if selected == "standard":
+                decision += " · Adayın üstünlük ve olumsuz yanıt koşulları birlikte sağlanmadı."
+        parts.append(f"<h3>{escape(tier)} · {escape(lang)} · Tur {int(turn)}</h3><p>{decision}</p>")
+        for arm, name in learning.ARMS.items():
+            counts = Counter(r for p, a, r in trials if p == "pilot" and a == arm)
+            missing = counts[None] + counts["missing"]
+            received = sum(counts.values()) - missing
+            parts.append(f"<p><b>{name}</b> · Açık teklif talebi {counts['quote']}/{received} yanıt"
+                         f" · Seyahat tekrarı {counts['repeat']} · Ret {counts['decline']} · İletişimden çıkış "
+                         f"{counts['optout']} · Yanıt kaydı eksik {missing}</p>")
+        later = Counter(r for p, _, r in trials if p == "selected")
+        if later:
+            parts.append(f"<p>Karardan sonraki {sum(later.values())} atamada açık teklif talebi {later['quote']}, "
+                         f"ret {later['decline']}, iletişimden çıkış {later['optout']}, "
+                         f"yanıt kaydı eksik {later[None] + later['missing']}.</p>")
+    return "".join(parts) + "</section>", notes
+
+
+def card(lid, profile, state, blocked, label, events, trial):
     permissions = profile["permissions"]
     allowed = [name for name in ("voice", "whatsapp", "email")
                if permissions[name] and name not in blocked and "all" not in blocked and not permissions["opted_out_all"]]
@@ -71,7 +115,7 @@ def card(lid, profile, state, blocked, label, events):
             f'<summary><span><strong>{escape(profile["name"])}</strong><small>{escape(lid)}</small></span>'
             f'<span class="next">{escape(profile.get("next_action") or "Sonraki adım kaydedilmedi")}</span>'
             f'<span class="status">{escape(label)}</span></summary><section><dl>{fields}</dl>'
-            f'<h3>Görüşme geçmişi</h3><ol>{entries}</ol>'
+            f'{trial}<h3>Görüşme geçmişi</h3><ol>{entries}</ol>'
             + ("" if entries else "<p>Bu çalıştırmada görüşme kaydı yok.</p>") + "</section></details>")
 
 
@@ -83,6 +127,7 @@ def render(db, run=None):
         raise ValueError("Çalıştırmayı --run ile seçin. Kayıtlar: " + ", ".join(runs))
     env, clock = runs[run]
     history = timeline(db, run)
+    panel, trials = travel_panel(db, run)
     dnc = defaultdict(set)
     for lead, channel in db.execute("SELECT lead,channel FROM dnc WHERE run=?", (run,)):
         dnc[lead].add(channel)
@@ -95,11 +140,11 @@ def render(db, run=None):
         label = status(profile, state, dnc[lid], initial)
         counts[label] += 1
         priority = {"İnsana devir": 0, "Yanıt veya onay bekliyor": 1, "Akış sürüyor": 2}.get(label, 3)
-        cards.append((priority, lid, card(lid, profile, state, dnc[lid], label, history[lid])))
+        cards.append((priority, lid, card(lid, profile, state, dnc[lid], label, history[lid], trials.get(lid, ""))))
     pending, = db.execute("SELECT COUNT(*) FROM crm_records WHERE run=? AND synced=0", (run,)).fetchone()
     html = Template(Path(__file__).with_suffix(".html").read_text(encoding="utf8"))
     return html.substitute(run=escape(run), env=escape(env), clock=escape(clock), sales=counts["Bu çalıştırmada satış"],
-                           handoffs=counts["İnsana devir"], pending=pending,
+                           handoffs=counts["İnsana devir"], pending=pending, travel_panel=panel,
                            options="".join(f"<option>{escape(k)}</option>" for k in sorted(counts)),
                            cards="".join(v for _, _, v in sorted(cards)))
 

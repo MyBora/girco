@@ -31,7 +31,8 @@ async def execute(args, db):
         raise ValueError("M1 implements the OpenAI structured-output adapter; set LLM_PROVIDER=openai.")
     model = Perception(db, cfg.model, cfg.llm_key.get_secret_value() if use_model else "")
     api = Sandbox(cfg.sandbox_key.get_secret_value() if live else "mock",
-                  db, transport=world.transport if world else None, expected_kind=expected_kind)
+                  db, transport=world.transport if world else None, expected_kind=expected_kind,
+                  travel_pilot=args.travel_pilot)
     try:
         run, leads, tickets, campaigns = await bootstrap(api)
         result = {"environment": api.environment, "run_id": api.run, "kind": run["kind"],
@@ -92,9 +93,13 @@ def main():
     target.add_argument("--live-hidden", action="store_true", help="Connect to an authorized hidden run without dev helpers.")
     parser.add_argument("--with-llm", action="store_true", help="Use the configured paid model even with the offline sandbox.")
     parser.add_argument("--db", type=Path)
+    parser.add_argument("--travel-pilot", action="store_true",
+                        help="Enable the approved hotel-answer comparison for new journeys in an authorized dev run. Mock enables it by default.")
     parser.add_argument("--evaluate", nargs="?", const="milestone", choices=("milestone", "all", *OPEN_SCENARIOS),
                         help="Score the milestone, one named open scenario, or all open scenarios in an authorized dev run.")
     args = parser.parse_args()
+    if args.travel_pilot and (args.live_hidden or args.check):
+        parser.error("--travel-pilot requires a mock or dev journey")
     if args.watch and (not args.m2 or args.evaluate):
         parser.error("--watch requires --m2 without --evaluate")
     if args.evaluate and (args.check or not args.live_dev):

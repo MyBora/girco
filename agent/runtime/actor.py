@@ -17,6 +17,7 @@ from agent.core.offers import (REVIEW_TIERS, TICKET_NAMES, better_quoted_campaig
                                mentions_other_pass, requested_quantity, serves)
 from agent.runtime.event_loop import collect, current_customer_answer, customer_inbound
 from agent.runtime.crm import publish
+from agent.runtime import learning
 
 
 async def pages(api, route, **params):
@@ -70,7 +71,8 @@ class Journey:
         self.lead_id = lead.id
         s = api.store.state(api.run, lead.id) or dict(stage="start", turns=0, touches=0, dnc=[],
                 language=lead.preferred_language, tier=lead.interested_tier, round=0, threads={}, observed=[],
-                known=lead.details or {}, lead_market=lead.lead_market, copy_version=3)
+                known=lead.details or {}, lead_market=lead.lead_market, copy_version=3,
+                travel_pilot=api.travel_pilot and run["kind"] == "dev")
         self.ctx = Context(lead, run["kind"], datetime.fromisoformat(run["clock"]["now"]),
                            run["business_version"], s, Quote.model_validate(s["quote"]) if s.get("quote") else None,
                            dev_helper=helper and api.expected_kind == "dev", expected_kind=api.expected_kind,
@@ -256,12 +258,23 @@ class Journey:
                           offer_channel=requested, closing_channel="whatsapp" if direct_wa else "email")
                 break
             act = {"travel": "travel", "matching": "matching", "program": "program"}.get(obs.intent, "fit" if s["turns"] else "open")
+            hotel_inquiry = (s.get("travel_pilot") and self.api.travel_pilot and self.ctx.run_kind == "dev"
+                             and learning.hotel_question(turn["text"]))
+            if hotel_inquiry and obs.intent in {"unclear", "question"}:
+                act = "travel"
             if act == "program":
                 s.update(program_source=s["session_id"] + "-" + str(s["turns"]), program_channel="voice")
-            if obs.intent in {"travel", "matching"}:
-                s["discussed"] = sorted(set(s.get("discussed", [])) | {obs.intent})
+            if act in {"travel", "matching"}:
+                s["discussed"] = sorted(set(s.get("discussed", [])) | {act})
             s["repeat"] = s.get("repeat", 0) + 1 if s.get("act") == act else 0
             s["act"] = act
+            turn_no = s["turns"] + 1
+            if act == "travel" and hotel_inquiry and not s.get("travel_trial"):
+                cohort = (self.api.run, s["tier"], s["language"], turn_no)
+                assignment = learning.assign(self.api.store.db, cohort, self.lead_id, turn)
+                if assignment:
+                    phase, arm = assignment
+                    s["travel_trial"] = {"turn": turn_no, "arm": arm, "phase": phase}
             try:
                 async with asyncio.timeout(20):
                     text = journey_message(act, s, agenda=self.ctx.agenda)
@@ -269,7 +282,12 @@ class Journey:
             except TimeoutError:
                 self.save("stopped", terminal="voice turn timed out; inspect transcript")
                 return
-            self.save("voice", turns=s["turns"] + 1, next_turn=result["next"])
+            reply = result["next"]
+            if s.get("travel_trial", {}).get("turn") == turn_no and reply.get("speaker") == "customer" and reply.get("text"):
+                s["travel_trial"]["outcome"] = learning.outcome(reply["text"], s["language"])
+                learning.finish(self.api.store.db, self.api.run, self.lead_id, turn_no, reply["text"],
+                                s["travel_trial"]["outcome"], sent=text, reply_id=reply.get("turn_id"))
+            self.save("voice", turns=turn_no, next_turn=reply)
         if s["stage"] == "end_voice":
             await self.write("end", {"disposition": s["disposition"]}, "session-1")
             stage = "stopped" if s.get("terminal") or "all" in s["dnc"] else s["after_voice"]
@@ -289,8 +307,11 @@ class Journey:
                     fields["deal_stage"] = "not_interested"
                 elif stage == "quote":
                     fields["deal_stage"] = "interested"
-                record = self.record(s["session_id"], "call_summary",
-                    f'{discussed + ". " if discussed else ""}Son müşteri sözü: {s["next_turn"]["text"][:800]}', next_action, **fields)
+                summary = f'{discussed + ". " if discussed else ""}Son müşteri sözü: {s["next_turn"]["text"][:800]}'
+                if trial := s.get("travel_trial"):
+                    observed = learning.OUTCOMES.get(trial.get("outcome"), "Yanıt kaydı yok")
+                    summary += f' · Seyahat itirazı deneyi ({learning.ARMS[trial["arm"]]}). Sonraki tur: {observed}.'
+                record = self.record(s["session_id"], "call_summary", summary, next_action, **fields)
             self.save(stage, record=record)
 
     async def ticket_review(self):

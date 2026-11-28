@@ -13,6 +13,10 @@
 - Karar: korundu / geri alındı
 -->
 
+## 29 Kasım 2026 · Track A için CRM’de yanıt karşılaştırması
+
+Otel masrafının tekrar sorulması artık aynı gruptaki sonraki müşterilerde küçük bir metin deneyi başlatır. Üç sentetik görüşmenin ilkinde konu tekrarlandı. İzleyen çiftte iki metinden sonra da açık teklif istendi. CRM sonucu 1/1 ve 1/1 olarak gösterdi ve karşılaştırma açık kaldı. [Deney ve doğrulama](../eval/rounds/travel-pilot-local/rapor.md)
+
 ## 29 Kasım 2026 · Dört yarışma başlığı için kısa ölçüm
 
 Bölgeye uygun açılış, sesli görüşmedeki seyahat sorusunun doğrudan e-postaya taşınması ve kayıp yanıt sonrasında mevcut sipariş makbuzunun bulunması düzeltildi. Aynı üç yerel örnekte sonuç 0/3’ten 3/3’e çıktı. [Önce ve sonra](../eval/rounds/tracks-local/rapor.md)

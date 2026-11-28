@@ -32,6 +32,9 @@ def journey_message(act, state, quote=None, *, agenda=()):
         catalog = templates("en" if language.startswith("en") else "tr")
         if act == "open":
             return catalog["market_open"].get(state.get("lead_market"), text)
+        trial = state.get("travel_trial", {})
+        if act == "travel" and trial.get("arm") == "example" and trial["turn"] == state["turns"] + 1:
+            return catalog["travel_budget_example"]
         if act == "offer" and "travel" in discussed and not state.get("travel_recap_sent"):
             return catalog["short"]["travel_recap"] + " " + text
     return text

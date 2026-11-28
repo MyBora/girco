@@ -32,6 +32,10 @@ class Store:
             CREATE TABLE IF NOT EXISTS crm_records(run TEXT, lead TEXT, source TEXT, data TEXT,
                 synced INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(run,lead,source));
             CREATE INDEX IF NOT EXISTS crm_pending ON crm_records(run,lead,synced);
+            CREATE TABLE IF NOT EXISTS travel_trials(run TEXT, lead TEXT, tier TEXT, language TEXT, turn_no INTEGER,
+                phase TEXT NOT NULL, arm TEXT NOT NULL, trigger_id TEXT, question TEXT, sent_text TEXT,
+                reply_id TEXT, reply TEXT, outcome TEXT, PRIMARY KEY(run,lead));
+            CREATE INDEX IF NOT EXISTS travel_cohort ON travel_trials(run,tier,language,turn_no);
         """)
         # M1 databases already have saved inbound events and per-actor opt-outs.
         if self.db.execute("PRAGMA user_version").fetchone()[0] < 2:
@@ -60,6 +64,9 @@ class Store:
             self._suppress(run, lead, state.get("dnc", []))
             self.db.execute("INSERT OR REPLACE INTO leads_local VALUES(?,?,?)",
                             (run, lead, json.dumps(state)))
+            if action in {"done", "stopped"}:
+                self.db.execute("UPDATE travel_trials SET outcome='missing' WHERE run=? AND lead=? AND outcome IS NULL",
+                                (run, lead))
             if previous.get("stage") != action:
                 self.db.execute("INSERT INTO decisions VALUES(?,?,?,?)",
                                 (run, lead, action, state.get("evidence", "")))

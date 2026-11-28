@@ -47,3 +47,4 @@ investor:
   investor_requested: "I've sent your Investor Pass application. The organizer reviews angel investor, VC or LP profiles. If you qualify, would you like your quote by email?"
   investor_requested_here: "I've sent your Investor Pass application. The organizer is reviewing your angel investor, VC or LP profile."
   investor_rejected: "The organizer declined your Investor Pass application. No order was placed for this pass."
+travel_budget_example: "The ticket excludes flights, hotels and visa costs. For example, you’ll need a separate budget for your hotel booking. Are you still interested in the event?"

@@ -49,7 +49,7 @@ def delay(response, attempt):
 
 
 class Sandbox:
-    def __init__(self, api_key, store, *, transport=None, sleep=asyncio.sleep, expected_kind="dev"):
+    def __init__(self, api_key, store, *, transport=None, sleep=asyncio.sleep, expected_kind="dev", travel_pilot=False):
         require(expected_kind in {"dev", "hidden"}, "Unsupported run kind")
         self.expected_kind = expected_kind
         self._http = httpx.AsyncClient(base_url=SANDBOX + "/", transport=transport, timeout=10,
@@ -64,6 +64,7 @@ class Sandbox:
         self.etags = {}
         self.last_request_id = None
         self.environment = "mock" if transport is not None else expected_kind
+        self.travel_pilot = expected_kind == "dev" and (self.environment == "mock" or travel_pilot)
 
     def verify_run(self, run):
         current = path_id(run.get("run_id") or run.get("id"))
