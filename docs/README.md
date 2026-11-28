@@ -7,6 +7,7 @@
 |---|---|---|
 | [07-uygulama-spesifikasyonu.md](07-uygulama-spesifikasyonu.md) | **İlk okunacak; tek doğruluk kaynağı** | Kesinleşmiş kararlar, modüller, akışlar, invariantlar I1–I13, bilinmeyenlerin varsayılan davranışı, test ve kabul ölçütleri, iş paketleri M0–M6, demo |
 | [degisiklik-gunlugu.md](degisiklik-gunlugu.md) | Her eval turundan sonra | Ne değişti, neden, sonuç |
+| [crm-tasarimi.md](crm-tasarimi.md) | CRM entegrasyonu ve ekip panosunu planlarken | Sitedeki bulgular, veri sahipliği, aşama geçişleri, iki ekran ve kabul denemesi |
 | [teslim/teknik-aciklama-sablonu.md](teslim/teknik-aciklama-sablonu.md) | Teslimden önce | Tek sayfalık teknik açıklama şablonu |
 | [01-arastirma-ve-tasarim.md](01-arastirma-ve-tasarim.md) | Tasarım kararı gerektiğinde | Araştırma: pazarlık, oyun teorisi, YZ'ye karşı YZ. Mimari, algoritmalar, invariantlar (I1–I12), teklif kapısı (§7.16), 45 gizli senaryo, test planı |
 | [02-yol-haritasi.md](02-yol-haritasi.md) | **Teknik belge gelince ilk açılacak** | Hazırlık durumu, ilk 30 dakika, yığın, depo yapısı, LLM katmanı, fazlar ve saatler, takım bölünmesi, kabul testleri, risk kaydı, kesme listesi |
