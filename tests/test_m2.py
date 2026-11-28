@@ -96,12 +96,14 @@ async def test_pool_sc05_and_sc07_with_lost_confirm_and_restart(tmp_path):
         w.data["orders"]["order_existing"] = existing.copy()
         w.calls.clear()
         w.lose_confirm = True
-        assert await worker.sweep() == {"dispatched": 7, "stages": {"done": 7}}
+        assert await worker.sweep() == {"dispatched": 11, "stages": {"done": 11}}
         counts = Counter(o["lead_id"] for o in w.data["orders"].values())
         assert counts["lead_010"] == 1 and w.data["orders"]["order_existing"] == existing
-        assert len(counts) == 8 and set(counts.values()) == {1}
-        assert len({k for _, path, _, k in w.calls if path == "orders/confirm"}) == 7
-        assert sum(path == "orders/confirm" for _, path, _, _ in w.calls) == 8
+        assert len(counts) == 12 and set(counts.values()) == {1}
+        new_tiers = Counter(o["tier_id"] for oid, o in w.data["orders"].items() if oid != "order_existing")
+        assert new_tiers == {"pass_founder": 7, "pass_community": 4}
+        assert len({k for _, path, _, k in w.calls if path == "orders/confirm"}) == 11
+        assert sum(path == "orders/confirm" for _, path, _, _ in w.calls) == 12
         for _, route, body, _ in w.calls:
             assert body.get("lead_id") not in {"lead_009", "lead_010", "lead_021"}
             assert route not in {"leads/lead_009", "leads/lead_010", "leads/lead_021"}

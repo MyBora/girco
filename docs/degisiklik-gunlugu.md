@@ -17,6 +17,10 @@
 
 Salt okunur Command Center panosu eklendi. Ajan koduna dokunulmadı. Pano ajanın SQLite durumunu ve sandbox'ı yalnızca okur, aday adımları ajanın kendi `authorize` kapısıyla denetler. Fault lab gerçek işçiyi ayrı bir mock veritabanında çalıştırıyor: kayıp confirm yanıtında iki istek, tek anahtar, tek sipariş; çift olayda 36 olay sunuldu, 18'i saklandı. 3 dk 45 sn'lik jüri senaryosu mock'ta prova edildi, canlı satış 39 saniye sürdü. Resmî dev koşusu kipi anahtar olmadığı için prova edilmedi. [Pano](../dashboard/README.md) · [Senaryo](teslim/demo-senaryosu.md) · [Testler](../tests/test_dashboard.py)
 
+## 28 Kasım 2026 · Community Pass
+
+Community bileti için yerel ses, WhatsApp, e-posta ve doğrulanmış sipariş akışı eklendi. Yazılı teklifte sunucunun tutarı kullanılıyor. Bilet tercihi değişirse ekip için görev açılıyor. p028 ve p075 geçti, kalan 98 vakanın sonuçları korundu. [Ölçüm](../eval/rounds/community-mock/rapor.md)
+
 ## 28 Kasım 2026 · Gizli koşuda Founder siparişi
 
 Önceki işçi gizli koşuyu başlarken reddediyordu. Açıkça seçilen gizli kipte dev yardımcısı kapalı kalıyor ve işçi eşleşen sunucu onayını bekliyor. Yerel testte kayıp confirm yanıtı ve yeniden başlatma sonrasında tek sipariş oluştu. 100 personanın sonuçları kayıtlı referansla eşleşti. [Koşu raporu](../eval/rounds/hidden-mock/rapor.md)

@@ -17,3 +17,8 @@ short:
   follow: "Would you like me to email your Founder Pass quote?"
   offer: "{summary}quote {quote_id}. Do you confirm this order?"
   clarify: "{summary}quote {quote_id}. Is that a yes or a no for this order?"
+community:
+  fit: "Community Pass includes the main stage, open sessions and community networking. Would you like a quote for this program?"
+  matching: "Community Pass does not include access to investor matchmaking. Would you like a quote for the main stage and open sessions?"
+  matching_recap: "The investor matchmaking you asked about is outside this pass."
+  follow: "Would you like me to email your Community Pass quote?"

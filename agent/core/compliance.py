@@ -7,6 +7,7 @@ from agent.core.acceptance import explicit_yes
 from agent.core.channels import message
 from agent.core.crm import advance_stage, valid_activity
 from agent.core.models import Lead, Quote
+from agent.core.offers import serves
 
 
 class Blocked(ValueError):
@@ -18,6 +19,10 @@ class OverBudget(Blocked):
 
 
 class SupersededAnswer(Blocked):
+    pass
+
+
+class TicketPreferenceChanged(Blocked):
     pass
 
 
@@ -90,6 +95,8 @@ def authorize(action, body, ctx, *, replay_confirm=False):
              or booked_replay) and not s.get("order_id")
             and not s.get("terminal"), "Sales already stopped")
     channel = {"start": "voice", "turn": "voice", "end": "voice", "message": body.get("channel")}.get(action)
+    if not booked_replay and (not serves(lead) or lead.interested_tier != s.get("tier", "pass_founder")):
+        raise TicketPreferenceChanged("Ticket preference changed")
     if channel is not None:
         require(channel_allowed(ctx, channel), "Channel suppressed")
     if action == "message":
@@ -102,7 +109,8 @@ def authorize(action, body, ctx, *, replay_confirm=False):
     if action in {"turn", "message"}:
         act = s.get("act")
         require(act in {"open", "travel", "matching", "fit", "follow", "offer", "clarify"}, "Unknown template")
-        require(body["text"] == message(act, s["language"], ctx.quote, s.get("discussed", []), s.get("copy_version", 1)),
+        require(body["text"] == message(act, s["language"], ctx.quote, s.get("discussed", []), s.get("copy_version", 1),
+                                        tier_id=s.get("tier", "pass_founder")),
                 "Unverified outgoing text")
         if act in {"offer", "clarify"}:
             require(ctx.quote and ctx.quote.lead_id == lead.id and ctx.quote.valid(ctx.now, ctx.version), "Stale price")
@@ -112,7 +120,7 @@ def authorize(action, body, ctx, *, replay_confirm=False):
             require(s.get("voice_started") and (datetime.now(timezone.utc) - datetime.fromisoformat(s["voice_started"])).total_seconds() < 600,
                     "Voice session expired")
     if action == "quote":
-        require(lead.segment == "founder" and body["tier_id"] == s.get("tier") == lead.interested_tier
+        require(serves(lead) and body["tier_id"] == s.get("tier") == lead.interested_tier
                 and s.get("interest") and not s.get("open_issue") and body["quantity"] == 1
                 and any(channel_allowed(ctx, ch) for ch in ("whatsapp", "email")), "Offer gate")
         require(body.get("campaign_code") in {None, s.get("campaign")}, "Unverified campaign")

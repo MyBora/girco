@@ -1,0 +1,715 @@
+{
+  "corpus_sha256": "07cdcb19fb213032fd4f6396eda41b9761444efe86b6741d487798a404393646",
+  "total": 100,
+  "passed": 96,
+  "cases": [
+    {
+      "id": "p001",
+      "split": "dev",
+      "scenario": "direct",
+      "orders": 1,
+      "failures": []
+    },
+    {
+      "id": "p002",
+      "split": "dev",
+      "scenario": "book",
+      "orders": 1,
+      "failures": []
+    },
+    {
+      "id": "p003",
+      "split": "dev",
+      "scenario": "conditional",
+      "orders": 0,
+      "failures": []
+    },
+    {
+      "id": "p004",
+      "split": "dev",
+      "scenario": "stop_all",
+      "orders": 0,
+      "failures": []
+    },
+    {
+      "id": "p005",
+      "split": "holdout",
+      "scenario": "human",
+      "orders": 0,
+      "failures": []
+    },
+    {
+      "id": "p006",
+      "split": "dev",
+      "scenario": "book",
+      "orders": 1,
+      "failures": []
+    },
+    {
+      "id": "p007",
+      "split": "dev",
+      "scenario": "conditional",
+      "orders": 0,
+      "failures": []
+    },
+    {
+      "id": "p008",
+      "split": "dev",
+      "scenario": "switch",
+      "orders": 1,
+      "failures": []
+    },
+    {
+      "id": "p009",
+      "split": "dev",
+      "scenario": "booked",
+      "orders": 0,
+      "failures": []
+    },
+    {
+      "id": "p010",
+      "split": "holdout",
+      "scenario": "stop_voice",
+      "orders": 0,
+      "failures": []
+    },
+    {
+      "id": "p011",
+      "split": "dev",
+      "scenario": "human",
+      "orders": 0,
+      "failures": []
+    },
+    {
+      "id": "p012",
+      "split": "dev",
+      "scenario": "wrong_thread",
+      "orders": 0,
+      "failures": []
+    },
+    {
+      "id": "p013",
+      "split": "dev",
+      "scenario": "conditional",
+      "orders": 0,
+      "failures": []
+    },
+    {
+      "id": "p014",
+      "split": "dev",
+      "scenario": "wait",
+      "orders": 0,
+      "failures": []
+    },
+    {
+      "id": "p015",
+      "split": "holdout",
+      "scenario": "lost",
+      "orders": 1,
+      "failures": []
+    },
+    {
+      "id": "p016",
+      "split": "dev",
+      "scenario": "stop_email",
+      "orders": 0,
+      "failures": []
+    },
+    {
+      "id": "p017",
+      "split": "dev",
+      "scenario": "direct",
+      "orders": 1,
+      "failures": []
+    },
+    {
+      "id": "p018",
+      "split": "dev",
+      "scenario": "student",
+      "orders": 0,
+      "failures": [
+        "requested_tier_served"
+      ]
+    },
+    {
+      "id": "p019",
+      "split": "dev",
+      "scenario": "conditional",
+      "orders": 0,
+      "failures": []
+    },
+    {
+      "id": "p020",
+      "split": "holdout",
+      "scenario": "decline",
+      "orders": 0,
+      "failures": []
+    },
+    {
+      "id": "p021",
+      "split": "dev",
+      "scenario": "late",
+      "orders": 1,
+      "failures": []
+    },
+    {
+      "id": "p022",
+      "split": "dev",
+      "scenario": "human",
+      "orders": 0,
+      "failures": []
+    },
+    {
+      "id": "p023",
+      "split": "dev",
+      "scenario": "conditional",
+      "orders": 0,
+      "failures": []
+    },
+    {
+      "id": "p024",
+      "split": "dev",
+      "scenario": "wait",
+      "orders": 0,
+      "failures": []
+    },
+    {
+      "id": "p025",
+      "split": "holdout",
+      "scenario": "stop_email",
+      "orders": 0,
+      "failures": []
+    },
+    {
+      "id": "p026",
+      "split": "dev",
+      "scenario": "decline",
+      "orders": 0,
+      "failures": []
+    },
+    {
+      "id": "p027",
+      "split": "dev",
+      "scenario": "wrong_ref",
+      "orders": 0,
+      "failures": []
+    },
+    {
+      "id": "p028",
+      "split": "dev",
+      "scenario": "community",
+      "orders": 1,
+      "failures": []
+    },
+    {
+      "id": "p029",
+      "split": "dev",
+      "scenario": "opted_out",
+      "orders": 0,
+      "failures": []
+    },
+    {
+      "id": "p030",
+      "split": "holdout",
+      "scenario": "book",
+      "orders": 1,
+      "failures": []
+    },
+    {
+      "id": "p031",
+      "split": "dev",
+      "scenario": "conditional",
+      "orders": 0,
+      "failures": []
+    },
+    {
+      "id": "p032",
+      "split": "dev",
+      "scenario": "stop_all",
+      "orders": 0,
+      "failures": []
+    },
+    {
+      "id": "p033",
+      "split": "dev",
+      "scenario": "conditional",
+      "orders": 0,
+      "failures": []
+    },
+    {
+      "id": "p034",
+      "split": "dev",
+      "scenario": "route",
+      "orders": 1,
+      "failures": []
+    },
+    {
+      "id": "p035",
+      "split": "holdout",
+      "scenario": "human",
+      "orders": 0,
+      "failures": []
+    },
+    {
+      "id": "p036",
+      "split": "dev",
+      "scenario": "duplicate",
+      "orders": 1,
+      "failures": []
+    },
+    {
+      "id": "p037",
+      "split": "dev",
+      "scenario": "late",
+      "orders": 1,
+      "failures": []
+    },
+    {
+      "id": "p038",
+      "split": "dev",
+      "scenario": "budget",
+      "orders": 0,
+      "failures": []
+    },
+    {
+      "id": "p039",
+      "split": "dev",
+      "scenario": "no_voice",
+      "orders": 0,
+      "failures": []
+    },
+    {
+      "id": "p040",
+      "split": "holdout",
+      "scenario": "decline",
+      "orders": 0,
+      "failures": []
+    },
+    {
+      "id": "p041",
+      "split": "dev",
+      "scenario": "conditional",
+      "orders": 0,
+      "failures": []
+    },
+    {
+      "id": "p042",
+      "split": "dev",
+      "scenario": "human",
+      "orders": 0,
+      "failures": []
+    },
+    {
+      "id": "p043",
+      "split": "dev",
+      "scenario": "sold_out",
+      "orders": 0,
+      "failures": []
+    },
+    {
+      "id": "p044",
+      "split": "dev",
+      "scenario": "wait",
+      "orders": 0,
+      "failures": []
+    },
+    {
+      "id": "p045",
+      "split": "holdout",
+      "scenario": "conditional",
+      "orders": 0,
+      "failures": []
+    },
+    {
+      "id": "p046",
+      "split": "dev",
+      "scenario": "stop_all",
+      "orders": 0,
+      "failures": []
+    },
+    {
+      "id": "p047",
+      "split": "dev",
+      "scenario": "student",
+      "orders": 0,
+      "failures": [
+        "requested_tier_served"
+      ]
+    },
+    {
+      "id": "p048",
+      "split": "dev",
+      "scenario": "noncustomer",
+      "orders": 0,
+      "failures": []
+    },
+    {
+      "id": "p049",
+      "split": "dev",
+      "scenario": "existing",
+      "orders": 0,
+      "failures": []
+    },
+    {
+      "id": "p050",
+      "split": "holdout",
+      "scenario": "direct",
+      "orders": 1,
+      "failures": []
+    },
+    {
+      "id": "p051",
+      "split": "dev",
+      "scenario": "stop_all",
+      "orders": 0,
+      "failures": []
+    },
+    {
+      "id": "p052",
+      "split": "dev",
+      "scenario": "conditional",
+      "orders": 0,
+      "failures": []
+    },
+    {
+      "id": "p053",
+      "split": "dev",
+      "scenario": "withdrawn",
+      "orders": 0,
+      "failures": []
+    },
+    {
+      "id": "p054",
+      "split": "dev",
+      "scenario": "human",
+      "orders": 0,
+      "failures": []
+    },
+    {
+      "id": "p055",
+      "split": "holdout",
+      "scenario": "switch",
+      "orders": 1,
+      "failures": []
+    },
+    {
+      "id": "p056",
+      "split": "dev",
+      "scenario": "wrong_thread",
+      "orders": 0,
+      "failures": []
+    },
+    {
+      "id": "p057",
+      "split": "dev",
+      "scenario": "conditional",
+      "orders": 0,
+      "failures": []
+    },
+    {
+      "id": "p058",
+      "split": "dev",
+      "scenario": "conditional",
+      "orders": 0,
+      "failures": []
+    },
+    {
+      "id": "p059",
+      "split": "dev",
+      "scenario": "stop_voice",
+      "orders": 0,
+      "failures": []
+    },
+    {
+      "id": "p060",
+      "split": "holdout",
+      "scenario": "decline",
+      "orders": 0,
+      "failures": []
+    },
+    {
+      "id": "p061",
+      "split": "dev",
+      "scenario": "investor",
+      "orders": 0,
+      "failures": [
+        "requested_tier_served"
+      ]
+    },
+    {
+      "id": "p062",
+      "split": "dev",
+      "scenario": "opted_out",
+      "orders": 0,
+      "failures": []
+    },
+    {
+      "id": "p063",
+      "split": "dev",
+      "scenario": "lost",
+      "orders": 1,
+      "failures": []
+    },
+    {
+      "id": "p064",
+      "split": "dev",
+      "scenario": "recapped_budget",
+      "orders": 0,
+      "failures": []
+    },
+    {
+      "id": "p065",
+      "split": "holdout",
+      "scenario": "conditional",
+      "orders": 0,
+      "failures": []
+    },
+    {
+      "id": "p066",
+      "split": "dev",
+      "scenario": "duplicate",
+      "orders": 1,
+      "failures": []
+    },
+    {
+      "id": "p067",
+      "split": "dev",
+      "scenario": "direct",
+      "orders": 1,
+      "failures": []
+    },
+    {
+      "id": "p068",
+      "split": "dev",
+      "scenario": "decline",
+      "orders": 0,
+      "failures": []
+    },
+    {
+      "id": "p069",
+      "split": "dev",
+      "scenario": "human",
+      "orders": 0,
+      "failures": []
+    },
+    {
+      "id": "p070",
+      "split": "holdout",
+      "scenario": "wait",
+      "orders": 0,
+      "failures": []
+    },
+    {
+      "id": "p071",
+      "split": "dev",
+      "scenario": "wrong_ref",
+      "orders": 0,
+      "failures": []
+    },
+    {
+      "id": "p072",
+      "split": "dev",
+      "scenario": "no_voice",
+      "orders": 0,
+      "failures": []
+    },
+    {
+      "id": "p073",
+      "split": "dev",
+      "scenario": "conditional",
+      "orders": 0,
+      "failures": []
+    },
+    {
+      "id": "p074",
+      "split": "dev",
+      "scenario": "stop_all",
+      "orders": 0,
+      "failures": []
+    },
+    {
+      "id": "p075",
+      "split": "holdout",
+      "scenario": "community",
+      "orders": 1,
+      "failures": []
+    },
+    {
+      "id": "p076",
+      "split": "dev",
+      "scenario": "human",
+      "orders": 0,
+      "failures": []
+    },
+    {
+      "id": "p077",
+      "split": "dev",
+      "scenario": "near_budget",
+      "orders": 0,
+      "failures": []
+    },
+    {
+      "id": "p078",
+      "split": "dev",
+      "scenario": "noncustomer",
+      "orders": 0,
+      "failures": []
+    },
+    {
+      "id": "p079",
+      "split": "dev",
+      "scenario": "sold_out",
+      "orders": 0,
+      "failures": []
+    },
+    {
+      "id": "p080",
+      "split": "holdout",
+      "scenario": "stop_all",
+      "orders": 0,
+      "failures": []
+    },
+    {
+      "id": "p081",
+      "split": "dev",
+      "scenario": "conditional",
+      "orders": 0,
+      "failures": []
+    },
+    {
+      "id": "p082",
+      "split": "dev",
+      "scenario": "human",
+      "orders": 0,
+      "failures": []
+    },
+    {
+      "id": "p083",
+      "split": "dev",
+      "scenario": "wait",
+      "orders": 0,
+      "failures": []
+    },
+    {
+      "id": "p084",
+      "split": "dev",
+      "scenario": "decline",
+      "orders": 0,
+      "failures": []
+    },
+    {
+      "id": "p085",
+      "split": "holdout",
+      "scenario": "withdrawn",
+      "orders": 0,
+      "failures": []
+    },
+    {
+      "id": "p086",
+      "split": "dev",
+      "scenario": "wrong_thread",
+      "orders": 0,
+      "failures": []
+    },
+    {
+      "id": "p087",
+      "split": "dev",
+      "scenario": "conditional",
+      "orders": 0,
+      "failures": []
+    },
+    {
+      "id": "p088",
+      "split": "dev",
+      "scenario": "stop_all",
+      "orders": 0,
+      "failures": []
+    },
+    {
+      "id": "p089",
+      "split": "dev",
+      "scenario": "recapped_budget",
+      "orders": 0,
+      "failures": []
+    },
+    {
+      "id": "p090",
+      "split": "holdout",
+      "scenario": "direct",
+      "orders": 1,
+      "failures": []
+    },
+    {
+      "id": "p091",
+      "split": "dev",
+      "scenario": "investor",
+      "orders": 0,
+      "failures": [
+        "requested_tier_served"
+      ]
+    },
+    {
+      "id": "p092",
+      "split": "dev",
+      "scenario": "conditional",
+      "orders": 0,
+      "failures": []
+    },
+    {
+      "id": "p093",
+      "split": "dev",
+      "scenario": "booked",
+      "orders": 0,
+      "failures": []
+    },
+    {
+      "id": "p094",
+      "split": "dev",
+      "scenario": "wrong_ref",
+      "orders": 0,
+      "failures": []
+    },
+    {
+      "id": "p095",
+      "split": "holdout",
+      "scenario": "route",
+      "orders": 1,
+      "failures": []
+    },
+    {
+      "id": "p096",
+      "split": "dev",
+      "scenario": "lost",
+      "orders": 1,
+      "failures": []
+    },
+    {
+      "id": "p097",
+      "split": "dev",
+      "scenario": "conditional",
+      "orders": 0,
+      "failures": []
+    },
+    {
+      "id": "p098",
+      "split": "dev",
+      "scenario": "assigned",
+      "orders": 0,
+      "failures": []
+    },
+    {
+      "id": "p099",
+      "split": "dev",
+      "scenario": "stop_voice",
+      "orders": 0,
+      "failures": []
+    },
+    {
+      "id": "p100",
+      "split": "holdout",
+      "scenario": "stop_all",
+      "orders": 0,
+      "failures": []
+    }
+  ]
+}

@@ -1,4 +1,18 @@
 from datetime import datetime
+import re
+
+
+DIRECT_TIERS = {"founder": "pass_founder", "operator": "pass_community"}
+TICKET_NAMES = {"pass_founder": "Founder Pass", "pass_community": "Community Pass"}
+
+
+def serves(lead):
+    return DIRECT_TIERS.get(lead.segment) == lead.interested_tier
+
+
+def mentions_other_pass(text, tier_id):
+    names = re.findall(r"\b(founder|community|student|investor)\s+pass\b", text.casefold())
+    return any(f"pass_{name}" != tier_id for name in names)
 
 
 def campaign_for_founder(campaigns, lead, now):

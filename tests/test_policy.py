@@ -97,3 +97,14 @@ def test_no_dev_calls_in_hidden(action):
     c.run_kind = c.expected_kind = "hidden"
     with pytest.raises(Blocked):
         authorize(action, {"scenario_id": "sc_13"}, c)
+
+
+@pytest.mark.parametrize(("lang", "matching", "recap"), [
+    ("tr", "başvuru hakkı içermiyor", "bu bilete dahil değil"),
+    ("en", "does not include access", "outside this pass"),
+])
+def test_community_matching_limits_follow_customer_across_channels(lang, matching, recap):
+    quote = context().quote.model_copy(update={"tier_id": "pass_community", "campaign_code": None})
+    assert matching in message("matching", lang, tier_id=quote.tier_id)
+    offer = message("offer", lang, quote, ["matching"], 2)
+    assert recap in offer and "Community Pass" in offer and "Founder" not in offer

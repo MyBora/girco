@@ -1,4 +1,4 @@
-"""One resumable Founder journey. Each stage commits after the sandbox accepts it."""
+"""One resumable ticket journey. Each stage commits after the sandbox accepts it."""
 import asyncio
 from datetime import datetime, timedelta, timezone
 
@@ -7,10 +7,11 @@ from pydantic import ValidationError
 from agent.adapters.sandbox import SandboxError
 from agent.core.acceptance import asks_for_email, explicit_yes, opt_out
 from agent.core.channels import message
-from agent.core.compliance import Blocked, Context, OverBudget, SupersededAnswer, channel_allowed, check_budget, path_id, require
+from agent.core.compliance import (Blocked, Context, OverBudget, SupersededAnswer, TicketPreferenceChanged,
+                                   channel_allowed, check_budget, path_id, require)
 from agent.core.crm import handoff_reason
 from agent.core.models import ConfirmedOrder, Lead, Quote, TicketHold
-from agent.core.offers import campaign_for_founder
+from agent.core.offers import campaign_for_founder, mentions_other_pass, serves
 from agent.runtime.event_loop import collect, current_customer_answer, customer_inbound
 from agent.runtime.crm import publish
 
@@ -65,7 +66,8 @@ class Journey:
         self.wait_seconds = wait_seconds
         self.lead_id = lead.id
         s = api.store.state(api.run, lead.id) or dict(stage="start", turns=0, touches=0, dnc=[],
-                language=lead.preferred_language, round=0, threads={}, observed=[], known=lead.details or {}, copy_version=2)
+                language=lead.preferred_language, tier=lead.interested_tier, round=0, threads={}, observed=[],
+                known=lead.details or {}, copy_version=2)
         self.ctx = Context(lead, run["kind"], datetime.fromisoformat(run["clock"]["now"]),
                            run["business_version"], s, Quote.model_validate(s["quote"]) if s.get("quote") else None,
                            dev_helper=helper and api.expected_kind == "dev", expected_kind=api.expected_kind)
@@ -123,6 +125,8 @@ class Journey:
                 continue
             reason = handoff_reason(msg["text"])
             obs = await self.perception.observe(msg["text"], e.get("channel", "email"), self.s["language"], self.s.get("act", ""))
+            if not reason and obs.intent != "decline" and mentions_other_pass(msg["text"], self.s.get("tier", "pass_founder")):
+                reason = "Talep edilen bilet türünü netleştir"
             if obs.suppression != "none":
                 self.s["dnc"] = sorted(set(self.s["dnc"]) | {obs.suppression})
             if obs.intent == "decline":
@@ -197,8 +201,9 @@ class Journey:
             if obs.language != "mixed":
                 s["language"] = obs.language
             suppression = opt_out(turn["text"], "voice") or (obs.suppression if obs.suppression != "none" else None)
+            different_pass = mentions_other_pass(turn["text"], s.get("tier", "pass_founder"))
             if (suppression == "whatsapp" and obs.channel == "email" and asks_for_email(turn["text"])
-                    and s.get("act") in {"fit", "matching"} and channel_allowed(self.ctx, "email")):
+                    and not different_pass and s.get("act") in {"fit", "matching"} and channel_allowed(self.ctx, "email")):
                 self.save("end_voice", dnc=sorted(set(s["dnc"]) | {"whatsapp"}), after_voice="quote",
                           disposition="follow_up_requested", interest=True, open_issue=False, offer_channel="email")
                 break
@@ -212,6 +217,10 @@ class Journey:
                           dnc=sorted(set(s["dnc"]) | ({suppression} if suppression else set())), terminal="voice declined")
                 break
             asked = obs.intent == "offer_requested" or (obs.intent in {"accept", "channel"} and s.get("act") in {"fit", "matching"})
+            if different_pass:
+                self.handoff("Talep edilen bilet türünü netleştir", turn["text"], s["session_id"])
+                self.save("end_voice", after_voice="stopped", disposition="follow_up_requested")
+                break
             requested = obs.channel if obs.channel in {"email", "whatsapp"} else (
                 "whatsapp" if channel_allowed(self.ctx, "whatsapp") else "email")
             if s["turns"] >= 3 or (asked and (s["turns"] >= 2 or obs.channel in {"email", "whatsapp"})):
@@ -226,7 +235,8 @@ class Journey:
             s["act"] = act
             try:
                 async with asyncio.timeout(20):
-                    text = message(act, s["language"], copy_version=s.get("copy_version", 1))
+                    text = message(act, s["language"], copy_version=s.get("copy_version", 1),
+                                   tier_id=s.get("tier", "pass_founder"))
                     result = await self.write("turn", {"text": text}, str(s["turns"] + 1))
             except TimeoutError:
                 self.save("stopped", terminal="voice turn timed out; inspect transcript")
@@ -261,9 +271,11 @@ class Journey:
             self.save("stopped", terminal="requested M1 channels unavailable")
             return
         tier = next((t for t in self.tickets if t["id"] == self.ctx.lead.interested_tier), None)
-        require(tier and tier["id"] == "pass_founder", "M1 requires a verified Founder tier")
+        if not serves(self.ctx.lead) or self.ctx.lead.interested_tier != s.get("tier", "pass_founder"):
+            raise TicketPreferenceChanged("Ticket preference changed")
+        require(tier and tier.get("requires_approval") is False, "Direct sale requires a matching unrestricted ticket")
         s["tier"] = tier["id"]
-        s["campaign"] = campaign_for_founder(self.campaigns, self.ctx.lead, self.ctx.now)
+        s["campaign"] = campaign_for_founder(self.campaigns, self.ctx.lead, self.ctx.now) if s["tier"] == "pass_founder" else None
         body = {"lead_id": self.lead_id, "tier_id": s["tier"], "quantity": 1}
         if s["campaign"]:
             body["campaign_code"] = s["campaign"]
@@ -417,6 +429,10 @@ class Journey:
                 await self._advance()
             except OverBudget:
                 self.save(self.s["stage"], terminal="over budget")
+            except TicketPreferenceChanged:
+                self.handoff("CRM bilet tercihi değişti", self.ctx.lead.interested_tier,
+                             self.s.get("session_id", "intake"))
+                self.save(self.s["stage"], terminal="ticket preference changed")
             except SupersededAnswer:
                 self.save(self.s["stage"], accepted_label=False, terminal="approval superseded")
             except Blocked:
@@ -442,7 +458,7 @@ class Journey:
         if s["stage"] in {"done", "stopped"}:
             return s
         if s["stage"] == "start" and (self.api.store.booking_observed(self.api.run, self.lead_id)
-                                      or self.ctx.lead.segment != "founder" or self.ctx.lead.deal_stage in {"booked", "not_interested"}
+                                      or not serves(self.ctx.lead) or self.ctx.lead.deal_stage in {"booked", "not_interested"}
                                       or self.s["dnc"] or not all(channel_allowed(self.ctx, c) for c in ("voice", "email"))):
             self.save("stopped", terminal="ineligible for this journey")
             return s
