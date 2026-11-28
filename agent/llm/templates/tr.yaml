@@ -17,3 +17,8 @@ short:
   follow: "Founder Pass teklifinizi e-postayla göndereyim mi?"
   offer: "{summary}teklif {quote_id}. Bu siparişi onaylıyor musunuz?"
   clarify: "{summary}teklif {quote_id}. Bu sipariş için cevabınız evet mi, hayır mı?"
+community:
+  fit: "Community Pass ile ana sahneye, açık oturumlara ve topluluk buluşmalarına katılabilirsiniz. Bu program için teklif ister misiniz?"
+  matching: "Community Pass yatırımcı eşleştirmesine başvuru hakkı içermiyor. Ana sahne ve açık oturumlar için bu biletin teklifini ister misiniz?"
+  matching_recap: "Sorduğunuz yatırımcı eşleştirmesi bu bilete dahil değil."
+  follow: "Community Pass teklifinizi e-postayla göndereyim mi?"

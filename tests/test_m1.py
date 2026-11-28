@@ -74,6 +74,62 @@ async def test_opted_out_lead_zero_requests():
     db.close()
 
 
+@pytest.mark.parametrize("reply, expected_orders", [("Yes, I confirm this order", 1), ("Yes, email the agenda", 0)])
+async def test_community_offer_uses_server_quote_and_needs_order_consent(reply, expected_orders):
+    db, world, api, actor = await setup()
+    try:
+        tier = next(t for t in world.seed["tiers"] if t["id"] == "pass_community")
+        tier["price_usd"] = 157
+        world.email_reply = reply
+        journey = actor("lead_003")
+        await journey.run()
+        await actor("lead_003").run()
+        quote, = world.data["quotes"].values()
+        assert (quote["tier_id"], quote["final_price_usd"], quote["campaign_code"]) == ("pass_community", 157, None)
+        email = next(m["text"] for m in world.data["messages"].values() if m["channel"] == "email")
+        assert "1 × Community Pass, 157.00 USD" in email and quote["quote_id"] in email
+        assert len(world.data["orders"]) == len(world.data["holds"]) == expected_orders
+        if expected_orders:
+            order, = world.data["orders"].values()
+            assert (order["tier_id"], order["amount_usd"], order["quote_id"]) == ("pass_community", 157, quote["quote_id"])
+        assert not world.data["audit"]
+    finally:
+        await api.close()
+        db.close()
+
+
+async def test_community_customer_requests_different_pass_on_whatsapp():
+    db, world, api, actor = await setup()
+    try:
+        world.wa_reply = "Investor Pass teklifini e-postaya gönderir misiniz?"
+        state = await actor("lead_003").run()
+        assert state.get("handoff")
+        assert [m["channel"] for m in world.data["messages"].values()] == ["whatsapp"]
+        assert not world.data["holds"] and not world.data["orders"]
+    finally:
+        await api.close()
+        db.close()
+
+
+async def test_changed_crm_ticket_after_hold_releases_it_before_order(monkeypatch):
+    db, world, api, actor = await setup()
+    try:
+        post = world.post
+        def change_preference(route, body, headers, method):
+            response = post(route, body, headers, method)
+            if route == "ticket-holds":
+                world.data["leads"]["lead_003"]["interested_tier"] = "pass_founder"
+            return response
+        monkeypatch.setattr(world, "post", change_preference)
+        state = await actor("lead_003").run()
+        assert state["stage"] == "stopped" and state.get("handoff")
+        hold, = world.data["holds"].values()
+        assert hold["state"] == "released" and not world.data["orders"]
+    finally:
+        await api.close()
+        db.close()
+
+
 async def test_resuming_an_existing_journey_preserves_its_message_text():
     db, world, api, actor = await setup()
     j = actor()

@@ -1,4 +1,4 @@
-"""Bounded, resumable dispatch for the supported Founder journey."""
+"""Bounded, resumable dispatch for supported ticket journeys."""
 import asyncio
 from collections import Counter
 from datetime import datetime
@@ -6,6 +6,7 @@ from time import monotonic
 
 from agent.adapters.sandbox import SandboxError
 from agent.core.compliance import Blocked, require
+from agent.core.offers import serves
 from agent.runtime.actor import Journey, bootstrap, load_leads
 from agent.runtime.event_loop import collect
 
@@ -38,7 +39,7 @@ class Worker:
             return None
         if stage != "start":
             return 0 if new_event else 1
-        if (not dnc and lead.segment == "founder" and lead.interested_tier == "pass_founder"
+        if (not dnc and serves(lead)
                 and all(getattr(lead.permissions, c) and c not in dnc for c in ("voice", "email"))):
             return 2
         return None

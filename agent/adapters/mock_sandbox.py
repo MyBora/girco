@@ -223,8 +223,10 @@ class MockSandbox:
                 return 200, {"state": "completed", "disposition": b["disposition"]}
             check(verb == "turns", 404, "NOT_FOUND")
             self.permit(d["leads"][lid], "voice")
+            preferred = d["leads"][lid]["interested_tier"]
+            ticket_name = next(t["name"] for t in self.seed["tiers"] if t["id"] == preferred)
             replies = ["Uçak ve otel dahil mi?", "Yatırımcı görüşmesi garanti mi?",
-                       "Founder Pass teklifini istiyorum. WhatsApp üzerinden gönderin."]
+                       f"{ticket_name} teklifini istiyorum. WhatsApp üzerinden gönderin."]
             reply = replies[min(session["turns"], 2)]
             session["turns"] += 1
             self.event("simulation.turn", lid, simulation_id=sid)
