@@ -15,7 +15,7 @@ class Settings(BaseModel):
     sandbox_key: SecretStr = SecretStr("")
     llm_key: SecretStr = SecretStr("")
     provider: str = "openai"
-    model: str = "gpt-5.4-mini"
+    model: str = "gpt-6.2-sol"
     version: str = "dev"
     dev_helper: bool = False
 
@@ -26,5 +26,5 @@ class Settings(BaseModel):
             raise ValueError("Unrecognized sandbox URL")
         return cls(sandbox_key=env.get("SANDBOX_API_KEY", ""),
                    llm_key=env.get("LLM_API_KEY", ""), provider=env.get("LLM_PROVIDER", "openai"),
-                   model=env.get("LLM_MODEL", "gpt-5.4-mini"), version=env.get("AGENT_VERSION", "dev"),
+                   model=env.get("LLM_MODEL", "gpt-6.2-sol"), version=env.get("AGENT_VERSION", "dev"),
                    dev_helper=env.get("DEV_APPROVAL_HELPER", "false"))

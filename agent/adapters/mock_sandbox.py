@@ -122,6 +122,15 @@ class MockSandbox:
         if path == f'runs/{d["run_id"]}/state':
             return {k: list(d[k].values()) for k in ("leads", "orders", "quotes", "holds")}
         if path in {"tickets", "campaigns", "agenda", "faq", "meeting-slots"}:
+            if path == "tickets":
+                rows = []
+                for tier in self.seed["tiers"]:
+                    held = sum(h["quantity"] for h in d["holds"].values() if h["tier_id"] == tier["id"]
+                               and h["state"] == "active" and datetime.fromisoformat(h["expires_at"]) > self.now)
+                    sold = sum(o["quantity"] for o in d["orders"].values() if o["tier_id"] == tier["id"])
+                    rows.append({**tier, "confirmed": tier["confirmed"] + sold, "held": tier["held"] + held,
+                                 "available": tier["capacity"] - tier["confirmed"] - tier["held"] - held - sold})
+                return self.page(rows, params)
             return self.page(self.seed[{"tickets": "tiers", "meeting-slots": "meetingSlots"}.get(path, path)], params)
         if path in {"event", "policies"}:
             return self.seed[path]
@@ -218,6 +227,10 @@ class MockSandbox:
             check(self.now < datetime.fromisoformat(q["expires_at"]) and q["business_version"] == d["version"], 409, "QUOTE_STALE")
             if path == "ticket-holds":
                 tier = next(t for t in self.seed["tiers"] if t["id"] == q["tier_id"])
+                check(not any(o["quote_id"] == q["quote_id"] for o in d["orders"].values()), 409, "QUOTE_STALE")
+                for h in d["holds"].values():
+                    if h["quote_id"] == q["quote_id"] and h["state"] == "active" and datetime.fromisoformat(h["expires_at"]) > self.now:
+                        return 200, h
                 held = sum(h["quantity"] for h in d["holds"].values() if h["tier_id"] == tier["id"] and h["state"] == "active"
                            and datetime.fromisoformat(h["expires_at"]) > self.now)
                 booked = sum(o["quantity"] for o in d["orders"].values() if o["tier_id"] == tier["id"])
@@ -245,6 +258,11 @@ class MockSandbox:
             d["leads"][lid]["version"] += 1
             self.event("order.confirmed_mock", lid, order_id=oid)
             return 201, order
+        if method == "DELETE" and path.startswith("ticket-holds/"):
+            hold = d["holds"].get(path.split("/")[1])
+            check(hold and hold["state"] == "active", 409, "HOLD_NOT_ACTIVE")
+            hold["state"] = "released"
+            return 200, hold
         if method == "PATCH" and path.startswith("leads/"):
             lead = d["leads"][path.split("/")[1]]
             check(set(b) <= {"notes", "next_action"}, 403, "FIELD_NOT_WRITABLE")

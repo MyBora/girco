@@ -1,0 +1,7 @@
+open: "Merhaba, Global Connect etkinliğinin yapay zekâ satış asistanıyım. İstanbul’daki etkinliği kısaca konuşabilir miyiz?"
+fit: "Founder Pass, kurucuları Startup Showcase ve networking alanlarında buluşturuyor. Bu bilet için teklif ister misiniz?"
+travel: "Uçak, konaklama ve vize bilete dahil değil. Founder Pass, Startup Showcase ve kurucu oturumlarına erişim sağlıyor. Bu program ilginizi çekiyor mu?"
+matching: "Yatırımcı eşleştirmesine başvurabilirsiniz. Görüşme kontenjana ve organizatör onayına bağlı. Founder Pass teklifini görmek ister misiniz?"
+follow: "Görüşmemizin devamı olarak Founder Pass’in kurucu oturumlarını ve Startup Showcase erişimini paylaşmak istedim. Yatırımcı eşleştirmesi başvuruya ve onaya bağlı. Teklifi e-postayla incelemek ister misiniz?"
+offer: "Görüşmemizdeki Founder Pass teklifinin ayrıntıları aşağıda. {summary}teklif {quote_id}. Bu siparişi onaylıyor musunuz?"
+clarify: "Siparişinizi netleştirelim. {summary}teklif {quote_id}. Bu siparişi şimdi onaylıyor musunuz?"

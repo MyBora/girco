@@ -1,0 +1,7 @@
+open: "Hi, I'm the AI sales assistant for Global Connect. Is now a good time to discuss the Istanbul event?"
+fit: "Founder Pass includes the Startup Showcase and founder networking. Would you like a quote for this pass?"
+travel: "Flights, accommodation and visa are outside the ticket. Founder Pass includes the Startup Showcase and founder sessions. Does that program interest you?"
+matching: "You can apply for investor matching. Meetings depend on availability and organizer approval. Would you like a Founder Pass quote?"
+follow: "Following our conversation about Founder Pass, the ticket includes founder sessions and Startup Showcase access. Investor matching requires an application and approval. Would you like your quote by email?"
+offer: "Here are the details of the Founder Pass quote we discussed. {summary}quote {quote_id}. Do you confirm this order?"
+clarify: "Just to clarify your order. {summary}quote {quote_id}. Do you confirm this order now?"

@@ -19,7 +19,7 @@ def explicit_yes(text):
 
 def opt_out(text, channel):
     t = normalize(text)
-    if re.search(r"unsubscribe|stop contacting|do not contact|don't contact|iletişim istemiyorum|ulaşmayın|\bstop\b|iletişimi kes", t):
+    if re.search(r"unsubscribe|stop contacting|do not contact|don't contact|leave me alone|do not reach out|remove me|iletişim istemiyorum|iletişime geçme|ulaşmayın|listeden çıkar|listeden sil|\bstop\b|iletişimi kes", t):
         return "all"
     if re.search(r"aramayın|bir daha arama|do not call|don't call", t):
         return "voice"

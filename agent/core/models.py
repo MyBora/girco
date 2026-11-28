@@ -18,6 +18,7 @@ class Lead(BaseModel):
     deal_stage: str
     preferred_language: str
     interested_tier: str
+    location: dict = Field(default_factory=dict)
     budget_usd: Decimal
     details: dict | None = None
     version: int | str = 1

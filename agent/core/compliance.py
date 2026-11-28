@@ -39,7 +39,7 @@ def channel_allowed(ctx, channel):
             and not p.opted_out_all and not {"all", channel}.intersection(ctx.state.get("dnc", [])))
 
 
-def authorize(action, body, ctx):
+def authorize(action, body, ctx, *, replay_confirm=False):
     s = ctx.state
     lead = ctx.lead
     require(ctx.run_kind == "dev", "M0/M1 writes require a dev run")
@@ -48,24 +48,36 @@ def authorize(action, body, ctx):
     if action == "evaluate":
         require(body["scenario_id"] in {"sc_02", "sc_13"}, "Unknown evaluation")
         return
+    if action == "end":
+        require(s.get("session_id") and body.get("disposition") in {"completed", "follow_up_requested", "not_interested", "callback_requested"}, "Invalid session closure")
+        return
+    if action == "release":
+        require(s.get("hold_id") and not body, "Invalid release")
+        return
     if action in {"activity", "patch"}:
         if action == "patch":
             require(set(body) <= {"notes", "next_action"}, "Unwritable CRM field")
         return
     require(not lead.permissions.opted_out_all and "all" not in s.get("dnc", []), "All contact suppressed")
-    require(lead.deal_stage not in {"booked", "not_interested"} and not s.get("order_id")
+    booked_replay = action == "confirm" and replay_confirm and lead.deal_stage == "booked"
+    require((lead.deal_stage not in {"booked", "not_interested"} or booked_replay) and not s.get("order_id")
             and not s.get("terminal"), "Sales already stopped")
     channel = {"start": "voice", "turn": "voice", "end": "voice", "message": body.get("channel")}.get(action)
     if channel is not None:
         require(channel_allowed(ctx, channel), "Channel suppressed")
     if action == "message":
         require(channel in {"whatsapp", "email"} and s["touches"] < 3, "Follow-up limit or channel")
+        require(body.get("thread_id") == s.get("threads", {}).get(channel), "Unverified conversation thread")
+        if "in_reply_to" in body:
+            require(body["in_reply_to"] == s.get("reply_to"), "Unverified reply reference")
+        if "subject" in body:
+            require(channel == "email" and body["subject"] in {"Your Istanbul event quote", "İstanbul etkinliği teklifiniz"}, "Unverified subject")
     if action in {"turn", "message"}:
         act = s.get("act")
         require(act in {"open", "travel", "matching", "fit", "follow", "offer", "clarify"}, "Unknown template")
         require(body["text"] == message(act, s["language"], ctx.quote), "Unverified outgoing text")
         if act in {"offer", "clarify"}:
-            require(ctx.quote and ctx.quote.valid(ctx.now, ctx.version), "Stale price")
+            require(ctx.quote and ctx.quote.lead_id == lead.id and ctx.quote.valid(ctx.now, ctx.version), "Stale price")
         if action == "turn":
             require(s["turns"] < 16 and s.get("repeat", 0) < 3, "Voice turn budget")
     if action == "quote":
@@ -75,7 +87,8 @@ def authorize(action, body, ctx):
         require(body.get("campaign_code") in {None, s.get("campaign")}, "Unverified campaign")
     if action in {"approval", "hold", "confirm"}:
         q = ctx.quote
-        require(q and q.lead_id == lead.id and q.valid(ctx.now, ctx.version)
+        require(channel_allowed(ctx, "email"), "Consent withdrawn during checkout")
+        require(q and q.lead_id == lead.id and (q.valid(ctx.now, ctx.version) or booked_replay)
                 and q.quote_id == body["quote_id"] == s.get("asked_quote")
                 and s.get("accept_quote") == q.quote_id and s.get("evidence")
                 and s.get("accepted_label") and explicit_yes(s.get("answer", ""))
@@ -86,4 +99,4 @@ def authorize(action, body, ctx):
             require(s.get("approval_id"), "No recorded approval")
         if action == "confirm":
             require(body["hold_id"] == s.get("hold_id") and body["approval_id"] == s["approval_id"]
-                    and datetime.fromisoformat(s["hold_expires"]) > ctx.now, "Invalid hold")
+                    and (datetime.fromisoformat(s["hold_expires"]) > ctx.now or booked_replay), "Invalid hold")

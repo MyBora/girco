@@ -22,6 +22,7 @@ WRITES = {"start": ("POST", "simulations/start"), "turn": ("POST", "simulations/
           "end": ("POST", "simulations/{session}/end"), "quote": ("POST", "quotes"),
           "message": ("POST", "messages"), "approval": ("POST", "dev/customer-approval"),
           "hold": ("POST", "ticket-holds"), "confirm": ("POST", "orders/confirm"),
+          "release": ("DELETE", "ticket-holds/{hold}"),
           "patch": ("PATCH", "leads/{lead}"), "activity": ("POST", "activities"),
           "evaluate": ("POST", "dev/evaluate")}
 READS = {"me", "runs/current", "event", "tickets", "campaigns", "leads", "events", "orders",
@@ -53,6 +54,7 @@ class Sandbox:
         await self._http.aclose()
 
     async def _request(self, method, path, *, before=None, **kwargs):
+        require(method == "GET" or before is not None, "Every write requires compliance")
         for attempt in range(5):
             response = None
             if before:
@@ -90,7 +92,8 @@ class Sandbox:
 
     async def write(self, action, body, ctx, intent, *, refresh):
         method, pattern = WRITES[action]
-        route = pattern.format(session=path_id(ctx.state.get("session_id") or "unused"), lead=path_id(ctx.lead.id))
+        route = pattern.format(session=path_id(ctx.state.get("session_id") or "unused"), lead=path_id(ctx.lead.id),
+                               hold=path_id(ctx.state.get("hold_id") or "unused"))
         idem = key(self.run, ctx.lead.id, action, intent)
         cached = self.store.prepare(idem, method, route, body)
         if cached is not None:
@@ -98,7 +101,9 @@ class Sandbox:
 
         async def before():
             await refresh()
-            authorize(action, body, ctx)
+            replay = action == "confirm" and self.store.attempted(idem)
+            authorize(action, body, ctx, replay_confirm=replay)
+            self.store.mark_sent(idem)
 
         headers = {"Idempotency-Key": idem}
         if action == "patch" and route in self.etags:
