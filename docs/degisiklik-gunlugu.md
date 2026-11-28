@@ -13,6 +13,10 @@
 - Karar: korundu / geri alındı
 -->
 
+## 28 Kasım 2026 · Gizli koşuda Founder siparişi
+
+Önceki işçi gizli koşuyu başlarken reddediyordu. Açıkça seçilen gizli kipte dev yardımcısı kapalı kalıyor ve işçi eşleşen sunucu onayını bekliyor. Yerel testte kayıp confirm yanıtı ve yeniden başlatma sonrasında tek sipariş oluştu. 100 personanın sonuçları kayıtlı referansla eşleşti. [Koşu raporu](../eval/rounds/hidden-mock/rapor.md)
+
 ## 28 Kasım 2026 · 100 persona ile kapanış denetimi
 
 Yerel değerlendirme 80/100’den 94/100’e çıktı. Sistem mesajını müşteri onayı sayma, diğer kanaldaki daha yeni müşteri sözünü kaçırma ve düşen bütçeyle sipariş açma düzeltildi. İzin ve temsilci ifadeleri genişletildi. Çelişkili hold veya sipariş makbuzu insan incelemesine gidiyor. Altı açık vaka diğer biletlerin uygunluğu ve satış akışını bekliyor. [İnceleme ve tekrar çalıştırma](../eval/rounds/persona-review/rapor.md)
