@@ -1,0 +1,41 @@
+# Sırlar
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.hypothesis/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/
+
+# Node (pano için kullanılırsa)
+node_modules/
+
+# Çalışma zamanı verisi
+*.sqlite
+*.sqlite3
+*.db
+*.db-wal
+*.db-shm
+logs/
+*.log
+
+# Eval çıktıları (rapor özetleri ayrıca commit'lenebilir)
+eval/rounds/**/raw/
+
+# Editör ve sistem
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+.claude/settings.local.json

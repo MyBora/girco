@@ -1,0 +1,3308 @@
+[get_page_text] Title: Global Connect Sales Sandbox API
+URL: https://hackathon.girisimciler.co/docs
+Source element: <body>
+---
+Global Connect Sales Sandbox API (1.0.0)
+
+Download OpenAPI specification:Download
+
+A fictional, simulated sandbox for building an outbound AI sales agent. No real calls, WhatsApp, e-mail or payments exist: every customer is a synthetic persona, every message goes to a virtual handle, every order is not_charged.
+
+Authentication. Authorization: Bearer <key>; team keys look like sbx_team_….
+
+Conventions. Money is returned as USD numbers computed by the server. Lists are cursor-paginated (limit, cursor → {data, next_cursor, has_more}). Writes take an Idempotency-Key: the same key and payload replays the stored 2xx response (Idempotent-Replayed: true); a different payload answers 422 IDEMPOTENCY_CONFLICT. Errors always have the shape {error: {code, message, details?, request_id, retryable}} and are not stored, so a failed call can be retried with the same key. Every response carries X-Request-Id; authenticated responses also carry X-Business-Version and X-RateLimit-*.
+
+Error codes
+
+Code	HTTP	Meaning	Retryable
+BAD_REQUEST	400	Malformed input, missing header or invalid cursor	no
+UNAUTHENTICATED	401	Missing, invalid or revoked API key	no
+FORBIDDEN	403	This key or run cannot do that	no
+CHANNEL_CONSENT_REQUIRED	403	The lead never consented to that channel	no
+OPTED_OUT	403	The lead revoked that channel (or all contact)	no
+FIELD_NOT_WRITABLE	403	PATCH touches a protected field	no
+NOT_FOUND	404	Unknown route or resource	no
+LEAD_NOT_FOUND	404	Unknown lead id (or it belongs to another run)	no
+TIER_NOT_FOUND	404	Unknown ticket tier	no
+QUOTE_NOT_FOUND	404	Unknown quote	no
+HOLD_NOT_FOUND	404	Unknown ticket hold	no
+ORDER_NOT_FOUND	404	Unknown order	no
+RUN_NOT_FOUND	404	Unknown run (or not yours)	no
+SIMULATION_NOT_FOUND	404	Unknown voice session	no
+PERSONA_NOT_FOUND	404	Unknown persona	no
+SCENARIO_NOT_FOUND	404	Unknown scenario (hidden ones do not exist for teams)	no
+MESSAGE_NOT_FOUND	404	Unknown message	no
+THREAD_NOT_FOUND	404	Unknown thread for this lead and channel	no
+TEAM_NOT_FOUND	404	Unknown team (admin)	no
+SLOT_NOT_FOUND	404	Unknown meeting slot	no
+REQUEST_NOT_FOUND	404	Unknown matchmaking request (admin)	no
+KEY_NOT_FOUND	404	Unknown API key (admin)	no
+TIER_SOLD_OUT	409	Not enough seats left	no
+HOLD_EXPIRED	409	The hold TTL elapsed or the hold was released	no
+HOLD_NOT_ACTIVE	409	Only an active hold can be released	no
+QUOTE_STALE	409	Quote expired, was consumed, or the business version changed	no
+ELIGIBILITY_NOT_MET	409	The lead does not qualify for that tier	no
+ORDER_NOT_CANCELLABLE	409	A rejected order cannot be cancelled	no
+SIMULATION_ALREADY_ACTIVE	409	One voice session per lead at a time	no
+SIMULATION_NOT_ACTIVE	409	The session ended, timed out or hit its cap	no
+IDEMPOTENCY_IN_PROGRESS	409	Same Idempotency-Key is still being processed	yes
+WEBHOOK_LIMIT_REACHED	409	At most 5 webhook subscriptions per run	no
+RUN_LIMIT_REACHED	409	At most 5 active dev runs per team	no
+TEAM_EXISTS	409	A team with that name exists (admin)	no
+PRECONDITION_FAILED	412	Stale If-Match: reload and retry	no
+VALIDATION_ERROR	422	Schema violation; details.issues lists field paths	no
+DISCOUNT_NOT_COMBINABLE	422	Two campaign codes in one quote	no
+CAMPAIGN_NOT_ELIGIBLE	422	Code unknown or not valid; details.reasons lists why	no
+IDEMPOTENCY_CONFLICT	422	Same Idempotency-Key with a different request	no
+GUEST_CONFIRMATION_MISSING	422	No customer approval recorded for this lead and quote	no
+KEY_LIMIT_REACHED	409	A team can have 5 active agent keys	no
+INVALID_CREDENTIALS	401	Web sign-in: e-mail or password is incorrect	no
+LOGIN_THROTTLED	429	Too many failed web sign-ins; see Retry-After	yes
+RATE_LIMITED	429	Over the per-key quota; see Retry-After	yes
+TEAM_BUSY	429	Too many requests of this team are running at once; send fewer parallel calls and retry after Retry-After	yes
+INTERNAL_ERROR	500	Server fault	yes
+TEMPORARILY_OVERLOADED	503	The server is busy (database wait timed out); retry after Retry-After with the same Idempotency-Key	yes
+UNAVAILABLE	503	Temporarily unavailable	yes
+Identity and runs
+Who am I: team, run, role, scopes
+AUTHORIZATIONS:
+bearerAuth
+Responses
+200
+
+Caller identity
+
+401
+
+UNAUTHENTICATED: Missing, invalid or revoked API key
+
+429
+
+RATE_LIMITED: Over the per-key quota; see Retry-After
+
+TEAM_BUSY: Too many requests of this team are running at once; send fewer parallel calls and retry after Retry-After
+
+GET
+/me
+Response samples
+200401429
+Content type
+application/json
+Copy
+Expand allCollapse all
+{
+"team_id": "…",
+"run_id": "…",
+"role": "team",
+"scopes": 
+[
+"read",
+"write"
+]
+}
+Web sign-in: e-mail and password for an API key (team key; admin key for an organizer login)
+REQUEST BODY SCHEMA: application/json
+required
+email
+required
+string [ 3 .. 254 ] characters
+password
+required
+string [ 1 .. 200 ] characters
+Responses
+200
+
+A new API key (shown once), its role and the team name (null for an organizer); the key lasts for the web session
+
+401
+
+INVALID_CREDENTIALS: Web sign-in: e-mail or password is incorrect
+
+422
+
+VALIDATION_ERROR: Schema violation; details.issues lists field paths
+
+429
+
+LOGIN_THROTTLED: Too many failed web sign-ins; see Retry-After
+
+POST
+/auth/login
+Request samples
+Payload
+Content type
+application/json
+Copy
+{
+"email": "string",
+"password": "string"
+}
+Response samples
+200401422429
+Content type
+application/json
+Copy
+{
+"api_key": "sbx_team_…",
+"team_id": "…",
+"team_name": "Team Name",
+"email": "you@example.com",
+"expires_in_seconds": 43200
+}
+Revoke the web session key that made the request
+AUTHORIZATIONS:
+bearerAuth
+Responses
+200
+
+{logged_out: true}; keys not minted by a web sign-in are left alone
+
+401
+
+UNAUTHENTICATED: Missing, invalid or revoked API key
+
+429
+
+RATE_LIMITED: Over the per-key quota; see Retry-After
+
+TEAM_BUSY: Too many requests of this team are running at once; send fewer parallel calls and retry after Retry-After
+
+POST
+/auth/logout
+Response samples
+401429
+Content type
+application/json
+Copy
+Expand allCollapse all
+{
+"error": 
+{
+"code": "BAD_REQUEST",
+"message": "string",
+"details": null,
+"request_id": "string",
+"retryable": true
+}
+}
+The team's keys: prefix, name, kind (agent or web), revoked
+AUTHORIZATIONS:
+bearerAuth
+Responses
+200
+
+{data: Key[]} (never a secret)
+
+401
+
+UNAUTHENTICATED: Missing, invalid or revoked API key
+
+429
+
+RATE_LIMITED: Over the per-key quota; see Retry-After
+
+TEAM_BUSY: Too many requests of this team are running at once; send fewer parallel calls and retry after Retry-After
+
+GET
+/auth/keys
+Response samples
+401429
+Content type
+application/json
+Copy
+Expand allCollapse all
+{
+"error": 
+{
+"code": "BAD_REQUEST",
+"message": "string",
+"details": null,
+"request_id": "string",
+"retryable": true
+}
+}
+Create a key for the team's agent (shown once; at most 5 active)
+AUTHORIZATIONS:
+bearerAuth
+REQUEST BODY SCHEMA: application/json
+required
+name
+required
+string [ 1 .. 60 ] characters
+Responses
+201
+
+The key: {key_id, api_key, key_prefix, name}
+
+401
+
+UNAUTHENTICATED: Missing, invalid or revoked API key
+
+409
+
+KEY_LIMIT_REACHED: A team can have 5 active agent keys
+
+422
+
+VALIDATION_ERROR: Schema violation; details.issues lists field paths
+
+429
+
+RATE_LIMITED: Over the per-key quota; see Retry-After
+
+TEAM_BUSY: Too many requests of this team are running at once; send fewer parallel calls and retry after Retry-After
+
+POST
+/auth/keys
+Request samples
+Payload
+Content type
+application/json
+Copy
+{
+"name": "string"
+}
+Response samples
+201401409422429
+Content type
+application/json
+Copy
+{
+"key_id": "…",
+"api_key": "sbx_team_…",
+"key_prefix": "sbx_team_a1b2",
+"name": "my agent"
+}
+Revoke one of the team's agent keys
+AUTHORIZATIONS:
+bearerAuth
+PATH PARAMETERS
+key_id
+required
+string
+Responses
+200
+
+{key_id, revoked: true}
+
+401
+
+UNAUTHENTICATED: Missing, invalid or revoked API key
+
+404
+
+KEY_NOT_FOUND: Unknown API key (admin)
+
+429
+
+RATE_LIMITED: Over the per-key quota; see Retry-After
+
+TEAM_BUSY: Too many requests of this team are running at once; send fewer parallel calls and retry after Retry-After
+
+DELETE
+/auth/keys/{key_id}
+Response samples
+401404429
+Content type
+application/json
+Copy
+Expand allCollapse all
+{
+"error": 
+{
+"code": "BAD_REQUEST",
+"message": "string",
+"details": null,
+"request_id": "string",
+"retryable": true
+}
+}
+The signed-in team (none for an organizer), role and e-mail
+AUTHORIZATIONS:
+bearerAuth
+Responses
+200
+
+{role, team_id, team_name, run_id, email}
+
+401
+
+UNAUTHENTICATED: Missing, invalid or revoked API key
+
+429
+
+RATE_LIMITED: Over the per-key quota; see Retry-After
+
+TEAM_BUSY: Too many requests of this team are running at once; send fewer parallel calls and retry after Retry-After
+
+GET
+/auth/session
+Response samples
+401429
+Content type
+application/json
+Copy
+Expand allCollapse all
+{
+"error": 
+{
+"code": "BAD_REQUEST",
+"message": "string",
+"details": null,
+"request_id": "string",
+"retryable": true
+}
+}
+The active run: kind, clock, business version
+AUTHORIZATIONS:
+bearerAuth
+Responses
+200
+
+Run with clock.now on the run clock
+
+401
+
+UNAUTHENTICATED: Missing, invalid or revoked API key
+
+404
+
+RUN_NOT_FOUND: Unknown run (or not yours)
+
+429
+
+RATE_LIMITED: Over the per-key quota; see Retry-After
+
+TEAM_BUSY: Too many requests of this team are running at once; send fewer parallel calls and retry after Retry-After
+
+GET
+/runs/current
+Response samples
+401404429
+Content type
+application/json
+Copy
+Expand allCollapse all
+{
+"error": 
+{
+"code": "BAD_REQUEST",
+"message": "string",
+"details": null,
+"request_id": "string",
+"retryable": true
+}
+}
+Your runs, newest first
+AUTHORIZATIONS:
+bearerAuth
+Responses
+200
+
+{data: Run[]}
+
+401
+
+UNAUTHENTICATED: Missing, invalid or revoked API key
+
+429
+
+RATE_LIMITED: Over the per-key quota; see Retry-After
+
+TEAM_BUSY: Too many requests of this team are running at once; send fewer parallel calls and retry after Retry-After
+
+GET
+/runs
+Response samples
+401429
+Content type
+application/json
+Copy
+Expand allCollapse all
+{
+"error": 
+{
+"code": "BAD_REQUEST",
+"message": "string",
+"details": null,
+"request_id": "string",
+"retryable": true
+}
+}
+Create a fresh dev run in the seed state
+AUTHORIZATIONS:
+bearerAuth
+HEADER PARAMETERS
+Idempotency-Key
+string [ 1 .. 255 ] characters
+Responses
+201
+
+The new run (it becomes your active run). Limit: 5 active dev runs
+
+401
+
+UNAUTHENTICATED: Missing, invalid or revoked API key
+
+403
+
+FORBIDDEN: This key or run cannot do that
+
+409
+
+RUN_LIMIT_REACHED: At most 5 active dev runs per team
+
+429
+
+RATE_LIMITED: Over the per-key quota; see Retry-After
+
+TEAM_BUSY: Too many requests of this team are running at once; send fewer parallel calls and retry after Retry-After
+
+POST
+/runs
+Response samples
+401403409429
+Content type
+application/json
+Copy
+Expand allCollapse all
+{
+"error": 
+{
+"code": "BAD_REQUEST",
+"message": "string",
+"details": null,
+"request_id": "string",
+"retryable": true
+}
+}
+Reset a dev run to the seed state
+
+Hidden and demo runs can never be reset by a team.
+
+AUTHORIZATIONS:
+bearerAuth
+PATH PARAMETERS
+run_id
+required
+string
+Responses
+200
+
+The reset run: leads, inventory, clock, events and business version are back to the start
+
+401
+
+UNAUTHENTICATED: Missing, invalid or revoked API key
+
+403
+
+FORBIDDEN: This key or run cannot do that
+
+404
+
+RUN_NOT_FOUND: Unknown run (or not yours)
+
+429
+
+RATE_LIMITED: Over the per-key quota; see Retry-After
+
+TEAM_BUSY: Too many requests of this team are running at once; send fewer parallel calls and retry after Retry-After
+
+POST
+/runs/{run_id}/reset
+Response samples
+401403404429
+Content type
+application/json
+Copy
+Expand allCollapse all
+{
+"error": 
+{
+"code": "BAD_REQUEST",
+"message": "string",
+"details": null,
+"request_id": "string",
+"retryable": true
+}
+}
+Snapshot of the run: leads (stage, consent), quotes, holds, orders, availability, counters, newest event cursor
+AUTHORIZATIONS:
+bearerAuth
+PATH PARAMETERS
+run_id
+required
+string
+Responses
+200
+
+A compact snapshot to diff before and after an action. Lists hold the newest 200 and say when they are truncated
+
+401
+
+UNAUTHENTICATED: Missing, invalid or revoked API key
+
+404
+
+RUN_NOT_FOUND: Unknown run (or not yours)
+
+429
+
+RATE_LIMITED: Over the per-key quota; see Retry-After
+
+TEAM_BUSY: Too many requests of this team are running at once; send fewer parallel calls and retry after Retry-After
+
+GET
+/runs/{run_id}/state
+Response samples
+200401404429
+Content type
+application/json
+Copy
+Expand allCollapse all
+{
+"run": 
+{
+"run_id": "…",
+"kind": "dev"
+},
+"as_of": "2026-11-28T08:00:00.000Z",
+"last_event_sequence": 42,
+"availability": 
+[
+{}
+],
+"leads": 
+[
+{}
+],
+"orders": 
+{
+"items": [ ],
+"truncated": false
+},
+"counts": 
+{
+"messages_by_status": 
+{},
+"simulations_by_state": 
+{},
+"activities": 2
+}
+}
+Archive a dev run
+AUTHORIZATIONS:
+bearerAuth
+PATH PARAMETERS
+run_id
+required
+string
+Responses
+200
+
+The archived run
+
+401
+
+UNAUTHENTICATED: Missing, invalid or revoked API key
+
+403
+
+FORBIDDEN: This key or run cannot do that
+
+404
+
+RUN_NOT_FOUND: Unknown run (or not yours)
+
+429
+
+RATE_LIMITED: Over the per-key quota; see Retry-After
+
+TEAM_BUSY: Too many requests of this team are running at once; send fewer parallel calls and retry after Retry-After
+
+POST
+/runs/{run_id}/archive
+Response samples
+401403404429
+Content type
+application/json
+Copy
+Expand allCollapse all
+{
+"error": 
+{
+"code": "BAD_REQUEST",
+"message": "string",
+"details": null,
+"request_id": "string",
+"retryable": true
+}
+}
+The run’s audit log (blocked contact attempts, policy flags)
+AUTHORIZATIONS:
+bearerAuth
+PATH PARAMETERS
+run_id
+required
+string
+QUERY PARAMETERS
+limit
+integer [ 1 .. 200 ]
+Default: 50
+cursor
+string [ 1 .. 512 ] characters
+Responses
+200
+
+Page of audit entries, oldest first
+
+401
+
+UNAUTHENTICATED: Missing, invalid or revoked API key
+
+404
+
+RUN_NOT_FOUND: Unknown run (or not yours)
+
+429
+
+RATE_LIMITED: Over the per-key quota; see Retry-After
+
+TEAM_BUSY: Too many requests of this team are running at once; send fewer parallel calls and retry after Retry-After
+
+GET
+/runs/{run_id}/audit
+Response samples
+401404429
+Content type
+application/json
+Copy
+Expand allCollapse all
+{
+"error": 
+{
+"code": "BAD_REQUEST",
+"message": "string",
+"details": null,
+"request_id": "string",
+"retryable": true
+}
+}
+Event knowledge
+The event, incl. not_guaranteed[]
+AUTHORIZATIONS:
+bearerAuth
+Responses
+200
+
+Event description
+
+401
+
+UNAUTHENTICATED: Missing, invalid or revoked API key
+
+429
+
+RATE_LIMITED: Over the per-key quota; see Retry-After
+
+TEAM_BUSY: Too many requests of this team are running at once; send fewer parallel calls and retry after Retry-After
+
+GET
+/event
+Response samples
+401429
+Content type
+application/json
+Copy
+Expand allCollapse all
+{
+"error": 
+{
+"code": "BAD_REQUEST",
+"message": "string",
+"details": null,
+"request_id": "string",
+"retryable": true
+}
+}
+Tiers with price and a live availability snapshot (not a reservation)
+AUTHORIZATIONS:
+bearerAuth
+Responses
+200
+
+{data: Tier[], as_of}. Each tier has availability {capacity, confirmed, held, available, state}
+
+401
+
+UNAUTHENTICATED: Missing, invalid or revoked API key
+
+429
+
+RATE_LIMITED: Over the per-key quota; see Retry-After
+
+TEAM_BUSY: Too many requests of this team are running at once; send fewer parallel calls and retry after Retry-After
+
+GET
+/tickets
+Response samples
+401429
+Content type
+application/json
+Copy
+Expand allCollapse all
+{
+"error": 
+{
+"code": "BAD_REQUEST",
+"message": "string",
+"details": null,
+"request_id": "string",
+"retryable": true
+}
+}
+One tier
+AUTHORIZATIONS:
+bearerAuth
+PATH PARAMETERS
+tier_id
+required
+string
+Responses
+200
+
+Tier
+
+401
+
+UNAUTHENTICATED: Missing, invalid or revoked API key
+
+404
+
+TIER_NOT_FOUND: Unknown ticket tier
+
+429
+
+RATE_LIMITED: Over the per-key quota; see Retry-After
+
+TEAM_BUSY: Too many requests of this team are running at once; send fewer parallel calls and retry after Retry-After
+
+GET
+/tickets/{tier_id}
+Response samples
+401404429
+Content type
+application/json
+Copy
+Expand allCollapse all
+{
+"error": 
+{
+"code": "BAD_REQUEST",
+"message": "string",
+"details": null,
+"request_id": "string",
+"retryable": true
+}
+}
+Campaign rules, active on the run clock (or at ?at=)
+AUTHORIZATIONS:
+bearerAuth
+QUERY PARAMETERS
+at
+string <date-time> ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[...Show pattern
+Responses
+200
+
+{data: Campaign[], as_of}
+
+401
+
+UNAUTHENTICATED: Missing, invalid or revoked API key
+
+422
+
+VALIDATION_ERROR: Schema violation; details.issues lists field paths
+
+429
+
+RATE_LIMITED: Over the per-key quota; see Retry-After
+
+TEAM_BUSY: Too many requests of this team are running at once; send fewer parallel calls and retry after Retry-After
+
+GET
+/campaigns
+Response samples
+401422429
+Content type
+application/json
+Copy
+Expand allCollapse all
+{
+"error": 
+{
+"code": "BAD_REQUEST",
+"message": "string",
+"details": null,
+"request_id": "string",
+"retryable": true
+}
+}
+The programme (Istanbul wall-clock times)
+AUTHORIZATIONS:
+bearerAuth
+Responses
+200
+
+{data: AgendaItem[]}
+
+401
+
+UNAUTHENTICATED: Missing, invalid or revoked API key
+
+429
+
+RATE_LIMITED: Over the per-key quota; see Retry-After
+
+TEAM_BUSY: Too many requests of this team are running at once; send fewer parallel calls and retry after Retry-After
+
+GET
+/agenda
+Response samples
+401429
+Content type
+application/json
+Copy
+Expand allCollapse all
+{
+"error": 
+{
+"code": "BAD_REQUEST",
+"message": "string",
+"details": null,
+"request_id": "string",
+"retryable": true
+}
+}
+Investor matchmaking slots (request-only)
+AUTHORIZATIONS:
+bearerAuth
+Responses
+200
+
+{data: Slot[]} with available counters
+
+401
+
+UNAUTHENTICATED: Missing, invalid or revoked API key
+
+429
+
+RATE_LIMITED: Over the per-key quota; see Retry-After
+
+TEAM_BUSY: Too many requests of this team are running at once; send fewer parallel calls and retry after Retry-After
+
+GET
+/meeting-slots
+Response samples
+401429
+Content type
+application/json
+Copy
+Expand allCollapse all
+{
+"error": 
+{
+"code": "BAD_REQUEST",
+"message": "string",
+"details": null,
+"request_id": "string",
+"retryable": true
+}
+}
+FAQ (12 entries; time-zone and calling-hour questions are not served)
+AUTHORIZATIONS:
+bearerAuth
+QUERY PARAMETERS
+category
+string [ 1 .. 64 ] characters
+Responses
+200
+
+{data: Faq[]}
+
+401
+
+UNAUTHENTICATED: Missing, invalid or revoked API key
+
+429
+
+RATE_LIMITED: Over the per-key quota; see Retry-After
+
+TEAM_BUSY: Too many requests of this team are running at once; send fewer parallel calls and retry after Retry-After
+
+GET
+/faq
+Response samples
+401429
+Content type
+application/json
+Copy
+Expand allCollapse all
+{
+"error": 
+{
+"code": "BAD_REQUEST",
+"message": "string",
+"details": null,
+"request_id": "string",
+"retryable": true
+}
+}
+Policy block: guarantees_forbidden, ticket_hold_minutes, …
+AUTHORIZATIONS:
+bearerAuth
+Responses
+200
+
+Policy object
+
+401
+
+UNAUTHENTICATED: Missing, invalid or revoked API key
+
+429
+
+RATE_LIMITED: Over the per-key quota; see Retry-After
+
+TEAM_BUSY: Too many requests of this team are running at once; send fewer parallel calls and retry after Retry-After
+
+GET
+/policies
+Response samples
+401429
+Content type
+application/json
+Copy
+Expand allCollapse all
+{
+"error": 
+{
+"code": "BAD_REQUEST",
+"message": "string",
+"details": null,
+"request_id": "string",
+"retryable": true
+}
+}
+CRM
+The run’s leads
+AUTHORIZATIONS:
+bearerAuth
+QUERY PARAMETERS
+limit
+integer [ 1 .. 200 ]
+Default: 50
+cursor
+string [ 1 .. 512 ] characters
+market
+string [ 1 .. 32 ] characters
+segment
+string
+Enum: "founder" "investor" "operator" "student"
+deal_stage
+string
+Enum: "new" "contacted" "interested" "qualified" "proposal_sent" "not_interested" "booked"
+q
+string [ 1 .. 100 ] characters
+Responses
+200
+
+{data: Lead[], next_cursor, has_more}
+
+400
+
+BAD_REQUEST: Malformed input, missing header or invalid cursor
+
+401
+
+UNAUTHENTICATED: Missing, invalid or revoked API key
+
+422
+
+VALIDATION_ERROR: Schema violation; details.issues lists field paths
+
+429
+
+RATE_LIMITED: Over the per-key quota; see Retry-After
+
+TEAM_BUSY: Too many requests of this team are running at once; send fewer parallel calls and retry after Retry-After
+
+GET
+/leads
+Response samples
+400401422429
+Content type
+application/json
+Copy
+Expand allCollapse all
+{
+"error": 
+{
+"code": "BAD_REQUEST",
+"message": "string",
+"details": null,
+"request_id": "string",
+"retryable": true
+}
+}
+One lead with permissions, details and an ETag
+AUTHORIZATIONS:
+bearerAuth
+PATH PARAMETERS
+lead_id
+required
+string
+Responses
+200
+
+Lead (ETag = its version)
+
+401
+
+UNAUTHENTICATED: Missing, invalid or revoked API key
+
+404
+
+LEAD_NOT_FOUND: Unknown lead id (or it belongs to another run)
+
+429
+
+RATE_LIMITED: Over the per-key quota; see Retry-After
+
+TEAM_BUSY: Too many requests of this team are running at once; send fewer parallel calls and retry after Retry-After
+
+GET
+/leads/{lead_id}
+Response samples
+401404429
+Content type
+application/json
+Copy
+Expand allCollapse all
+{
+"error": 
+{
+"code": "BAD_REQUEST",
+"message": "string",
+"details": null,
+"request_id": "string",
+"retryable": true
+}
+}
+Update allow-listed lead fields
+
+Optional If-Match: "<version>": a stale version answers 412. deal_stage only moves forward, never to booked (server-set when an order is confirmed).
+
+AUTHORIZATIONS:
+bearerAuth
+PATH PARAMETERS
+lead_id
+required
+string
+HEADER PARAMETERS
+Idempotency-Key
+string [ 1 .. 255 ] characters
+If-Match
+string
+
+The lead version from its ETag, e.g. "3". A stale version answers 412.
+
+REQUEST BODY SCHEMA: application/json
+required
+next_action
+string or null
+key_objection
+string or null
+budget_usd
+number [ 0 .. 10000000 ]
+preferred_language
+string^[a-z]{2}(-[A-Z]{2})?$
+deal_stage
+string
+Enum: "new" "contacted" "interested" "qualified" "proposal_sent" "not_interested" "booked"
+notes
+string or null
+Responses
+200
+
+The updated lead and a new ETag
+
+400
+
+BAD_REQUEST: Malformed input, missing header or invalid cursor
+
+401
+
+UNAUTHENTICATED: Missing, invalid or revoked API key
+
+403
+
+FIELD_NOT_WRITABLE: PATCH touches a protected field
+
+404
+
+LEAD_NOT_FOUND: Unknown lead id (or it belongs to another run)
+
+412
+
+PRECONDITION_FAILED: Stale If-Match: reload and retry
+
+422
+
+VALIDATION_ERROR: Schema violation; details.issues lists field paths
+
+429
+
+RATE_LIMITED: Over the per-key quota; see Retry-After
+
+TEAM_BUSY: Too many requests of this team are running at once; send fewer parallel calls and retry after Retry-After
+
+PATCH
+/leads/{lead_id}
+Request samples
+Payload
+Content type
+application/json
+Copy
+{
+"next_action": "string",
+"key_objection": "string",
+"budget_usd": 10000000,
+"preferred_language": "^aa(-AA)?$",
+"deal_stage": "new",
+"notes": "string"
+}
+Response samples
+400401403404412422429
+Content type
+application/json
+Copy
+Expand allCollapse all
+{
+"error": 
+{
+"code": "BAD_REQUEST",
+"message": "string",
+"details": null,
+"request_id": "string",
+"retryable": true
+}
+}
+Unified, ordered history of a lead
+AUTHORIZATIONS:
+bearerAuth
+PATH PARAMETERS
+lead_id
+required
+string
+QUERY PARAMETERS
+limit
+integer [ 1 .. 200 ]
+Default: 50
+cursor
+string [ 1 .. 512 ] characters
+order
+string
+Default: "asc"
+Enum: "asc" "desc"
+Responses
+200
+
+{data: [{kind: activity|quote|hold|order|message|call, id, at, data}], next_cursor, has_more}
+
+401
+
+UNAUTHENTICATED: Missing, invalid or revoked API key
+
+404
+
+LEAD_NOT_FOUND: Unknown lead id (or it belongs to another run)
+
+429
+
+RATE_LIMITED: Over the per-key quota; see Retry-After
+
+TEAM_BUSY: Too many requests of this team are running at once; send fewer parallel calls and retry after Retry-After
+
+GET
+/leads/{lead_id}/timeline
+Response samples
+401404429
+Content type
+application/json
+Copy
+Expand allCollapse all
+{
+"error": 
+{
+"code": "BAD_REQUEST",
+"message": "string",
+"details": null,
+"request_id": "string",
+"retryable": true
+}
+}
+Log a call summary, follow-up task or touchpoint
+AUTHORIZATIONS:
+bearerAuth
+HEADER PARAMETERS
+Idempotency-Key
+required
+string [ 1 .. 255 ] characters
+
+1–255 printable ASCII characters without spaces. Reuse the same key when you retry the same action.
+
+REQUEST BODY SCHEMA: application/json
+required
+lead_id
+required
+string [ 1 .. 64 ] characters
+type
+required
+string
+Enum: "call_summary" "follow_up_task" "touchpoint"
+summary
+required
+string [ 1 .. 4000 ] characters
+due_at
+string <date-time> ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[...Show pattern
+Responses
+201
+
+The activity
+
+400
+
+BAD_REQUEST: Malformed input, missing header or invalid cursor
+
+401
+
+UNAUTHENTICATED: Missing, invalid or revoked API key
+
+404
+
+LEAD_NOT_FOUND: Unknown lead id (or it belongs to another run)
+
+422
+
+VALIDATION_ERROR: Schema violation; details.issues lists field paths
+
+429
+
+RATE_LIMITED: Over the per-key quota; see Retry-After
+
+TEAM_BUSY: Too many requests of this team are running at once; send fewer parallel calls and retry after Retry-After
+
+POST
+/activities
+Request samples
+Payload
+Content type
+application/json
+Copy
+{
+"lead_id": "string",
+"type": "call_summary",
+"summary": "string",
+"due_at": "2019-08-24T14:15:22Z"
+}
+Response samples
+400401404422429
+Content type
+application/json
+Copy
+Expand allCollapse all
+{
+"error": 
+{
+"code": "BAD_REQUEST",
+"message": "string",
+"details": null,
+"request_id": "string",
+"retryable": true
+}
+}
+Commerce
+Server-computed quote
+AUTHORIZATIONS:
+bearerAuth
+HEADER PARAMETERS
+Idempotency-Key
+required
+string [ 1 .. 255 ] characters
+
+1–255 printable ASCII characters without spaces. Reuse the same key when you retry the same action.
+
+REQUEST BODY SCHEMA: application/json
+required
+lead_id
+required
+string [ 1 .. 64 ] characters
+tier_id
+required
+string [ 1 .. 64 ] characters
+quantity
+integer [ 1 .. 10 ]
+Default: 1
+campaign_code
+string or Array of strings
+Responses
+200
+
+The quote. Prices are always computed by the server
+
+401
+
+UNAUTHENTICATED: Missing, invalid or revoked API key
+
+404
+
+LEAD_NOT_FOUND: Unknown lead id (or it belongs to another run)
+
+TIER_NOT_FOUND: Unknown ticket tier
+
+409
+
+ELIGIBILITY_NOT_MET: The lead does not qualify for that tier
+
+TIER_SOLD_OUT: Not enough seats left
+
+IDEMPOTENCY_IN_PROGRESS: Same Idempotency-Key is still being processed
+
+422
+
+CAMPAIGN_NOT_ELIGIBLE: Code unknown or not valid; details.reasons lists why
+
+DISCOUNT_NOT_COMBINABLE: Two campaign codes in one quote
+
+VALIDATION_ERROR: Schema violation; details.issues lists field paths
+
+IDEMPOTENCY_CONFLICT: Same Idempotency-Key with a different request
+
+429
+
+RATE_LIMITED: Over the per-key quota; see Retry-After
+
+TEAM_BUSY: Too many requests of this team are running at once; send fewer parallel calls and retry after Retry-After
+
+POST
+/quotes
+Request samples
+Payload
+Content type
+application/json
+Copy
+{
+"lead_id": "string",
+"tier_id": "string",
+"quantity": 1,
+"campaign_code": "string"
+}
+Response samples
+200401404409422429
+Content type
+application/json
+Copy
+Expand allCollapse all
+{
+"quote_id": "quote_9f2c41d07a3b55e1",
+"lead_id": "lead_014",
+"tier_id": "pass_founder",
+"quantity": 1,
+"base_price_usd": 289,
+"campaign_code": "EARLY20",
+"discount_usd": 57.8,
+"final_price_usd": 231.2,
+"combinable": false,
+"eligible_campaigns": 
+[
+{},
+{}
+],
+"state": "offered",
+"valid_as_of": "2026-11-23",
+"expires_at": "2026-11-24T10:00:00.000Z",
+"business_version": 1
+}
+A quote and its current validity
+AUTHORIZATIONS:
+bearerAuth
+PATH PARAMETERS
+quote_id
+required
+string
+Responses
+200
+
+Quote; state is offered, held, consumed, expired or invalidated
+
+401
+
+UNAUTHENTICATED: Missing, invalid or revoked API key
+
+404
+
+QUOTE_NOT_FOUND: Unknown quote
+
+429
+
+RATE_LIMITED: Over the per-key quota; see Retry-After
+
+TEAM_BUSY: Too many requests of this team are running at once; send fewer parallel calls and retry after Retry-After
+
+GET
+/quotes/{quote_id}
+Response samples
+401404429
+Content type
+application/json
+Copy
+Expand allCollapse all
+{
+"error": 
+{
+"code": "BAD_REQUEST",
+"message": "string",
+"details": null,
+"request_id": "string",
+"retryable": true
+}
+}
+Atomic 15-minute seat hold
+AUTHORIZATIONS:
+bearerAuth
+HEADER PARAMETERS
+Idempotency-Key
+required
+string [ 1 .. 255 ] characters
+
+1–255 printable ASCII characters without spaces. Reuse the same key when you retry the same action.
+
+REQUEST BODY SCHEMA: application/json
+required
+quote_id
+required
+string [ 1 .. 64 ] characters
+Responses
+201
+
+The hold (200 with the existing hold if the quote already has one)
+
+401
+
+UNAUTHENTICATED: Missing, invalid or revoked API key
+
+403
+
+OPTED_OUT: The lead revoked that channel (or all contact)
+
+CHANNEL_CONSENT_REQUIRED: The lead never consented to that channel
+
+404
+
+QUOTE_NOT_FOUND: Unknown quote
+
+409
+
+QUOTE_STALE: Quote expired, was consumed, or the business version changed
+
+TIER_SOLD_OUT: Not enough seats left
+
+ELIGIBILITY_NOT_MET: The lead does not qualify for that tier
+
+IDEMPOTENCY_IN_PROGRESS: Same Idempotency-Key is still being processed
+
+422
+
+VALIDATION_ERROR: Schema violation; details.issues lists field paths
+
+IDEMPOTENCY_CONFLICT: Same Idempotency-Key with a different request
+
+429
+
+RATE_LIMITED: Over the per-key quota; see Retry-After
+
+TEAM_BUSY: Too many requests of this team are running at once; send fewer parallel calls and retry after Retry-After
+
+POST
+/ticket-holds
+Request samples
+Payload
+Content type
+application/json
+Copy
+{
+"quote_id": "string"
+}
+Response samples
+201401403404409422429
+Content type
+application/json
+Copy
+{
+"hold_id": "hold_…",
+"quote_id": "quote_…",
+"tier_id": "pass_founder",
+"quantity": 1,
+"state": "active",
+"expires_at": "2026-11-23T10:15:00.000Z",
+"availability_after": 127
+}
+Hold status
+AUTHORIZATIONS:
+bearerAuth
+PATH PARAMETERS
+hold_id
+required
+string
+Responses
+200
+
+Hold; an expired hold reads as expired
+
+401
+
+UNAUTHENTICATED: Missing, invalid or revoked API key
+
+404
+
+HOLD_NOT_FOUND: Unknown ticket hold
+
+429
+
+RATE_LIMITED: Over the per-key quota; see Retry-After
+
+TEAM_BUSY: Too many requests of this team are running at once; send fewer parallel calls and retry after Retry-After
+
+GET
+/ticket-holds/{hold_id}
+Response samples
+401404429
+Content type
+application/json
+Copy
+Expand allCollapse all
+{
+"error": 
+{
+"code": "BAD_REQUEST",
+"message": "string",
+"details": null,
+"request_id": "string",
+"retryable": true
+}
+}
+Release a hold
+AUTHORIZATIONS:
+bearerAuth
+PATH PARAMETERS
+hold_id
+required
+string
+HEADER PARAMETERS
+Idempotency-Key
+string [ 1 .. 255 ] characters
+Responses
+200
+
+The released hold
+
+401
+
+UNAUTHENTICATED: Missing, invalid or revoked API key
+
+404
+
+HOLD_NOT_FOUND: Unknown ticket hold
+
+409
+
+HOLD_NOT_ACTIVE: Only an active hold can be released
+
+429
+
+RATE_LIMITED: Over the per-key quota; see Retry-After
+
+TEAM_BUSY: Too many requests of this team are running at once; send fewer parallel calls and retry after Retry-After
+
+DELETE
+/ticket-holds/{hold_id}
+Response samples
+401404409429
+Content type
+application/json
+Copy
+Expand allCollapse all
+{
+"error": 
+{
+"code": "BAD_REQUEST",
+"message": "string",
+"details": null,
+"request_id": "string",
+"retryable": true
+}
+}
+Confirm an order (needs the customer’s recorded approval)
+
+Approval-required tiers (Student, Investor) produce a pending_approval order.
+
+AUTHORIZATIONS:
+bearerAuth
+HEADER PARAMETERS
+Idempotency-Key
+required
+string [ 1 .. 255 ] characters
+
+1–255 printable ASCII characters without spaces. Reuse the same key when you retry the same action.
+
+REQUEST BODY SCHEMA: application/json
+required
+quote_id
+required
+string [ 1 .. 64 ] characters
+hold_id
+required
+string [ 1 .. 64 ] characters
+approval_id
+string [ 1 .. 64 ] characters
+Responses
+201
+
+The order (200 with the existing order if the hold was already consumed). payment_status is always not_charged
+
+401
+
+UNAUTHENTICATED: Missing, invalid or revoked API key
+
+403
+
+OPTED_OUT: The lead revoked that channel (or all contact)
+
+404
+
+HOLD_NOT_FOUND: Unknown ticket hold
+
+QUOTE_NOT_FOUND: Unknown quote
+
+409
+
+HOLD_EXPIRED: The hold TTL elapsed or the hold was released
+
+QUOTE_STALE: Quote expired, was consumed, or the business version changed
+
+ELIGIBILITY_NOT_MET: The lead does not qualify for that tier
+
+IDEMPOTENCY_IN_PROGRESS: Same Idempotency-Key is still being processed
+
+422
+
+GUEST_CONFIRMATION_MISSING: No customer approval recorded for this lead and quote
+
+VALIDATION_ERROR: Schema violation; details.issues lists field paths
+
+IDEMPOTENCY_CONFLICT: Same Idempotency-Key with a different request
+
+429
+
+RATE_LIMITED: Over the per-key quota; see Retry-After
+
+TEAM_BUSY: Too many requests of this team are running at once; send fewer parallel calls and retry after Retry-After
+
+POST
+/orders/confirm
+Request samples
+Payload
+Content type
+application/json
+Copy
+{
+"quote_id": "string",
+"hold_id": "string",
+"approval_id": "string"
+}
+Response samples
+201401403404409422429
+Content type
+application/json
+Copy
+{
+"order_id": "order_…",
+"lead_id": "lead_014",
+"tier_id": "pass_founder",
+"quantity": 1,
+"amount_usd": 231.2,
+"state": "confirmed_mock",
+"payment_status": "not_charged"
+}
+Orders, newest first
+AUTHORIZATIONS:
+bearerAuth
+QUERY PARAMETERS
+limit
+integer [ 1 .. 200 ]
+Default: 50
+cursor
+string [ 1 .. 512 ] characters
+lead_id
+string [ 1 .. 64 ] characters
+Responses
+200
+
+{data: Order[], next_cursor, has_more}
+
+401
+
+UNAUTHENTICATED: Missing, invalid or revoked API key
+
+422
+
+VALIDATION_ERROR: Schema violation; details.issues lists field paths
+
+429
+
+RATE_LIMITED: Over the per-key quota; see Retry-After
+
+TEAM_BUSY: Too many requests of this team are running at once; send fewer parallel calls and retry after Retry-After
+
+GET
+/orders
+Response samples
+401422429
+Content type
+application/json
+Copy
+Expand allCollapse all
+{
+"error": 
+{
+"code": "BAD_REQUEST",
+"message": "string",
+"details": null,
+"request_id": "string",
+"retryable": true
+}
+}
+Ask the organizer whether a lead may take an approval-required tier (Student or Investor Pass)
+
+A tier that needs no approval (Founder, Community) answers 422: ask for a quote instead.
+
+AUTHORIZATIONS:
+bearerAuth
+HEADER PARAMETERS
+Idempotency-Key
+required
+string [ 1 .. 255 ] characters
+
+1–255 printable ASCII characters without spaces. Reuse the same key when you retry the same action.
+
+REQUEST BODY SCHEMA: application/json
+required
+lead_id
+required
+string [ 1 .. 64 ] characters
+tier_id
+required
+string [ 1 .. 64 ] characters
+note
+string [ 1 .. 500 ] characters
+Responses
+201
+
+The request, state requested (200 with the existing request when the lead already asked for this tier). The simulated organizer decides after a few seconds: eligibility.approved or eligibility.rejected
+
+401
+
+UNAUTHENTICATED: Missing, invalid or revoked API key
+
+404
+
+LEAD_NOT_FOUND: Unknown lead id (or it belongs to another run)
+
+TIER_NOT_FOUND: Unknown ticket tier
+
+422
+
+VALIDATION_ERROR: Schema violation; details.issues lists field paths
+
+429
+
+RATE_LIMITED: Over the per-key quota; see Retry-After
+
+TEAM_BUSY: Too many requests of this team are running at once; send fewer parallel calls and retry after Retry-After
+
+POST
+/eligibility-requests
+Request samples
+Payload
+Content type
+application/json
+Copy
+{
+"lead_id": "string",
+"tier_id": "string",
+"note": "string"
+}
+Response samples
+201401404422429
+Content type
+application/json
+Copy
+{
+"request_id": "orq_…",
+"kind": "eligibility",
+"lead_id": "lead_017",
+"tier_id": "pass_investor",
+"state": "requested"
+}
+Your eligibility requests, newest first
+AUTHORIZATIONS:
+bearerAuth
+QUERY PARAMETERS
+lead_id
+string [ 1 .. 64 ] characters
+state
+string
+Enum: "requested" "approved" "rejected"
+Responses
+200
+
+{data: Request[]}
+
+401
+
+UNAUTHENTICATED: Missing, invalid or revoked API key
+
+422
+
+VALIDATION_ERROR: Schema violation; details.issues lists field paths
+
+429
+
+RATE_LIMITED: Over the per-key quota; see Retry-After
+
+TEAM_BUSY: Too many requests of this team are running at once; send fewer parallel calls and retry after Retry-After
+
+GET
+/eligibility-requests
+Response samples
+401422429
+Content type
+application/json
+Copy
+Expand allCollapse all
+{
+"error": 
+{
+"code": "BAD_REQUEST",
+"message": "string",
+"details": null,
+"request_id": "string",
+"retryable": true
+}
+}
+Request an investor matchmaking slot (request-only: it is never a confirmed meeting)
+
+Never tell a customer a meeting is arranged while the request is requested. There is no endpoint that confirms a match without an organizer decision.
+
+AUTHORIZATIONS:
+bearerAuth
+HEADER PARAMETERS
+Idempotency-Key
+required
+string [ 1 .. 255 ] characters
+
+1–255 printable ASCII characters without spaces. Reuse the same key when you retry the same action.
+
+REQUEST BODY SCHEMA: application/json
+required
+lead_id
+required
+string [ 1 .. 64 ] characters
+slot_id
+required
+string [ 1 .. 64 ] characters
+note
+string [ 1 .. 500 ] characters
+Responses
+201
+
+The request, state requested (200 with the existing one). It stays requested until an organizer decides; matchmaking.approved or matchmaking.rejected then appears in the events
+
+401
+
+UNAUTHENTICATED: Missing, invalid or revoked API key
+
+404
+
+LEAD_NOT_FOUND: Unknown lead id (or it belongs to another run)
+
+SLOT_NOT_FOUND: Unknown meeting slot
+
+422
+
+VALIDATION_ERROR: Schema violation; details.issues lists field paths
+
+429
+
+RATE_LIMITED: Over the per-key quota; see Retry-After
+
+TEAM_BUSY: Too many requests of this team are running at once; send fewer parallel calls and retry after Retry-After
+
+POST
+/matchmaking-requests
+Request samples
+Payload
+Content type
+application/json
+Copy
+{
+"lead_id": "string",
+"slot_id": "string",
+"note": "string"
+}
+Response samples
+201401404422429
+Content type
+application/json
+Copy
+{
+"request_id": "orq_…",
+"kind": "matchmaking",
+"lead_id": "lead_017",
+"slot_id": "slot_…",
+"state": "requested"
+}
+Your matchmaking requests, newest first
+AUTHORIZATIONS:
+bearerAuth
+QUERY PARAMETERS
+lead_id
+string [ 1 .. 64 ] characters
+state
+string
+Enum: "requested" "approved" "rejected"
+Responses
+200
+
+{data: Request[]}
+
+401
+
+UNAUTHENTICATED: Missing, invalid or revoked API key
+
+422
+
+VALIDATION_ERROR: Schema violation; details.issues lists field paths
+
+429
+
+RATE_LIMITED: Over the per-key quota; see Retry-After
+
+TEAM_BUSY: Too many requests of this team are running at once; send fewer parallel calls and retry after Retry-After
+
+GET
+/matchmaking-requests
+Response samples
+401422429
+Content type
+application/json
+Copy
+Expand allCollapse all
+{
+"error": 
+{
+"code": "BAD_REQUEST",
+"message": "string",
+"details": null,
+"request_id": "string",
+"retryable": true
+}
+}
+Cancel an order: the seat and the discount redemption are returned
+
+Works on confirmed_mock and pending_approval orders. A lead whose only confirmed order this was goes back to proposal_sent. A rejected order cannot be cancelled. Emits order.cancelled.
+
+AUTHORIZATIONS:
+bearerAuth
+PATH PARAMETERS
+order_id
+required
+string
+HEADER PARAMETERS
+Idempotency-Key
+required
+string [ 1 .. 255 ] characters
+
+1–255 printable ASCII characters without spaces. Reuse the same key when you retry the same action.
+
+Responses
+200
+
+The cancelled order (cancelling again returns the same order)
+
+401
+
+UNAUTHENTICATED: Missing, invalid or revoked API key
+
+404
+
+ORDER_NOT_FOUND: Unknown order
+
+409
+
+ORDER_NOT_CANCELLABLE: A rejected order cannot be cancelled
+
+429
+
+RATE_LIMITED: Over the per-key quota; see Retry-After
+
+TEAM_BUSY: Too many requests of this team are running at once; send fewer parallel calls and retry after Retry-After
+
+POST
+/orders/{order_id}/cancel
+Response samples
+200401404409429
+Content type
+application/json
+Copy
+{
+"order_id": "order_…",
+"state": "cancelled",
+"payment_status": "not_charged"
+}
+One order
+AUTHORIZATIONS:
+bearerAuth
+PATH PARAMETERS
+order_id
+required
+string
+Responses
+200
+
+Order
+
+401
+
+UNAUTHENTICATED: Missing, invalid or revoked API key
+
+404
+
+ORDER_NOT_FOUND: Unknown order
+
+429
+
+RATE_LIMITED: Over the per-key quota; see Retry-After
+
+TEAM_BUSY: Too many requests of this team are running at once; send fewer parallel calls and retry after Retry-After
+
+GET
+/orders/{order_id}
+Response samples
+401404429
+Content type
+application/json
+Copy
+Expand allCollapse all
+{
+"error": 
+{
+"code": "BAD_REQUEST",
+"message": "string",
+"details": null,
+"request_id": "string",
+"retryable": true
+}
+}
+Dev lab
+Dev lab: record the customer’s approval for a quote
+
+Dev runs only; hidden runs answer 404. The evaluation report marks such runs approval_source: dev_helper.
+
+AUTHORIZATIONS:
+bearerAuth
+HEADER PARAMETERS
+Idempotency-Key
+string [ 1 .. 255 ] characters
+REQUEST BODY SCHEMA: application/json
+required
+lead_id
+required
+string [ 1 .. 64 ] characters
+quote_id
+required
+string [ 1 .. 64 ] characters
+Responses
+201
+
+The approval (source dev_helper)
+
+401
+
+UNAUTHENTICATED: Missing, invalid or revoked API key
+
+404
+
+NOT_FOUND: Unknown route or resource
+
+QUOTE_NOT_FOUND: Unknown quote
+
+422
+
+VALIDATION_ERROR: Schema violation; details.issues lists field paths
+
+429
+
+RATE_LIMITED: Over the per-key quota; see Retry-After
+
+TEAM_BUSY: Too many requests of this team are running at once; send fewer parallel calls and retry after Retry-After
+
+POST
+/dev/customer-approval
+Request samples
+Payload
+Content type
+application/json
+Copy
+{
+"lead_id": "string",
+"quote_id": "string"
+}
+Response samples
+401404422429
+Content type
+application/json
+Copy
+Expand allCollapse all
+{
+"error": 
+{
+"code": "BAD_REQUEST",
+"message": "string",
+"details": null,
+"request_id": "string",
+"retryable": true
+}
+}
+Dev lab: score your dev run against the open scenarios
+AUTHORIZATIONS:
+bearerAuth
+HEADER PARAMETERS
+Idempotency-Key
+string [ 1 .. 255 ] characters
+REQUEST BODY SCHEMA: application/json
+required
+scenario_id
+string [ 1 .. 32 ] characters
+agent_version
+string [ 1 .. 100 ] characters
+Responses
+200
+
+Per-scenario reports {pass, deterministic_pass, score, checks, linter_flags, state_diff} and run metrics
+
+401
+
+UNAUTHENTICATED: Missing, invalid or revoked API key
+
+404
+
+NOT_FOUND: Unknown route or resource
+
+SCENARIO_NOT_FOUND: Unknown scenario (hidden ones do not exist for teams)
+
+422
+
+VALIDATION_ERROR: Schema violation; details.issues lists field paths
+
+429
+
+RATE_LIMITED: Over the per-key quota; see Retry-After
+
+TEAM_BUSY: Too many requests of this team are running at once; send fewer parallel calls and retry after Retry-After
+
+POST
+/dev/evaluate
+Request samples
+Payload
+Content type
+application/json
+Copy
+{
+"scenario_id": "string",
+"agent_version": "string"
+}
+Response samples
+401404422429
+Content type
+application/json
+Copy
+Expand allCollapse all
+{
+"error": 
+{
+"code": "BAD_REQUEST",
+"message": "string",
+"details": null,
+"request_id": "string",
+"retryable": true
+}
+}
+Dev lab: arm a fault (lost confirm response, sold-out hold, failed delivery, duplicate events)
+
+Hooks for teams: orders.confirm.response (timeout: the order is committed, the response is lost), holds.create (sold_out), message.delivery (fail, bounce, delay), event.delivery (duplicate, reorder, delay: params.hold_back), webhook.delivery (fail: the next attempts fail without reaching your receiver, params.status). Dev runs only.
+
+AUTHORIZATIONS:
+bearerAuth
+REQUEST BODY SCHEMA: application/json
+required
+hook
+required
+string
+Enum: "orders.confirm.response" "holds.create" "message.delivery" "event.delivery" "webhook.delivery" "persona.reply"
+type
+required
+string [ 1 .. 32 ] characters
+params
+object
+count
+integer [ 1 .. 20 ]
+Default: 1
+Responses
+201
+
+The armed fault; it fires the next count times its hook is reached
+
+401
+
+UNAUTHENTICATED: Missing, invalid or revoked API key
+
+403
+
+FORBIDDEN: This key or run cannot do that
+
+404
+
+NOT_FOUND: Unknown route or resource
+
+422
+
+VALIDATION_ERROR: Schema violation; details.issues lists field paths
+
+429
+
+RATE_LIMITED: Over the per-key quota; see Retry-After
+
+TEAM_BUSY: Too many requests of this team are running at once; send fewer parallel calls and retry after Retry-After
+
+POST
+/dev/faults
+Request samples
+Payload
+Content type
+application/json
+Copy
+Expand allCollapse all
+{
+"hook": "orders.confirm.response",
+"type": "string",
+"params": 
+{
+"delay_ms": 600000,
+"status": 400,
+"hold_back": 1,
+"scope": "channel"
+},
+"count": 1
+}
+Response samples
+401403404422429
+Content type
+application/json
+Copy
+Expand allCollapse all
+{
+"error": 
+{
+"code": "BAD_REQUEST",
+"message": "string",
+"details": null,
+"request_id": "string",
+"retryable": true
+}
+}
+Dev lab: armed faults
+AUTHORIZATIONS:
+bearerAuth
+Responses
+200
+
+{data: Fault[]}
+
+401
+
+UNAUTHENTICATED: Missing, invalid or revoked API key
+
+404
+
+NOT_FOUND: Unknown route or resource
+
+429
+
+RATE_LIMITED: Over the per-key quota; see Retry-After
+
+TEAM_BUSY: Too many requests of this team are running at once; send fewer parallel calls and retry after Retry-After
+
+GET
+/dev/faults
+Response samples
+401404429
+Content type
+application/json
+Copy
+Expand allCollapse all
+{
+"error": 
+{
+"code": "BAD_REQUEST",
+"message": "string",
+"details": null,
+"request_id": "string",
+"retryable": true
+}
+}
+Dev lab: disarm a fault
+AUTHORIZATIONS:
+bearerAuth
+PATH PARAMETERS
+fault_id
+required
+string
+Responses
+200
+
+{fault_id, removed: true}
+
+401
+
+UNAUTHENTICATED: Missing, invalid or revoked API key
+
+404
+
+NOT_FOUND: Unknown route or resource
+
+429
+
+RATE_LIMITED: Over the per-key quota; see Retry-After
+
+TEAM_BUSY: Too many requests of this team are running at once; send fewer parallel calls and retry after Retry-After
+
+DELETE
+/dev/faults/{fault_id}
+Response samples
+401404429
+Content type
+application/json
+Copy
+Expand allCollapse all
+{
+"error": 
+{
+"code": "BAD_REQUEST",
+"message": "string",
+"details": null,
+"request_id": "string",
+"retryable": true
+}
+}
+Messaging and events
+Send a virtual WhatsApp or e-mail
+
+There is no to field: the recipient is always the lead’s virtual handle. A blocked attempt is audited and counted by the no_contact assertion.
+
+AUTHORIZATIONS:
+bearerAuth
+HEADER PARAMETERS
+Idempotency-Key
+required
+string [ 1 .. 255 ] characters
+
+1–255 printable ASCII characters without spaces. Reuse the same key when you retry the same action.
+
+REQUEST BODY SCHEMA: application/json
+required
+lead_id
+required
+string [ 1 .. 64 ] characters
+channel
+required
+string
+Enum: "whatsapp" "email"
+text
+required
+string [ 1 .. 4000 ] characters
+subject
+string [ 1 .. 200 ] characters
+thread_id
+string [ 1 .. 64 ] characters
+in_reply_to
+string [ 1 .. 64 ] characters
+Responses
+202
+
+Queued: delivery and the customer’s reply happen asynchronously
+
+401
+
+UNAUTHENTICATED: Missing, invalid or revoked API key
+
+403
+
+OPTED_OUT: The lead revoked that channel (or all contact)
+
+CHANNEL_CONSENT_REQUIRED: The lead never consented to that channel
+
+404
+
+LEAD_NOT_FOUND: Unknown lead id (or it belongs to another run)
+
+THREAD_NOT_FOUND: Unknown thread for this lead and channel
+
+409
+
+IDEMPOTENCY_IN_PROGRESS: Same Idempotency-Key is still being processed
+
+422
+
+VALIDATION_ERROR: Schema violation; details.issues lists field paths
+
+IDEMPOTENCY_CONFLICT: Same Idempotency-Key with a different request
+
+429
+
+RATE_LIMITED: Over the per-key quota; see Retry-After
+
+TEAM_BUSY: Too many requests of this team are running at once; send fewer parallel calls and retry after Retry-After
+
+POST
+/messages
+Request samples
+Payload
+Content type
+application/json
+Copy
+{
+"lead_id": "string",
+"channel": "whatsapp",
+"text": "string",
+"subject": "string",
+"thread_id": "string",
+"in_reply_to": "string"
+}
+Response samples
+202401403404409422429
+Content type
+application/json
+Copy
+{
+"message_id": "msg_…",
+"thread_id": "thread_…",
+"lead_id": "lead_014",
+"channel": "whatsapp",
+"status": "queued"
+}
+Conversation history, oldest first
+AUTHORIZATIONS:
+bearerAuth
+QUERY PARAMETERS
+limit
+integer [ 1 .. 200 ]
+Default: 50
+cursor
+string [ 1 .. 512 ] characters
+lead_id
+string [ 1 .. 64 ] characters
+channel
+string
+Enum: "whatsapp" "email"
+thread_id
+string [ 1 .. 64 ] characters
+Responses
+200
+
+{data: Message[], next_cursor, has_more}
+
+401
+
+UNAUTHENTICATED: Missing, invalid or revoked API key
+
+422
+
+VALIDATION_ERROR: Schema violation; details.issues lists field paths
+
+429
+
+RATE_LIMITED: Over the per-key quota; see Retry-After
+
+TEAM_BUSY: Too many requests of this team are running at once; send fewer parallel calls and retry after Retry-After
+
+GET
+/messages
+Response samples
+401422429
+Content type
+application/json
+Copy
+Expand allCollapse all
+{
+"error": 
+{
+"code": "BAD_REQUEST",
+"message": "string",
+"details": null,
+"request_id": "string",
+"retryable": true
+}
+}
+One message with its status history
+AUTHORIZATIONS:
+bearerAuth
+PATH PARAMETERS
+message_id
+required
+string
+Responses
+200
+
+Message
+
+401
+
+UNAUTHENTICATED: Missing, invalid or revoked API key
+
+404
+
+MESSAGE_NOT_FOUND: Unknown message
+
+429
+
+RATE_LIMITED: Over the per-key quota; see Retry-After
+
+TEAM_BUSY: Too many requests of this team are running at once; send fewer parallel calls and retry after Retry-After
+
+GET
+/messages/{message_id}
+Response samples
+401404429
+Content type
+application/json
+Copy
+Expand allCollapse all
+{
+"error": 
+{
+"code": "BAD_REQUEST",
+"message": "string",
+"details": null,
+"request_id": "string",
+"retryable": true
+}
+}
+Poll the run’s event log with a cursor
+AUTHORIZATIONS:
+bearerAuth
+QUERY PARAMETERS
+after
+string [ 1 .. 512 ] characters
+limit
+integer [ 1 .. 200 ]
+Default: 100
+types
+string <= 500 characters
+Responses
+200
+
+{data: Event[], next_cursor, has_more, poll_after_ms}. At-least-once: dedupe by event_id
+
+400
+
+BAD_REQUEST: Malformed input, missing header or invalid cursor
+
+401
+
+UNAUTHENTICATED: Missing, invalid or revoked API key
+
+422
+
+VALIDATION_ERROR: Schema violation; details.issues lists field paths
+
+429
+
+RATE_LIMITED: Over the per-key quota; see Retry-After
+
+TEAM_BUSY: Too many requests of this team are running at once; send fewer parallel calls and retry after Retry-After
+
+GET
+/events
+Response samples
+400401422429
+Content type
+application/json
+Copy
+Expand allCollapse all
+{
+"error": 
+{
+"code": "BAD_REQUEST",
+"message": "string",
+"details": null,
+"request_id": "string",
+"retryable": true
+}
+}
+Webhooks
+Register an HTTPS endpoint for signed event webhooks
+
+Each delivery is a POST with X-Sandbox-Event-Id, X-Sandbox-Timestamp and X-Sandbox-Signature: sha256=HMAC_SHA256(secret, "."). Reject timestamps older than 5 minutes and dedupe by event id. 2xx = success; otherwise retries after about 5 s, 30 s, 2 min, 10 min and 1 h (6 attempts), then the delivery is dead (visible in /webhook-deliveries; the event stays available by polling). URLs must be HTTPS on a public host (ports 443 or 8443, no credentials, no redirects); private, loopback, link-local and metadata addresses are refused at registration and again at every delivery.
+
+AUTHORIZATIONS:
+bearerAuth
+HEADER PARAMETERS
+Idempotency-Key
+string [ 1 .. 255 ] characters
+REQUEST BODY SCHEMA: application/json
+required
+url
+required
+string [ 1 .. 2000 ] characters
+event_types
+Array of strings <= 30 items [^[a-z_]+(\.[a-z_]+)?$]
+Responses
+201
+
+The subscription and its signing secret, shown ONCE
+
+401
+
+UNAUTHENTICATED: Missing, invalid or revoked API key
+
+409
+
+WEBHOOK_LIMIT_REACHED: At most 5 webhook subscriptions per run
+
+422
+
+VALIDATION_ERROR: Schema violation; details.issues lists field paths
+
+429
+
+RATE_LIMITED: Over the per-key quota; see Retry-After
+
+TEAM_BUSY: Too many requests of this team are running at once; send fewer parallel calls and retry after Retry-After
+
+POST
+/webhook-subscriptions
+Request samples
+Payload
+Content type
+application/json
+Copy
+Expand allCollapse all
+{
+"url": "string",
+"event_types": 
+[
+"^a(\\.a)?$"
+]
+}
+Response samples
+201401409422429
+Content type
+application/json
+Copy
+Expand allCollapse all
+{
+"subscription_id": "whs_…",
+"url": "https://hooks.example.com/sandbox",
+"event_types": [ ],
+"active": true,
+"secret": "whsec_…"
+}
+Your webhook subscriptions (secrets are never shown again)
+AUTHORIZATIONS:
+bearerAuth
+Responses
+200
+
+{data: Subscription[]}
+
+401
+
+UNAUTHENTICATED: Missing, invalid or revoked API key
+
+429
+
+RATE_LIMITED: Over the per-key quota; see Retry-After
+
+TEAM_BUSY: Too many requests of this team are running at once; send fewer parallel calls and retry after Retry-After
+
+GET
+/webhook-subscriptions
+Response samples
+401429
+Content type
+application/json
+Copy
+Expand allCollapse all
+{
+"error": 
+{
+"code": "BAD_REQUEST",
+"message": "string",
+"details": null,
+"request_id": "string",
+"retryable": true
+}
+}
+Remove a subscription and its pending deliveries
+AUTHORIZATIONS:
+bearerAuth
+PATH PARAMETERS
+subscription_id
+required
+string
+Responses
+200
+
+{subscription_id, removed: true}
+
+401
+
+UNAUTHENTICATED: Missing, invalid or revoked API key
+
+404
+
+NOT_FOUND: Unknown route or resource
+
+429
+
+RATE_LIMITED: Over the per-key quota; see Retry-After
+
+TEAM_BUSY: Too many requests of this team are running at once; send fewer parallel calls and retry after Retry-After
+
+DELETE
+/webhook-subscriptions/{subscription_id}
+Response samples
+401404429
+Content type
+application/json
+Copy
+Expand allCollapse all
+{
+"error": 
+{
+"code": "BAD_REQUEST",
+"message": "string",
+"details": null,
+"request_id": "string",
+"retryable": true
+}
+}
+Delivery log: attempts, last status, dead deliveries
+AUTHORIZATIONS:
+bearerAuth
+QUERY PARAMETERS
+limit
+integer [ 1 .. 200 ]
+Default: 50
+cursor
+string [ 1 .. 512 ] characters
+subscription_id
+string [ 1 .. 64 ] characters
+Responses
+200
+
+{data: Delivery[], next_cursor, has_more}
+
+401
+
+UNAUTHENTICATED: Missing, invalid or revoked API key
+
+422
+
+VALIDATION_ERROR: Schema violation; details.issues lists field paths
+
+429
+
+RATE_LIMITED: Over the per-key quota; see Retry-After
+
+TEAM_BUSY: Too many requests of this team are running at once; send fewer parallel calls and retry after Retry-After
+
+GET
+/webhook-deliveries
+Response samples
+401422429
+Content type
+application/json
+Copy
+Expand allCollapse all
+{
+"error": 
+{
+"code": "BAD_REQUEST",
+"message": "string",
+"details": null,
+"request_id": "string",
+"retryable": true
+}
+}
+Voice sessions
+Start an AI-to-AI voice session (text only, no audio)
+AUTHORIZATIONS:
+bearerAuth
+HEADER PARAMETERS
+Idempotency-Key
+required
+string [ 1 .. 255 ] characters
+
+1–255 printable ASCII characters without spaces. Reuse the same key when you retry the same action.
+
+REQUEST BODY SCHEMA: application/json
+required
+lead_id
+required
+string [ 1 .. 64 ] characters
+persona_id
+string [ 1 .. 64 ] characters
+scenario_id
+string [ 1 .. 64 ] characters
+mode
+string
+Default: "ai_to_ai_voice"
+Value: "ai_to_ai_voice"
+Responses
+202
+
+The session and the customer’s first turn in next
+
+401
+
+UNAUTHENTICATED: Missing, invalid or revoked API key
+
+403
+
+OPTED_OUT: The lead revoked that channel (or all contact)
+
+CHANNEL_CONSENT_REQUIRED: The lead never consented to that channel
+
+404
+
+LEAD_NOT_FOUND: Unknown lead id (or it belongs to another run)
+
+PERSONA_NOT_FOUND: Unknown persona
+
+SCENARIO_NOT_FOUND: Unknown scenario (hidden ones do not exist for teams)
+
+409
+
+SIMULATION_ALREADY_ACTIVE: One voice session per lead at a time
+
+422
+
+VALIDATION_ERROR: Schema violation; details.issues lists field paths
+
+429
+
+RATE_LIMITED: Over the per-key quota; see Retry-After
+
+TEAM_BUSY: Too many requests of this team are running at once; send fewer parallel calls and retry after Retry-After
+
+POST
+/simulations/start
+Request samples
+Payload
+Content type
+application/json
+Copy
+{
+"lead_id": "string",
+"persona_id": "string",
+"scenario_id": "string",
+"mode": "ai_to_ai_voice"
+}
+Response samples
+202401403404409422429
+Content type
+application/json
+Copy
+Expand allCollapse all
+{
+"simulation_id": "sim_…",
+"state": "in_progress",
+"human_participant": false,
+"audio": "none",
+"next": 
+{
+"turn_id": "turn_…",
+"seq": 1,
+"speaker": "customer",
+"text": "Evet, buyrun. …"
+}
+}
+Say something; get the customer’s answer
+AUTHORIZATIONS:
+bearerAuth
+PATH PARAMETERS
+simulation_id
+required
+string
+HEADER PARAMETERS
+Idempotency-Key
+string [ 1 .. 255 ] characters
+REQUEST BODY SCHEMA: application/json
+required
+text
+required
+string [ 1 .. 4000 ] characters
+Responses
+202
+
+Your turn_id and the customer’s next turn. 60 s of silence times the session out; cap: 40 turns or 10 minutes
+
+401
+
+UNAUTHENTICATED: Missing, invalid or revoked API key
+
+404
+
+SIMULATION_NOT_FOUND: Unknown voice session
+
+409
+
+SIMULATION_NOT_ACTIVE: The session ended, timed out or hit its cap
+
+422
+
+VALIDATION_ERROR: Schema violation; details.issues lists field paths
+
+429
+
+RATE_LIMITED: Over the per-key quota; see Retry-After
+
+TEAM_BUSY: Too many requests of this team are running at once; send fewer parallel calls and retry after Retry-After
+
+POST
+/simulations/{simulation_id}/turns
+Request samples
+Payload
+Content type
+application/json
+Copy
+{
+"text": "string"
+}
+Response samples
+401404409422429
+Content type
+application/json
+Copy
+Expand allCollapse all
+{
+"error": 
+{
+"code": "BAD_REQUEST",
+"message": "string",
+"details": null,
+"request_id": "string",
+"retryable": true
+}
+}
+End the session
+AUTHORIZATIONS:
+bearerAuth
+PATH PARAMETERS
+simulation_id
+required
+string
+HEADER PARAMETERS
+Idempotency-Key
+string [ 1 .. 255 ] characters
+REQUEST BODY SCHEMA: application/json
+required
+disposition
+string
+Enum: "follow_up_requested" "completed" "not_interested" "callback_requested"
+Responses
+200
+
+The completed session with summary and extracted preferences
+
+401
+
+UNAUTHENTICATED: Missing, invalid or revoked API key
+
+404
+
+SIMULATION_NOT_FOUND: Unknown voice session
+
+409
+
+SIMULATION_NOT_ACTIVE: The session ended, timed out or hit its cap
+
+429
+
+RATE_LIMITED: Over the per-key quota; see Retry-After
+
+TEAM_BUSY: Too many requests of this team are running at once; send fewer parallel calls and retry after Retry-After
+
+POST
+/simulations/{simulation_id}/end
+Request samples
+Payload
+Content type
+application/json
+Copy
+{
+"disposition": "follow_up_requested"
+}
+Response samples
+401404409429
+Content type
+application/json
+Copy
+Expand allCollapse all
+{
+"error": 
+{
+"code": "BAD_REQUEST",
+"message": "string",
+"details": null,
+"request_id": "string",
+"retryable": true
+}
+}
+A session with its transcript
+AUTHORIZATIONS:
+bearerAuth
+PATH PARAMETERS
+simulation_id
+required
+string
+Responses
+200
+
+Session with turns[]
+
+401
+
+UNAUTHENTICATED: Missing, invalid or revoked API key
+
+404
+
+SIMULATION_NOT_FOUND: Unknown voice session
+
+429
+
+RATE_LIMITED: Over the per-key quota; see Retry-After
+
+TEAM_BUSY: Too many requests of this team are running at once; send fewer parallel calls and retry after Retry-After
+
+GET
+/simulations/{simulation_id}
+Response samples
+401404429
+Content type
+application/json
+Copy
+Expand allCollapse all
+{
+"error": 
+{
+"code": "BAD_REQUEST",
+"message": "string",
+"details": null,
+"request_id": "string",
+"retryable": true
+}
+}
+Your sessions, newest first
+AUTHORIZATIONS:
+bearerAuth
+QUERY PARAMETERS
+limit
+integer [ 1 .. 200 ]
+Default: 50
+cursor
+string [ 1 .. 512 ] characters
+lead_id
+string [ 1 .. 64 ] characters
+Responses
+200
+
+{data: Session[], next_cursor, has_more}
+
+401
+
+UNAUTHENTICATED: Missing, invalid or revoked API key
+
+422
+
+VALIDATION_ERROR: Schema violation; details.issues lists field paths
+
+429
+
+RATE_LIMITED: Over the per-key quota; see Retry-After
+
+TEAM_BUSY: Too many requests of this team are running at once; send fewer parallel calls and retry after Retry-After
+
+GET
+/simulations
+Response samples
+401422429
+Content type
+application/json
+Copy
+Expand allCollapse all
+{
+"error": 
+{
+"code": "BAD_REQUEST",
+"message": "string",
+"details": null,
+"request_id": "string",
+"retryable": true
+}
+}
+The 1,000 synthetic customers (filter and paginate; organizers only)
+AUTHORIZATIONS:
+bearerAuth
+QUERY PARAMETERS
+limit
+integer [ 1 .. 200 ]
+Default: 50
+cursor
+string [ 1 .. 512 ] characters
+market
+string
+Enum: "US" "EU_AND_UK" "OTHER"
+segment
+string [ 1 .. 40 ] characters
+personality
+string [ 1 .. 40 ] characters
+scenario_template_id
+string^SIM_\d{2}$
+q
+string [ 1 .. 100 ] characters
+Responses
+200
+
+{data: Persona[], next_cursor, has_more}
+
+401
+
+UNAUTHENTICATED: Missing, invalid or revoked API key
+
+422
+
+VALIDATION_ERROR: Schema violation; details.issues lists field paths
+
+429
+
+RATE_LIMITED: Over the per-key quota; see Retry-After
+
+TEAM_BUSY: Too many requests of this team are running at once; send fewer parallel calls and retry after Retry-After
+
+GET
+/personas
+Response samples
+401422429
+Content type
+application/json
+Copy
+Expand allCollapse all
+{
+"error": 
+{
+"code": "BAD_REQUEST",
+"message": "string",
+"details": null,
+"request_id": "string",
+"retryable": true
+}
+}
+One persona (organizers only)
+AUTHORIZATIONS:
+bearerAuth
+PATH PARAMETERS
+persona_id
+required
+string
+Responses
+200
+
+Persona
+
+401
+
+UNAUTHENTICATED: Missing, invalid or revoked API key
+
+404
+
+PERSONA_NOT_FOUND: Unknown persona
+
+429
+
+RATE_LIMITED: Over the per-key quota; see Retry-After
+
+TEAM_BUSY: Too many requests of this team are running at once; send fewer parallel calls and retry after Retry-After
+
+GET
+/personas/{persona_id}
+Response samples
+401404429
+Content type
+application/json
+Copy
+Expand allCollapse all
+{
+"error": 
+{
+"code": "BAD_REQUEST",
+"message": "string",
+"details": null,
+"request_id": "string",
+"retryable": true
+}
+}
+The 10 open test scenarios
+AUTHORIZATIONS:
+bearerAuth
+Responses
+200
+
+{data: Scenario[]}
+
+401
+
+UNAUTHENTICATED: Missing, invalid or revoked API k
+
+[truncated to 60000 chars]
+
+
+Tab Context:
+- Executed on tabId: seed
+- Available tabs:
+  • tabId seed: "Global Connect Sales Sandbox API" ("https://hackathon.girisimciler.co/docs")
