@@ -13,6 +13,10 @@
 - Karar: korundu / geri alındı
 -->
 
+## 29 Kasım 2026 · Sunum ve ekip için CRM görünümü
+
+Sunumda doğrulanan satıştan örnek görüşmeye ve kaynak müşteri kaydına geçilebiliyor. Ekip görünümünde sayaçlar iş listesini filtreliyor. Seyahat deneyi, sonuçları ve tamamlanan çift sayısını aynı tabloda gösteriyor. [Tasarım kararları ve kaynakları](crm-tasarimi.md#sunum-ve-ekip-görünümü-için-alınan-kararlar)
+
 ## 29 Kasım 2026 · Track A için CRM’de yanıt karşılaştırması
 
 Otel masrafının tekrar sorulması artık aynı gruptaki sonraki müşterilerde küçük bir metin deneyi başlatır. Üç sentetik görüşmenin ilkinde konu tekrarlandı. İzleyen çiftte iki metinden sonra da açık teklif istendi. CRM sonucu 1/1 ve 1/1 olarak gösterdi ve karşılaştırma açık kaldı. [Deney ve doğrulama](../eval/rounds/travel-pilot-local/rapor.md)

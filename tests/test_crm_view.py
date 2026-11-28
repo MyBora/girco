@@ -20,8 +20,13 @@ async def test_team_snapshot_is_scoped_escaped_and_read_only(tmp_path):
         export(path, target, worker.api.run)
         html = target.read_text(encoding="utf8")
         assert "OTHER_RUN" not in html and html.count("<details ") == 24
-        assert '<b>1</b>İnsana devir' in html and '<b>0</b>Bu çalıştırmada satış' in html
+        assert '<b>1</b><span>Ekibe devir' in html and '<b>0</b><span>Doğrulanan satış' in html
         assert html.count('data-status="Başlangıçta biletli"') == 2
         assert "&lt;img onerror" in html and "<img onerror" not in html
         assert db.db.total_changes == changes and len(world.calls) == calls
         assert "OTHER_RUN" in render(db.db, "other")
+        assert "Son müşteri mesajı" in html and 'href="#kayit-lead_014"' in html
+        assert '<small class="due">Takip zamanı' in html
+        db.clock(worker.api.run, "mock", "2027-01-01T00:00:00+00:00")
+        assert '<small class="due">Takip süresi geçti' in render(db.db, worker.api.run)
+        assert 'data-initial-view="sunum"' in render(db.db, worker.api.run, presentation=True)

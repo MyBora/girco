@@ -104,7 +104,8 @@ async def test_voice_uses_assigned_copy_and_crm_shows_reply(monkeypatch, tmp_pat
         assert calls[first.lead_id][1] == calls[control.lead_id][1]
         html = render(api.store.db, api.run)
         assert "Seyahat itirazı" in html and "Otel dahil mi? Uçuş &amp; otel ayrı mı?" in html
-        assert "Uçak ve otel dahil mi?" in html and html.count("Açık teklif talebi 1/1") == 2
+        assert "Uçak ve otel dahil mi?" in html and html.count("<td>1/1</td>") == 2
+        assert "1/8 çift tamamlandı" in html and f'href="#kayit-{actor.lead_id}"' in html
         records = api.store.db.execute("SELECT data FROM crm_records WHERE lead=?", (actor.lead_id,))
         assert any("Otel örneği" in json.loads(raw)["summary"] for raw, in records)
         await actor.run()

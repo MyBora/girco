@@ -1,44 +1,123 @@
 <!doctype html>
-<html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Global Connect · Satış takibi</title>
+<html lang="tr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Satış takibi · Global Connect</title>
 <style>
-*{box-sizing:border-box}body{font:16px/1.45 Inter,"Segoe UI",sans-serif;background:#f4f5ef;color:#173c35;margin:0}
-main{max-width:1080px;margin:0 auto;padding:32px 22px 80px}header{border-bottom:2px solid #164d46}
-h1{font-size:clamp(2.4rem,5vw,4rem);margin:.25em 0;letter-spacing:-.045em;line-height:1.04}
-header p,small,time{color:#53665d}header p{overflow-wrap:anywhere}
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:26px 0}
-.stats div{border-left:2px solid #509278;padding-left:16px}.stats b{display:block;font-size:2.2rem;line-height:1.1}
-.tools{display:flex;gap:14px;flex-wrap:wrap;margin:24px 0 12px}label{display:grid;gap:4px;font-weight:600}
-input,select{border:1px solid #9eada2;background:#fff;color:inherit;border-radius:5px;font:inherit;padding:7px 10px}
-details{background:white;border-top:1px solid #d3ddd4}details:last-child{border-bottom:1px solid #d3ddd4}
-summary{cursor:pointer;padding:14px 16px;display:grid;grid-template-columns:1fr 1.2fr 1fr;align-items:center;gap:12px}
-summary:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #15725a;outline-offset:2px}
-summary small{display:block}summary strong:before{content:"› ";color:#287157}details[open] summary strong:before{content:"⌄ "}
-.status{justify-self:end;background:#eaf3ea;color:#285b44;border-radius:5px;padding:3px 8px;font-size:.88rem}
-section{padding:0 20px 14px}dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:12px;border-top:1px solid #ddd;padding-top:13px}
-dt,time{font-size:.82rem}dd{margin:0;overflow-wrap:anywhere}ol{padding-left:20px}li p{margin:.15em 0 .8em;overflow-wrap:anywhere}
-[hidden]{display:none!important}@media(max-width:650px){summary{grid-template-columns:1fr auto}.next{grid-column:1/-1;grid-row:2}.status{grid-column:2;grid-row:1}.stats{font-size:.83rem}.stats div{padding-left:6px}}
-</style>
-<main><header><strong>Global Connect</strong><h1>Satış takibi</h1>
-<p>$env · $run<br>Son gözlenen sandbox saati <time>$clock</time></p></header>
-<div class="stats"><div><b>$handoffs</b>İnsana devir</div><div><b>$sales</b>Bu çalıştırmada satış</div><div><b>$pending</b>CRM’e yazılmayı bekliyor</div></div>
+:root{--ink:#173630;--muted:#53675f;--line:#d6ded4;--paper:#f5f6f0;--green:#123e34;--accent:#cedf9a;color-scheme:light}
+*{box-sizing:border-box}html{scroll-padding:18px}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 "Segoe UI",Arial,sans-serif}
+a{color:var(--green);text-underline-offset:4px}button,input,select{font:inherit;color:inherit}button,summary{cursor:pointer}
+:focus-visible{outline:3px solid #287aab;outline-offset:3px}[hidden]{display:none!important}
+.frame,main,footer{width:min(1200px,100%);margin:auto;padding-inline:clamp(16px,4vw,56px)}
+.top{background:white;border-bottom:1px solid var(--line)}.frame{display:flex;align-items:center;gap:26px;min-height:68px}
+.brand{font-weight:720;letter-spacing:-.035em;font-size:1.16rem;white-space:nowrap}.mark{font:700 .84rem/1.75 "Segoe UI",sans-serif;display:inline-block;padding:3px 6px;letter-spacing:-.08em;color:white;background:var(--green);border-radius:6px;margin-right:8px}
+nav{display:flex;align-items:center;gap:22px}nav a,.record-link{font-weight:600;text-decoration:none}nav a{font-size:.92rem;color:var(--muted)}a:hover{text-decoration:underline}
+#mode{margin-left:auto;white-space:nowrap;background:white;border:1px solid #8fa497;border-radius:6px;padding:7px 14px;font-weight:600}
+#mode:hover,#mode[aria-pressed="true"]{background:var(--green);color:white}
+main{padding-top:32px;padding-bottom:28px}.title,.section-head{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+h1,h2,h3,p{margin:0}h1,h2{letter-spacing:-.045em;line-height:1.13}h1{font:500 clamp(2.6rem,5vw,4.35rem)/1 Georgia,serif;letter-spacing:-.055em}
+h2{font-size:clamp(1.5rem,2.6vw,2rem);font-weight:650}h3{font-size:1rem}.meta{text-align:right;color:var(--muted);font-size:.91rem}.meta strong{display:block;color:var(--ink)}
+.metrics{display:grid;grid-template-columns:1.25fr 1fr 1fr;overflow:hidden;background:var(--green);color:white;border-radius:12px;margin:24px 0}
+.metric{position:relative;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;color:inherit;text-decoration:none;padding:20px clamp(15px,2.5vw,32px);gap:2px}
+.metric+.metric{border-left:1px solid #577268}.metric:hover{background:#1c4d40;text-decoration:none}.metric:focus-visible{outline-offset:-5px}
+.metric b{font-size:clamp(2.6rem,5vw,4.8rem);font-weight:530;letter-spacing:-.065em;line-height:1.1;font-variant-numeric:tabular-nums}
+.metric:first-child b{color:var(--accent)}.metric span{font-weight:650}.metric small{color:#d4e2d7;font-size:.86rem}
+.surface,.queue{background:white;border:1px solid var(--line);border-radius:12px}.surface{padding:clamp(18px,2.3vw,30px);margin-bottom:22px}
+.kicker,.sub,.count,dt,time,.next,summary small,footer,.muted{color:var(--muted)}.kicker{margin-bottom:4px;font-size:.9rem}
+.record-link{font-size:.95rem}.steps{display:grid;grid-template-columns:1fr 1.2fr 1fr;gap:22px;margin-top:18px}
+.steps div{padding-left:14px;border-left:3px solid #bccbb8}.steps div:nth-child(2){border-color:#8fa570}.steps div:last-child{border-color:#33745e}
+.steps h3{color:var(--muted);font-size:.9rem;margin-bottom:6px}.steps p,.facts dd,.timeline p,.next{overflow-wrap:anywhere}
+.steps p{font-size:1.04rem}.queue{margin-bottom:24px}.queue-head,.filters{padding:18px 24px}.queue-head{padding-bottom:0}
+.filters{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap}.filters label{display:grid;gap:4px;font-size:.9rem;font-weight:600}
+.filters input,.filters select{font-size:1rem;background:white;border:1px solid #a1b1a5;border-radius:6px;padding:7px 10px;min-height:40px;max-width:100%}
+.count{font-size:.9rem;font-variant-numeric:tabular-nums}.columns,summary{display:grid;align-items:center;grid-template-columns:1.05fr 1fr 1.45fr;gap:20px}
+.columns{padding:9px 24px;background:#eef2eb;font-size:.87rem;font-weight:650;color:var(--muted)}
+summary{padding:13px 24px;list-style:none}summary::-webkit-details-marker{display:none}details+details{border-top:1px solid var(--line)}
+summary:hover,details[open]>summary{background:#f4f8f2}summary strong{display:block;overflow-wrap:anywhere}summary strong:before{content:"›";display:inline-block;width:.9em;color:#397157}details[open]>summary strong:before{content:"⌄"}
+summary small{display:block;padding-left:1.08em;overflow-wrap:anywhere}.next .due{padding-left:0;color:#78501f;font-weight:600}.due time{color:inherit}.status{justify-self:start;line-height:1.3;border-radius:5px;background:#eef1ed;padding:4px 9px;font-size:.92rem;font-weight:600}
+[data-group="sales"] .status{background:#e0f1e3;color:#175232}[data-group="waiting"] .status{background:#e4eef7;color:#264f76}[data-group="handoff"] .status{background:#f9ebd0;color:#754900}
+.record{border-top:1px solid var(--line);padding:18px 24px 26px}.record h3{margin:20px 0 8px}.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));margin:0;gap:14px 24px}
+dt{font-size:.88rem}dd{margin:3px 0 0}.timeline{margin:10px 0 0;padding:0 0 0 16px;border-left:2px solid var(--line);list-style:none}
+.timeline li+li{margin-top:13px}.timeline time{font-size:.86rem}.timeline li p{margin-top:3px}#empty{padding:18px 24px}
+.sub,.decision{margin-top:8px}.cohort{margin-top:20px}.cohort+.cohort{border-top:1px solid var(--line);padding-top:18px}.cohort h3{font-size:1.1rem}
+.decision{color:var(--muted)}.decision strong{color:var(--ink)}.table-scroll{overflow-x:auto;margin-top:12px}table{width:100%;border-collapse:collapse;min-width:620px}
+th,td{padding:10px;text-align:right;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}th:first-child{text-align:left}thead{background:#eef2eb;color:var(--muted);font-size:.9rem}tbody th{font-weight:600}
+footer{padding-bottom:28px;font-size:.88rem;overflow-wrap:anywhere}footer span{display:inline-block;margin-right:20px}
+.presenting .team-only{display:none}.presenting .steps p{font-size:clamp(1.12rem,1.65vw,1.45rem)}.presenting .metric b{font-size:clamp(3rem,6vw,5.5rem)}
+@media(max-width:720px){.frame{gap:12px;flex-wrap:wrap;padding-block:10px}nav{order:3;width:100%;gap:16px}.title{align-items:flex-start}.meta{text-align:left}
+.steps{grid-template-columns:1fr;gap:14px}.metrics{grid-template-columns:repeat(3,minmax(0,1fr))}.metric{padding:14px 9px;justify-content:flex-start}.metric span{font-size:.94rem}.metric small{display:none}
+.queue-head,.filters,summary,.record{padding-inline:14px}.columns{display:none}summary{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 12px}.status{justify-self:end}.next{grid-column:1/-1;padding-left:.9em}.filters label,.filters input,.filters select{width:100%}
+.presenting .steps p{font-size:1.1rem}main{padding-top:22px}}
+@media print{body{background:white}.top,.team-only,.record-link,footer{display:none!important}main{width:100%;padding:0}.surface,.cohort{break-inside:avoid}.metrics{print-color-adjust:exact}.table-scroll{overflow:visible}}
+</style></head>
+<body data-initial-view="$initial_view">
+<header class="top"><div class="frame"><span class="brand"><span class="mark" aria-hidden="true">GC</span>Global Connect</span>
+<nav aria-label="Panel bölümleri"><a href="#ozet">Genel bakış</a><a class="team-only" href="#musteriler">Müşteriler</a>$experiment_link</nav>
+<button type="button" id="mode" aria-pressed="false" hidden>Sunum görünümü</button></div></header>
+<main id="ozet">
+<div class="title"><h1>Satış takibi</h1><p class="meta"><strong>$env · $total müşteri</strong><time>$clock</time></p></div>
+<div class="metrics" aria-label="Satış ve takip özeti">
+<a class="metric" data-filter="sales" href="#musteriler"><b>$sales</b><span>Doğrulanan satış</span><small>Bu çalıştırmada</small></a>
+<a class="metric" data-filter="waiting" href="#musteriler"><b>$waiting</b><span>Karar bekleyen</span><small>Yanıt, uygunluk veya onay</small></a>
+<a class="metric" data-filter="handoff" href="#musteriler"><b>$handoffs</b><span>Ekibe devir</span><small>İnsan takibi gerekiyor</small></a>
+</div>
+<section class="queue team-only" id="musteriler"><div class="queue-head section-head"><h2>Müşteri listesi</h2>
+<span class="count" id="count" role="status">$total müşteri</span></div>
+<div class="filters"><label>Müşteri ara<input type="search" id="search" placeholder="Ad veya müşteri kodu"></label>
+<label>Durum<select id="status"><option value="">Tüm durumlar</option><option value="group:sales">Bu çalıştırmada satış</option>
+<option value="group:waiting">Tüm karar bekleyenler</option><option value="group:handoff">İnsana devir</option>$options</select></label></div>
+<div class="columns" aria-hidden="true"><span>Müşteri</span><span>Durum</span><span>Sonraki adım</span></div>
+<div id="cards">$cards</div><p id="empty" hidden>Eşleşen müşteri yok.</p></section>
+$story
 $travel_panel
-<div class="tools"><label>Müşteri ara<input id="search" type="search" placeholder="Ad veya müşteri kodu"></label>
-<label>Durum<select id="status"><option value="">Tümü</option>$options</select></label></div>
-<div id="cards">$cards</div><p id="empty" hidden>Eşleşen müşteri yok.</p></main>
+</main><footer><span>CRM’e yazılmayı bekleyen kayıt <b>$pending</b></span><span>Çalıştırma <b>$run</b></span></footer>
 <script>
-const search=document.querySelector('#search'), statusFilter=document.querySelector('#status');
-function filterCards(){
-  const query=search.value.trim().toLocaleLowerCase('tr');
-  let visible=0;
-  for(const item of document.querySelectorAll('details')){
-    item.hidden=!(item.dataset.search.toLocaleLowerCase('tr').includes(query) &&
-                 (!statusFilter.value || item.dataset.status===statusFilter.value));
-    if(!item.hidden) visible++;
+const search = document.querySelector('#search'), statusFilter = document.querySelector('#status');
+const cards = Array.from(document.querySelectorAll('#cards > details'));
+const mode = document.querySelector('#mode');
+function filterCards() {
+  const query = search.value.trim().toLocaleLowerCase('tr'), state = statusFilter.value;
+  let found = 0;
+  for (const card of cards) {
+    const matches = !state || card.dataset.status === state || 'group:' + card.dataset.group === state;
+    card.hidden = !(matches && card.dataset.search.toLocaleLowerCase('tr').includes(query));
+    if (!card.hidden) found++;
   }
-  document.querySelector('#empty').hidden=visible>0;
+  document.querySelector('#empty').hidden = found > 0;
+  document.querySelector('#count').textContent = found + ' / ' + cards.length + ' müşteri';
 }
-search.addEventListener('input',filterCards);
-statusFilter.addEventListener('change',filterCards);
-filterCards();
-</script></html>
+function presentation(on) {
+  document.body.classList.toggle('presenting', on);
+  mode.setAttribute('aria-pressed', String(on));
+  mode.textContent = on ? 'Sunumdan çık' : 'Sunum görünümü';
+}
+function navigate() {
+  const hash = location.hash;
+  if (hash === '#sunum') {presentation(true); document.querySelector('#ozet').scrollIntoView();}
+  if (hash === '#musteriler') {presentation(false); document.querySelector(hash).scrollIntoView();}
+  if (hash.startsWith('#kayit-')) {
+    const card = document.getElementById(decodeURIComponent(hash.slice(1)));
+    if (card && cards.includes(card)) {
+      presentation(false); search.value = ''; statusFilter.value = ''; filterCards();
+      card.open = true; card.querySelector('summary').focus(); card.scrollIntoView();
+    }
+  }
+}
+mode.hidden = false;
+mode.addEventListener('click', () => {
+  if (document.body.classList.contains('presenting')) {presentation(false); location.hash = 'ozet';}
+  else {location.hash = 'sunum'; navigate();}
+});
+document.addEventListener('keydown', e => {if (e.key === 'Escape' && document.body.classList.contains('presenting')) {mode.click(); mode.focus();}});
+for (const link of document.querySelectorAll('[data-filter]')) {
+  link.addEventListener('click', () => {
+    presentation(false); search.value = '';
+    const group = link.dataset.filter;
+    statusFilter.value = 'group:' + group;
+    filterCards();
+  });
+}
+document.querySelectorAll('.record-link').forEach(link => link.addEventListener('click', () => {if (location.hash === link.hash) navigate();}));
+search.addEventListener('input', filterCards); statusFilter.addEventListener('change', filterCards);
+if (!location.hash && document.body.dataset.initialView === 'sunum') presentation(true);
+window.addEventListener('hashchange', navigate); filterCards(); navigate();
+</script></body></html>

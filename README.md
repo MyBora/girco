@@ -72,6 +72,8 @@ uv run python -m agent.runtime.crm_view
 Start-Process .runtime/crm.html
 ```
 
+Sunum için aynı kaydı büyük metin ve görüşme örneğiyle açmak üzere `uv run python -m agent.runtime.crm_view --presentation --output .runtime/crm-sunum.html` komutunu kullanın. Mevcut bir kayıt dosyasını `--db` ile seçebilirsiniz. Panelde **Sunum görünümü** düğmesi iki görünüm arasında geçiş yapar. Bir sayaca tıklamak ilgili müşteri listesini, **Müşteri kaydını aç** bağlantısı ise örneğin kaynak kaydını açar.
+
 Önce devralınacak işler ve yanıt bekleyen müşteriler görünür. Bir kartı açınca görüşme özeti, müşterinin mesajı, kanal izinleri, teklif ve doğrulanan sipariş görülebilir. Sayaç yalnızca bu çalıştırmada ajanın doğruladığı siparişleri içerir. Kartlar sayfanın oluşturulduğu andaki durumu gösterir. Yenilemek için komutu tekrar çalıştırın. Başka bir kayıt dosyası için `--db`, dosyada birden çok çalıştırma varsa `--run`, çıktı konumu için `--output` kullanılabilir. [Tasarım ve doğrulama](docs/crm-tasarimi.md)
 
 **Seyahat itirazı deneyi.** Müşteri otelin fiyata dahil olup olmadığını sorar ve standart yanıtın ardından seyahat konusunu tekrar açarsa ajan bir sonraki benzer görüşmeden itibaren iki onaylı metni karşılaştırır. CRM kartında soru, dayanak, gönderilen metin ve hemen sonraki müşteri sözü görünür. Üst panelde iki yanıtın açık teklif talepleri, tekrarlar, retler ve iletişimden çıkışları ayrı sayılır. Karar için aynı çalıştırma, bilet, dil ve sesli turda sekiz çiftin gözlemi gerekir. Bu sayı bir test çalıştırma talimatı değildir. Deney yeni yerel mock görüşmelerinde açıktır. Yetkili dev çalıştırmasında yeni görüşmeler için ayrıca `--travel-pilot` seçilir. Hidden çalıştırmasında deney kapalıdır. [Karar kuralı ve yerel örnek](eval/rounds/travel-pilot-local/rapor.md)
