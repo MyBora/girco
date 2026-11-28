@@ -13,6 +13,19 @@ class Blocked(ValueError):
     pass
 
 
+class OverBudget(Blocked):
+    pass
+
+
+class SupersededAnswer(Blocked):
+    pass
+
+
+def check_budget(quote, lead):
+    if quote.final_price_usd > lead.budget_usd:
+        raise OverBudget("Quote exceeds stated budget")
+
+
 def require(condition, reason):
     if not condition:
         raise Blocked(reason)
@@ -90,6 +103,7 @@ def authorize(action, body, ctx, *, replay_confirm=False):
                 "Unverified outgoing text")
         if act in {"offer", "clarify"}:
             require(ctx.quote and ctx.quote.lead_id == lead.id and ctx.quote.valid(ctx.now, ctx.version), "Stale price")
+            check_budget(ctx.quote, lead)
         if action == "turn":
             require(s["turns"] < 16 and s.get("repeat", 0) < 3, "Voice turn budget")
             require(s.get("voice_started") and (datetime.now(timezone.utc) - datetime.fromisoformat(s["voice_started"])).total_seconds() < 600,
@@ -101,6 +115,8 @@ def authorize(action, body, ctx, *, replay_confirm=False):
         require(body.get("campaign_code") in {None, s.get("campaign")}, "Unverified campaign")
     if action in {"approval", "hold", "confirm"}:
         q = ctx.quote
+        if q and not booked_replay:
+            check_budget(q, lead)
         require(channel_allowed(ctx, "email"), "Consent withdrawn during checkout")
         require(q and q.lead_id == lead.id and (q.valid(ctx.now, ctx.version) or booked_replay)
                 and q.quote_id == body["quote_id"] == s.get("asked_quote")

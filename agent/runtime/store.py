@@ -2,6 +2,7 @@
 import json
 import sqlite3
 from pathlib import Path
+from agent.core.acceptance import opt_out
 from agent.runtime.event_loop import suppressions
 
 
@@ -33,13 +34,19 @@ class Store:
             CREATE INDEX IF NOT EXISTS crm_pending ON crm_records(run,lead,synced);
         """)
         # M1 databases already have saved inbound events and per-actor opt-outs.
-        if self.db.execute("PRAGMA user_version").fetchone()[0] == 0:
+        if self.db.execute("PRAGMA user_version").fetchone()[0] < 2:
             with self.db:
                 for run, lid, raw in self.db.execute("SELECT run,lead,data FROM events WHERE kind='message.received'"):
                     self._suppress(run, lid, suppressions([json.loads(raw)]))
                 for run, lid, raw in self.db.execute("SELECT run,lead,data FROM leads_local"):
-                    self._suppress(run, lid, json.loads(raw).get("dnc", []))
-                self.db.execute("PRAGMA user_version=1")
+                    state = json.loads(raw)
+                    self._suppress(run, lid, state.get("dnc", []))
+                    turn = state.get("next_turn") or {}
+                    if turn.get("speaker") == "customer":
+                        scope = opt_out(turn.get("text", ""), "voice")
+                        if scope:
+                            self._suppress(run, lid, [scope])
+                self.db.execute("PRAGMA user_version=2")
 
     def state(self, run, lead):
         row = self.db.execute("SELECT data FROM leads_local WHERE run=? AND lead=?", (run, lead)).fetchone()

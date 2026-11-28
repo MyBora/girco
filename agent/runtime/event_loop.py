@@ -34,6 +34,30 @@ def inbound(event):
     return {}
 
 
+def customer_inbound(event):
+    msg = inbound(event)
+    if msg and all(role in (None, "synthetic_customer_ai") for role in (msg.get("sender"), event.get("sender"))):
+        return msg
+    return {}
+
+
+def current_customer_answer(history, message_id):
+    """A positive answer must still be the latest unambiguous customer input across channels."""
+    if not message_id:
+        return False
+    replies = [(event, msg) for event in history if (msg := customer_inbound(event))]
+    selected = [(e, m) for e, m in replies if m.get("message_id") == message_id]
+    if not selected:
+        return False
+    event, answer = selected[-1]
+    if any(m != answer for _, m in selected):
+        return False
+    seq = event.get("sequence")
+    return all(m.get("message_id") == message_id or
+               (type(seq) is int and type(e.get("sequence")) is int and e["sequence"] < seq)
+               for e, m in replies)
+
+
 def suppressions(history):
     blocked = set()
     for e in history:

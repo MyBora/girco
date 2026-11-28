@@ -8,9 +8,10 @@ from collections import defaultdict
 import httpx
 
 from agent.config import SANDBOX
-from agent.core.compliance import authorize, authorize_evaluation, path_id, require
+from agent.core.compliance import SupersededAnswer, authorize, authorize_evaluation, path_id, require
 from agent.core.idempotency import key
 from agent.runtime.limiter import AdaptiveLimiter
+from agent.runtime.event_loop import current_customer_answer
 
 
 class SandboxError(Exception):
@@ -126,6 +127,9 @@ class Sandbox:
             if self.store.booking_observed(self.run, ctx.lead.id):
                 ctx.state["booking_observed"] = True
             replay = action == "confirm" and self.store.attempted(idem)
+            if action in {"approval", "hold", "confirm"} and not current_customer_answer(
+                    self.store.history(self.run, ctx.lead.id), ctx.state.get("evidence")):
+                raise SupersededAnswer("Customer answer no longer current")
             authorize(action, body, ctx, replay_confirm=replay)
             self.store.mark_sent(idem)
 
@@ -137,7 +141,9 @@ class Sandbox:
         try:
             result = await self._request(method, route, refresh=refresh, before=before, json=body, headers=headers)
         except SandboxError as exc:
-            if exc.code in {"CHANNEL_CONSENT_REQUIRED", "OPTED_OUT"}:
+            if exc.code == "OPTED_OUT":
+                self.store.suppress(self.run, ctx.lead.id, "all")
+            elif exc.code == "CHANNEL_CONSENT_REQUIRED":
                 self.store.suppress(self.run, ctx.lead.id, body.get("channel") or ("voice" if action in {"start", "turn"} else "all"))
             raise
         self.store.finish(idem, result)

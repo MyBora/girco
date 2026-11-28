@@ -2,14 +2,16 @@
 import asyncio
 from datetime import datetime, timedelta, timezone
 
+from pydantic import ValidationError
+
 from agent.adapters.sandbox import SandboxError
 from agent.core.acceptance import asks_for_email, explicit_yes, opt_out
 from agent.core.channels import message
-from agent.core.compliance import Blocked, Context, channel_allowed, path_id, require
+from agent.core.compliance import Blocked, Context, OverBudget, SupersededAnswer, channel_allowed, check_budget, path_id, require
 from agent.core.crm import handoff_reason
-from agent.core.models import Lead, Quote
+from agent.core.models import ConfirmedOrder, Lead, Quote, TicketHold
 from agent.core.offers import campaign_for_founder
-from agent.runtime.event_loop import collect, inbound
+from agent.runtime.event_loop import collect, current_customer_answer, customer_inbound
 from agent.runtime.crm import publish
 
 
@@ -119,7 +121,7 @@ class Journey:
             dnc.add("all")
         self.s["dnc"] = sorted(set(self.s["dnc"]) | dnc)
         for e in history:
-            msg = inbound(e)
+            msg = customer_inbound(e)
             if not msg or e["event_id"] in self.s["observed"]:
                 continue
             reason = handoff_reason(msg["text"])
@@ -163,7 +165,7 @@ class Journey:
                     candidates.clear()
                 if e["event_type"] == "message.delivered" and (e.get("message_id") or (e.get("message") or {}).get("message_id")) == msg["message_id"]:
                     delivery = e
-                m = inbound(e)
+                m = customer_inbound(e)
                 referenced = m.get("in_reply_to") or e.get("in_reply_to") or (active_message if e.get("sequence") is not None else None)
                 if m and referenced == msg["message_id"]:
                     candidates.append((e, m))
@@ -277,7 +279,7 @@ class Journey:
             raw = await self.write("quote", body, f'base-{s["round"]}')
         q = Quote.model_validate(raw)
         require(q.lead_id == self.lead_id and q.tier_id == s["tier"] and q.quantity == 1, "Unexpected quote")
-        require(q.final_price_usd <= self.ctx.lead.budget_usd, "Quote exceeds stated budget")
+        check_budget(q, self.ctx.lead)
         path_id(q.quote_id)
         if q.campaign_code:
             require(q.campaign_code == s["campaign"], "Unknown campaign")
@@ -329,6 +331,8 @@ class Journey:
                     self.save("stopped", terminal=s.get("terminal") or "email suppressed")
                 return
             event, msg = reply
+            if not current_customer_answer(self.history(), msg["message_id"]):
+                return
             obs = await self.perception.observe(msg["text"], "email", s["language"], "confirm_order")
             if obs.intent != "accept" or not explicit_yes(msg["text"]):
                 if s.get("reconfirmed") or s["touches"] >= 3 or obs.intent == "decline" or s.get("terminal"):
@@ -364,8 +368,17 @@ class Journey:
                 return
             self.save("hold", approval_id=path_id(aid))
         if s["stage"] == "hold":
-            hold = await self.write("hold", {"quote_id": qid}, qid + "-" + str(s.get("hold_attempt", 0)))
-            self.save("confirm", hold_id=path_id(hold["hold_id"]), hold_expires=hold["expires_at"])
+            raw = await self.write("hold", {"quote_id": qid}, qid + "-" + str(s.get("hold_attempt", 0)))
+            try:
+                hold = TicketHold.model_validate(raw)
+            except ValidationError:
+                hold = None
+            if (hold is None or hold.quote_id != qid or hold.tier_id != self.ctx.quote.tier_id
+                    or hold.quantity != self.ctx.quote.quantity):
+                self.handoff("Rezervasyon yanıtı teklifle eşleşmedi", s["answer"], qid)
+                self.save("stopped", terminal="unverified hold receipt")
+                return
+            self.save("confirm", hold_id=hold.hold_id, hold_expires=hold.expires_at.isoformat())
         if s["stage"] == "confirm":
             try:
                 order = await self.write("confirm", {"quote_id": qid, "hold_id": s["hold_id"],
@@ -376,11 +389,18 @@ class Journey:
                 order = await self.recover_order()
                 if not order:
                     raise
-            require(order["state"] == "confirmed_mock" and order["lead_id"] == self.lead_id
-                    and order.get("quote_id", qid) == qid and order.get("hold_id", s["hold_id"]) == s["hold_id"]
-                    and order["tier_id"] == self.ctx.quote.tier_id and order["quantity"] == self.ctx.quote.quantity
-                    and str(order["payment_status"]) == "not_charged", "Unverified order")
-            self.save("crm", order_id=path_id(order["order_id"]))
+            try:
+                receipt = ConfirmedOrder.model_validate(order)
+            except ValidationError:
+                receipt = None
+            if (receipt is None or receipt.lead_id != self.lead_id or receipt.quote_id not in {None, qid}
+                    or receipt.hold_id not in {None, s["hold_id"]} or receipt.tier_id != self.ctx.quote.tier_id
+                    or receipt.quantity != self.ctx.quote.quantity or receipt.amount_usd != self.ctx.quote.final_price_usd):
+                # The server may already have committed. Leave one review task and never rebook.
+                self.handoff("Sipariş yanıtı doğrulanamadı", s["answer"], s["hold_id"])
+                self.save("stopped", terminal="unverified order receipt")
+                return
+            self.save("crm", order_id=receipt.order_id)
         if s["stage"] == "crm":
             record = self.record(s["order_id"], "touchpoint",
                 f'Sipariş doğrulandı. {s["order_id"]}, {qid}, {self.ctx.quote.final_price_usd:.2f} USD. Onay mesajı {s["evidence"]}.',
@@ -397,6 +417,10 @@ class Journey:
             await publish(self.api, self.ctx, self.lead_id)
             try:
                 await self._advance()
+            except OverBudget:
+                self.save(self.s["stage"], terminal="over budget")
+            except SupersededAnswer:
+                self.save(self.s["stage"], accepted_label=False, terminal="approval superseded")
             except Blocked:
                 if not self.s.get("terminal"):
                     raise
@@ -411,7 +435,7 @@ class Journey:
                     except SandboxError as exc:
                         if exc.code not in {"HOLD_EXPIRED", "HOLD_NOT_ACTIVE"}:
                             raise
-                self.save("stopped")
+                self.save("stopped", terminal=self.s["terminal"])
             await publish(self.api, self.ctx, self.lead_id)
             return self.s
 
@@ -474,6 +498,8 @@ class Journey:
 
 
 STOP_REASONS = {
+    "over budget": "Güncel teklif müşterinin kayıtlı bütçesini aşıyor.",
+    "approval superseded": "Son müşteri mesajı değişti. Güncel sipariş onayı doğrulanamadı.",
     "sold out": "Teklif edilen bilet tükendi.",
     "expired quote; follow-up limit": "Teklifin süresi doldu ve takip sınırına ulaşıldı.",
     "no unconditional approval": "Sipariş için açık ve koşulsuz onay alınamadı.",

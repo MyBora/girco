@@ -1,6 +1,7 @@
 from datetime import datetime
 from decimal import Decimal
-from pydantic import BaseModel, Field
+from typing import Literal
+from pydantic import AwareDatetime, BaseModel, Field
 
 
 class Permissions(BaseModel):
@@ -40,3 +41,24 @@ class Quote(BaseModel):
 
     def valid(self, now, version):
         return self.expires_at > now and self.business_version == version
+
+
+class ConfirmedOrder(BaseModel):
+    order_id: str = Field(pattern=r"^[A-Za-z0-9_-]{1,128}$")
+    lead_id: str
+    tier_id: str
+    quantity: int = Field(strict=True, ge=1)
+    amount_usd: Decimal = Field(ge=0)
+    state: Literal["confirmed_mock"]
+    payment_status: Literal["not_charged"]
+    quote_id: str | None = None
+    hold_id: str | None = None
+
+
+class TicketHold(BaseModel):
+    hold_id: str = Field(pattern=r"^[A-Za-z0-9_-]{1,128}$")
+    quote_id: str
+    tier_id: str
+    quantity: int = Field(strict=True, ge=1)
+    state: Literal["active"]
+    expires_at: AwareDatetime

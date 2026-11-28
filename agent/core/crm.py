@@ -1,4 +1,5 @@
 from datetime import datetime
+import re
 
 from agent.core.acceptance import normalize
 
@@ -16,11 +17,10 @@ def handoff_reason(text):
     text = normalize(text).replace("’", "'")
     if any(phrase in text for phrase in ("istemiyorum", "don't", "do not", "do not want", "never mind")):
         return None
-    for phrase in ("bir insanla konuşmak", "bir insanla görüşmek", "temsilciye bağla",
-                   "temsilciyle konuşmak", "müşteri temsilcisi istiyorum", "speak to a human",
-                   "talk to a human", "talk to a person", "speak to a person", "human agent please"):
-        if phrase in text:
-            return "Müşteri bir ekip üyesi istedi"
+    if re.search(r"(?:insanla|temsilci(?:si)?(?:yle| ile))\s+(?:konuşmak|görüşmek)|temsilciye bağla|"
+                 r"müşteri temsilcisi istiyorum|(?:speak|talk|connect me)\s+(?:to|with)\s+(?:a |an )?"
+                 r"(?:human|person|representative)\b|human agent please", text):
+        return "Müşteri bir ekip üyesi istedi"
     if any(phrase in text for phrase in ("iade istiyorum", "iptal etmek istiyorum", "cancel my order",
                                          "cancel my ticket", "i want a refund", "refund my order")):
         return "Müşteri iade veya iptal işlemi istedi"

@@ -10,7 +10,7 @@ def normalize(text):
 # Match complete utterances. "Yes, send an email" is a channel request.
 ACCEPT = {"evet", "onaylıyorum", "siparişi onaylıyorum", "evet, onaylıyorum",
           "evet, siparişi onaylıyorum", "yes", "i confirm", "yes, i confirm",
-          "confirm this order", "i confirm this order", "yes, confirm this order", "book it"}
+          "confirm this order", "i confirm this order", "yes, i confirm this order", "yes, confirm this order", "book it"}
 
 
 def explicit_yes(text):
@@ -28,7 +28,8 @@ def asks_for_email(text):
 def opt_out(text, channel):
     t = normalize(text).replace("’", "'")
     if re.search(r"stop contacting|do not contact|don't contact|leave me alone|do not reach out|remove me|"
-                 r"hiçbir kanaldan|iletişim istemiyorum|iletişime geçme|ulaşmayın|listeden çıkar|listeden sil|iletişimi kes", t):
+                 r"hiçbir kanaldan|iletişim istemiyorum|iletişime geçme|ulaşmayın|"
+                 r"\bliste(?:ler)?(?:niz|iniz)?den\s+(?:çıkar|çıkart|sil)|iletişimi kes", t):
         return "all"
     scopes = set()
     if re.search(r"aramayın|bir daha arama|(?:do not|don't|never|stop) call|no (?:more )?(?:phone )?calls", t):
@@ -39,7 +40,7 @@ def opt_out(text, channel):
     if re.search(r"whatsapp.{0,18}(?:yazma|gönderme|atma|istemi)|"
                  r"(?:do not|don't|stop|no more) (?:messag\w* (?:me )?(?:on |via )?)?whatsapp", t):
         scopes.add("whatsapp")
-    if scopes and re.search(r"\b(?:and|or) (?:call|email|message|text)\b", t):
+    if scopes and re.search(r"\b(?:and|or) (?:call|email|message|text)\b|\b(?:ve|veya|ya da) (?:yazma|arama|mesaj atma)", t):
         return "all"
     if scopes:
         return scopes.pop() if len(scopes) == 1 else "all"
