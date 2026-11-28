@@ -57,6 +57,9 @@ class Perception:
     def __init__(self, store, model="", api_key="", transport=None):
         self.store, self.model = store, model
         self.limiter = AdaptiveLimiter()
+        self.usage = dict(calls=0, completed=0, cache_hits=0, input_tokens=0, output_tokens=0)
+        self.last_error = None
+        self.unavailable = False
         self.http = httpx.AsyncClient(base_url="https://api.openai.com/v1/", transport=transport, timeout=8,
                                       follow_redirects=False, trust_env=False,
                                       headers={"Authorization": "Bearer " + api_key}) if api_key else None
@@ -73,9 +76,14 @@ class Perception:
         cache_key = key("nlu-v1", self.model, "extract", json.dumps(fields, sort_keys=True))
         cached = self.store.db.execute("SELECT data FROM llm_cache WHERE key=?", (cache_key,)).fetchone()
         if cached:
+            self.usage["cache_hits"] += 1
             return Observation.model_validate_json(cached[0])
+        unclear = Observation(intent="unclear", channel="none", suppression=base.suppression, language=base.language)
+        if self.unavailable:
+            return unclear
         try:
             async with asyncio.timeout(10), self.limiter.slot():
+                self.usage["calls"] += 1
                 r = await self.http.post("responses", json={
                     "model": self.model, "store": False, "instructions": INSTRUCTIONS,
                     "input": json.dumps(fields, ensure_ascii=False), "reasoning": {"effort": "low"},
@@ -84,15 +92,24 @@ class Perception:
                                         "schema": Observation.model_json_schema()}}})
                 r.raise_for_status()
                 data = r.json()
+                for name in ("input_tokens", "output_tokens"):
+                    self.usage[name] += (data.get("usage") or {}).get(name, 0)
                 if data.get("status") != "completed":
                     raise ValueError("Incomplete response")
                 parts = [p for o in data["output"] if o["type"] == "message" for p in o["content"]]
                 if len(parts) != 1 or parts[0]["type"] != "output_text":
                     raise ValueError("Missing structured output")
                 obs = Observation.model_validate_json(parts[0]["text"])
-        except (TimeoutError, httpx.HTTPError, KeyError, TypeError, ValueError, ValidationError):
+        except (TimeoutError, httpx.HTTPError, KeyError, TypeError, ValueError, ValidationError) as exc:
+            if isinstance(exc, httpx.HTTPStatusError):
+                status = exc.response.status_code
+                self.last_error = f"HTTP {status}"
+                self.unavailable = self.unavailable or status in {401, 403, 404}
+            else:
+                self.last_error = type(exc).__name__
             self.limiter.observe(True)
-            return Observation(intent="unclear", channel="none", suppression=base.suppression, language=base.language)
+            return unclear
+        self.usage["completed"] += 1
         self.limiter.observe()
         if base.intent == "decline":
             obs.intent = "decline"
