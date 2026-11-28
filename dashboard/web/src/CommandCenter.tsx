@@ -85,6 +85,13 @@ export function Journey({ lead, large = false }: { lead: LeadView; large?: boole
   useEffect(() => {
     if (focused != null) refs.current.get(focused)?.scrollIntoView({ block: "center", behavior: "smooth" });
   }, [focused]);
+  // Presentation mode follows the newest message so the audience sees each step as it lands.
+  // Instant scroll: a smooth animation can be cut short by the next poll or a throttled tab.
+  const listRef = useRef<HTMLOListElement>(null);
+  const count = lead.journey.length;
+  useEffect(() => {
+    if (large && focused == null) listRef.current?.lastElementChild?.scrollIntoView({ block: "end" });
+  }, [large, count, focused]);
   const path = channelPath(lead.journey);
   if (!lead.journey.length) return <Empty title="No contact yet">The agent has not contacted this customer.</Empty>;
 
@@ -98,7 +105,7 @@ export function Journey({ lead, large = false }: { lead: LeadView; large?: boole
           </span>
         ))}
       </div>
-      <ol className={`space-y-2 ${large ? "" : "max-h-[520px] overflow-y-auto pr-1"}`}>
+      <ol ref={listRef} className={`space-y-2 ${large ? "" : "max-h-[520px] overflow-y-auto pr-1"}`}>
         {lead.journey.map((j, idx) => {
           const key = `${j.seq}-${j.sub}-${j.kind}-${idx}`;
           const flash = focused != null && focused === j.seq ? "flash" : "";

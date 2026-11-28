@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import type { Drill, Snapshot } from "./types";
 import { Checklist, Journey, KnownFacts, ProofCard } from "./CommandCenter";
 import { FAULT_LABEL, PERSONA_CHECK } from "./labels";
@@ -7,6 +7,12 @@ import { Badge, ChannelTag, Empty, Mono, Panel, StepIcon, utcTime } from "./ui";
 // ================= Presentation mode =================
 export function Presentation({ s }: { s: Snapshot }) {
   const lead = s.lead;
+  // When the order lands, bring Proof of Sale into view: it is the punchline of the live sale.
+  const proofRef = useRef<HTMLElement>(null);
+  const orderId = lead?.proof?.order_id ?? null;
+  useEffect(() => {
+    if (orderId) proofRef.current?.scrollIntoView({ block: "start" });
+  }, [orderId]);
   if (!lead) return <Empty title="No customer worked yet in this run" />;
   return (
     <div className="grid h-full grid-cols-1 gap-6 lg:grid-cols-[1.3fr_1fr]">
@@ -23,7 +29,7 @@ export function Presentation({ s }: { s: Snapshot }) {
           <div className="mb-2 text-sm uppercase tracking-[0.1em] text-muted">Execution</div>
           <Checklist s={s} lead={lead} large />
         </section>
-        <section className="rounded-lg border border-line bg-surface p-5">
+        <section ref={proofRef} className="rounded-lg border border-line bg-surface p-5">
           <div className="mb-2 text-sm uppercase tracking-[0.1em] text-muted">Proof of Sale</div>
           <ProofCard proof={lead.proof} large />
         </section>
