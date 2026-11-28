@@ -1,6 +1,6 @@
 # 04 — API Haritası (sandbox sözleşmesine göre dolduruldu)
 
-> **Kaynak:** `/docs` ve `/api/v1/openapi.json` (OpenAPI 1.0.0), Developer Workspace, seed verisi. 28 Kasım 2026'da okundu.
+> API sürümü 1.0.0, OpenAPI biçimi 3.1.0. 28 Kasım 2026'da 54 yol ve 63 HTTP işlemi sayıldı. [API belgeleri](https://hackathon.girisimciler.co/docs) · [OpenAPI sözleşmesi](https://hackathon.girisimciler.co/api/v1/openapi.json)
 > Ayrıntılar ve gerekçeler `06-sandbox-bulgulari.md` belgesinde. **[DOĞRULA]** = sitede cevabı yok.
 
 ## 1. Genel
@@ -37,7 +37,7 @@
 | `POST /matchmaking-requests` | Matchmaking talebi | lead_id, slot_id, note | state=requested → `matchmaking.approved/rejected` | — | **zorunlu** | core/policy.py | I3 |
 | `POST /ticket-holds` | 15 dakikalık atomik hold | quote_id | hold_id, expires_at, availability_after | 403, 409 QUOTE_STALE/TIER_SOLD_OUT/ELIGIBILITY_NOT_MET | **zorunlu** | core/acceptance.py | I4, I5 |
 | `DELETE /ticket-holds/{id}` | Hold'u bırak | — | — | 409 HOLD_NOT_ACTIVE | opsiyonel | core/acceptance.py | — |
-| `POST /orders/confirm` | Mock sipariş | quote_id, hold_id, approval_id? | order_id, state (confirmed_mock / pending_approval), payment_status=not_charged | 409 HOLD_EXPIRED/QUOTE_STALE, **422 GUEST_CONFIRMATION_MISSING** | **zorunlu** | core/acceptance.py | I4, I5 |
+| `POST /orders/confirm` | Mock sipariş | quote_id, hold_id, approval_id? | order_id, state (confirmed_mock / pending_approval), payment_status=not_charged | 403 OPTED_OUT, 409 HOLD_EXPIRED/QUOTE_STALE/ELIGIBILITY_NOT_MET, **422 GUEST_CONFIRMATION_MISSING** | **zorunlu** | runtime/actor.py | I4, I5 |
 | `POST /orders/{id}/cancel` | İptal (koltuk ve kampanya geri) | — | order.cancelled olayı | 409 NOT_CANCELLABLE | **zorunlu** | core/policy.py | — |
 | `POST /messages` | Sanal WhatsApp ya da e-posta | lead_id, channel (whatsapp, email), text ≤ 4000, subject, thread_id, in_reply_to (**`to` yok**) | 202 message_id, thread_id, status=queued | 403 consent/opted_out (**denetlenir, no_contact'ta sayılır**), 404 THREAD_NOT_FOUND | **zorunlu** | core/channels.py | I1, I2, I3, I9 |
 | `GET /messages` | Konuşma geçmişi | lead_id, channel, thread_id | mesajlar (eskiden yeniye) | — | — | runtime/actor.py | — |
@@ -46,7 +46,7 @@
 | `GET /runs/{id}/audit` | Engellenen denemeler, politika işaretleri | limit, cursor | denetim kayıtları | — | — | eval/analyzer.py | I1 izleme |
 | `POST /runs/{id}/reset` | Dev run'ı seed durumuna döndür | — | — | 403 (hidden/demo) | — | sim/runner.py | — |
 | `POST /dev/customer-approval` | Dev'de müşteri onayı kaydı | lead_id, quote_id | approval (`source: dev_helper`) | 404 hidden run'da | opsiyonel | yalnızca test | — |
-| `POST /dev/evaluate` | Açık senaryoları skorla | scenario_id, agent_version | pass, deterministic_pass, score, checks, linter_flags, state_diff | — | opsiyonel | eval/ | — |
+| `POST /dev/evaluate` | Dev koşusunda açık senaryoları skorla | scenario_id?, agent_version?; scenario_id verilmezse açık senaryoların tamamı | Senaryo raporları ve koşu ölçümleri | Gizli senaryo takıma kapalı | opsiyonel | adapters/sandbox.py | I13 |
 | `POST /dev/faults` | Hata enjeksiyonu | hook, type, params{delay_ms, status, hold_back}, count | armed fault | — | — | sim/ | — |
 | `GET /scenarios` | 10 açık senaryo | — | senaryolar | — | — | sim/ | — |
 

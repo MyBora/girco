@@ -3,7 +3,7 @@ MyBora/girco deposundaki Global Connect satış ajanını devralıyorsun. GitHub
 İlk yanıtının başında incelediğin commit’i belirt. Ardından dört soruyu kısaca yanıtla.
 
 1. Bir Founder satışının hangi müşteri sözü ve hangi sunucu kaydıyla tamamlandığını anlat.
-2. Yerel test ve persona sonuçlarını, gerçek GPT-6 Luna ölçümünü ve organizatörün sandbox’ında henüz doğrulanacakları ayır. 94/100’ün neyi ölçtüğünü ve altı açık vakanın nedenini açıkla.
+2. eval/rounds/site-contract/rapor.md içindeki güncel 100/100 yerel davranış sonucunu, 21 mock siparişi, tarihsel GPT-6 Luna örneklemini ve organizatörde ölçülmesi gerekenleri açıkla.
 3. Finali en çok riske atan iki konuyu belirle. Devirdeki önerileri otomatik kabul etme. En az bir mimari kararı kendi gözünden sorgula ve görüşünü değiştirecek kanıtı belirt.
 4. Kendi seçtiğin ilk işi, dokunacağın dosyaları ve başarılı sayacağın testi yaz. Çalıştıramadığın bir kontrol varsa bunu açıkça belirt.
 

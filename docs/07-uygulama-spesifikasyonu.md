@@ -364,8 +364,10 @@ Ayrıntı: 01 §7.6.
 approval_id = find_approval(lead, quote)          # §17 #1: olaylar, oturum veya mesaj yanıtında approval alanı
 if approval_id is None and run.kind == "dev" and DEV_APPROVAL_HELPER:
     approval_id = POST("/dev/customer-approval", {lead_id, quote_id}).id
+if approval_id is None:
+    return WAITING_FOR_APPROVAL
 hold = POST("/ticket-holds", {quote_id}, idem=K("hold", lead, quote_id))          # 15 dk
-order = POST("/orders/confirm", {quote_id, hold_id: hold.id, **({"approval_id": approval_id} if approval_id else {})},
+order = POST("/orders/confirm", {quote_id, hold_id: hold.id, approval_id: approval_id},
              idem=K("confirm", lead, quote_id, hold.id))
 ```
 
@@ -464,6 +466,8 @@ evidence: <turn_id|message_id>: "<müşterinin cümlesi, kısa>"
 
 ## 17. Bilinmeyenler: varsayılan davranış ve tespit
 
+**28 Kasım site incelemesi.** E-postada ve WhatsApp'ta kapanış için güncel teklife, kanala ve konuşmaya bağlı müşteri cevabı gerekir. Program isteyen müşteriye kendi biletine açık oturumlar gönderilir. Adet değişirse yeni fiyatla yeniden onay alınır. Uygunluk ve satın alma kararları Student ve Investor için ayrı doğrulanır. [İncelenen ekranlar ve yerel kanıt](../eval/rounds/site-contract/rapor.md)
+
 **28 Kasım, gizli koşu için yerel kontrol.** Açıkça seçilen `--live-hidden` kipinde işçi Founder yolculuğunu yürütebilir. Koşu türü ya da kimliği değişirse işçi durur. Dev onay yardımcısı ve dev değerlendirmesi bu kipte kapalıdır. Testte müşteri, teklif ve onay kimliği eşleştirilir. Organizatörün hangi olayla bu kaydı sağladığı hâlâ doğrulanmalıdır.
 
 **28 Kasım sözleşme kontrolü.** `/simulations/start` için Workspace kısa tanıtımı ile tam API örneği farklıdır. Tam örnekte durum `in_progress`, ilk müşteri turu `next` içindedir. Yerel test, dokümandaki teklif tarihini ve yedi örnek yanıtı kullanır. Canlı dev koşusu ayrı doğrulanacak. [OpenAPI sözleşmesi](https://hackathon.girisimciler.co/api/v1/openapi.json)
@@ -476,7 +480,7 @@ Ekip 21 gerçek saat / 21 sanal gün erişim penceresi bildirdi. Teklif kotası 
 
 | # | Bilinmeyen | Varsayılan davranış | Çalışırken tespit |
 |---|---|---|---|
-| 1 | Gizli run'da müşteri onayı nasıl kaydediliyor, `approval_id` nereden geliyor? | Açık evetten sonra `find_approval()`: (a) o lead ve teklif için işlenmiş olaylarda `approval` ya da `approval_id` içeren alan, (b) oturum turu ve `message.received` gövdesinde aynı alanlar. Bulunursa gönderilir, bulunmazsa `approval_id`'siz confirm. 422'de §12.2. | Tanınmayan her olay tipi ve gövde `unknown_events` tablosuna yazılır. Dev run'da ilk denemede incelenir ve `find_approval` güncellenir. |
+| 1 | Gizli run'da satın alma onayının olay adı, gövdesi ve sırası nedir? | Açık evetten sonra mevcut müşteri ve teklife ait sunucu onay kimliği beklenir. Eşleşen kayıt gelince hold ve confirm yapılır. | Tanınmayan olaylar kaydedilir. İlk yetkili dev koşusunda sunucunun biçimi doğrulanır. |
 | 2 | "Saatte 1 hak" ne? | `OFFER_LIMIT_ENABLED=false`; teklif kapısı her durumda çalışır. | `POST /quotes`'a bilinmeyen kodlu bir 409 ya da 429 ya da kota mesajı gelirse bayrak `true` yapılır, tahsis motoru (05 §3) açılır ve alarm verilir. |
 | 3 | Hold'un 15 dakikası run saatine mi göre? | Hold her zaman evetten **hemen sonra**, confirm aynı adımda (saniyeler içinde). | `expires_at − created` farkı ile run saati hızı loglanır. |
 | 4 | Kota ve eşzamanlılık sınırı | AIMD 5 → 20 | `X-RateLimit-*` başlıkları ve 429 oranı panoda |

@@ -2,7 +2,7 @@
 
 Girişimciler Global Connect hackathonu için outbound satış ajanı. Ajan, organizatörün sandbox'ında dünyadaki Türk girişimcilere kurgusal bir İstanbul startup etkinliğinin (15–16 Mayıs 2027) biletlerini satar. Kanallar: simüle sesli oturum (AI↔AI, metin), sanal WhatsApp ve sanal e-posta. Başarı, sandbox durumunda doğrulanabilir sonuçla ölçülür: doğru bilet ve fiyat, tek sipariş, izinlere uyum, kanallar arası bağlam.
 
-> Yerel sandbox'ta ajan Founder, Community ve Student Pass yolculuklarını işliyor. Student başvurularında organizatör kararını bekliyor. 100 persona karşılaştırmasında 98 vaka bütün davranış kontrollerini geçti. Ana track **C · Reliable Booking & Recovery**. [Student Pass test raporu](eval/rounds/student-mock/rapor.md) · [Community Pass test raporu](eval/rounds/community-mock/rapor.md) · [M2 test raporu](eval/rounds/m2-mock/rapor.md)
+> Ajan yerelde dört bilet türünü işliyor. Student ve Investor Pass için organizatörün uygunluk kararını, ardından müşterinin güncel teklife onayını bekliyor. Sabit 100 persona davranış testinin tamamı geçti ve 21 mock sipariş oluştu. Ana track **C · Reliable Booking & Recovery**. [Site incelemesi ve yerel test raporu](eval/rounds/site-contract/rapor.md)
 
 ## Belgeler
 
@@ -53,7 +53,7 @@ Ekip gizli koşu için izin verdiğinde `--live-hidden` seçeneği kullanılabil
 
 Dev testinde kayıt yardımcısı isteniyorsa yerel `.env` içinde `DEV_APPROVAL_HELPER=true` gerekir. Yardımcı ancak güncel teklife bağlı açık müşteri cevabından sonra çalışır. Skorlar `eval/rounds/<UTC>/scores.json` içine yazılır. Aynı takım run'ında tek uygulayıcı kullanın. Yerel kilit aynı SQLite dosyasını paylaşan iki süreci engeller. Başka bir makineden aynı müşteriye bağımsız bir ajan başlatılması ayrı koordinasyon gerektirir. Organizatör aynı run kimliğini sıfırlamışsa yerel durumu yeni bir `--db` dosyasında başlatın.
 
-M1 komutu sc_02 ve sc_13, M2 komutu sc_05 ve sc_07 için organizatörün değerlendirmesini ister. Yukarıdaki M2 komutu kuyruğu yalnızca opt-out yapan lead_009 ile sınırlar. E-postanın aynı thread'de hangi mesaja yanıt olduğunu ve sunucunun açık onayı nasıl kaydettiğini ilk dev denemesinde doğrulayın.
+Yetkili dev koşusunda `--evaluate` tek başına M1 için sc_02 ve sc_13, M2 için sc_05 ve sc_07 skorunu ister. Bir açık senaryo seçmek için örneğin `--evaluate sc_08`, on açık senaryoyu birlikte ölçmek için `--evaluate all` kullanılır. Yukarıdaki M2 komutu kuyruğu opt-out yapan lead_009 ile sınırlar. Sunucunun gerçek satın alma onayını hangi olayla bildirdiği ilk yetkili koşuda doğrulanacak.
 
 ## 100 persona ile yerel değerlendirme
 

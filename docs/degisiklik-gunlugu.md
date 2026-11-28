@@ -13,6 +13,10 @@
 - Karar: korundu / geri alındı
 -->
 
+## 28 Kasım 2026 · Yarışma sitesi ve API sözleşmesi
+
+Investor uygunluğu, program talebi, WhatsApp kapanışı, dil seçimi, grup bilet adedi, güncel kampanya ve rezervasyonun bırakılması düzeltildi. Yerel testlerde 228/228, sabit persona grubunda 100/100 vaka geçti. Yeni geçen iki yatırımcı vakası karar bekliyor. Persona koşusunda 21 sipariş oluştu. [Önce ve sonra, kaynak ekranlar ve regresyonlar](../eval/rounds/site-contract/rapor.md)
+
 ## 28 Kasım 2026 · Student Pass
 
 Student Pass başvurusu teklif kapısına bağlandı. CRM eksik belgeyi, bekleyen başvuruyu, organizatör kararını ve onay bekleyen sipariş makbuzunu kaydediyor. Güncel teklif için ayrıca müşteri kabulü ve sunucu onay kaydı gerekiyor. Yerel karşılaştırmada p018 ve p047 geçti. Önceki 96 başarılı vaka korundu, 100 persona koşusundaki sipariş sayısı 21 kaldı. [Ölçüm](../eval/rounds/student-mock/rapor.md)
