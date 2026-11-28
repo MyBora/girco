@@ -13,6 +13,10 @@
 - Karar: korundu / geri alındı
 -->
 
+## 29 Kasım 2026 · Dört yarışma başlığı için kısa ölçüm
+
+Bölgeye uygun açılış, sesli görüşmedeki seyahat sorusunun doğrudan e-postaya taşınması ve kayıp yanıt sonrasında mevcut sipariş makbuzunun bulunması düzeltildi. Aynı üç yerel örnekte sonuç 0/3’ten 3/3’e çıktı. [Önce ve sonra](../eval/rounds/tracks-local/rapor.md)
+
 ## 28 Kasım 2026 · Günlük test süresi
 
 100 persona karşılaştırması isteğe bağlı hale getirildi. Varsayılan yerel koşuda 128 test 11,44 saniyede geçti. [Test komutları](../README.md)

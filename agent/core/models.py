@@ -19,6 +19,7 @@ class Lead(BaseModel):
     deal_stage: str
     preferred_language: str
     interested_tier: str
+    lead_market: str | None = None
     student_verified: bool = False
     location: dict = Field(default_factory=dict)
     budget_usd: Decimal

@@ -1,3 +1,7 @@
+market_open:
+  EU_AND_UK: "Merhaba, Global Connect’in yapay zekâ asistanıyım. İstanbul’da Avrupa ve Türkiye girişim ekosistemlerinden katılımcıları buluşturan etkinlik için arıyorum. Şimdi müsait misiniz?"
+  US: "Merhaba, Global Connect’in yapay zekâ asistanıyım. ABD ve Türkiye girişim ekosistemlerini İstanbul’da buluşturan etkinlik için arıyorum. Şimdi müsait misiniz?"
+  OTHER: "Merhaba, Global Connect’in yapay zekâ asistanıyım. Dünyanın farklı bölgelerinden girişimcileri İstanbul’da buluşturan etkinlik için arıyorum. Şimdi müsait misiniz?"
 program_intro: "{ticket} ile erişebileceğiniz etkinlik programından oturumlar (İstanbul saatiyle)"
 program_application: "ayrı başvuru ve organizatör onayı gerekir"
 program_unavailable: "Yayımlanan etkinlik programında biletiniz için doğrulanmış bir oturum görünmüyor."

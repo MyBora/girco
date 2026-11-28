@@ -6,11 +6,12 @@ from pydantic import ValidationError
 
 from agent.adapters.sandbox import SandboxError
 from agent.core.acceptance import asks_for_email, asks_for_whatsapp, explicit_yes, opt_out, whatsapp_only
-from agent.core.channels import closing_prompt, message, offer_channel
+from agent.core.channels import closing_prompt, journey_message, offer_channel
 from agent.core.compliance import (Blocked, Context, EligibilityChanged, OverBudget, SupersededAnswer,
                                    TicketPreferenceChanged, can_start_journey, channel_allowed, check_budget, eligibility_state,
                                    path_id, require)
 from agent.core.crm import handoff_reason
+from agent.core.idempotency import key
 from agent.core.models import Lead, OrderReceipt, Quote, TicketHold
 from agent.core.offers import (REVIEW_TIERS, TICKET_NAMES, better_quoted_campaign, campaign_for_founder,
                                mentions_other_pass, requested_quantity, serves)
@@ -69,7 +70,7 @@ class Journey:
         self.lead_id = lead.id
         s = api.store.state(api.run, lead.id) or dict(stage="start", turns=0, touches=0, dnc=[],
                 language=lead.preferred_language, tier=lead.interested_tier, round=0, threads={}, observed=[],
-                known=lead.details or {}, copy_version=2)
+                known=lead.details or {}, lead_market=lead.lead_market, copy_version=3)
         self.ctx = Context(lead, run["kind"], datetime.fromisoformat(run["clock"]["now"]),
                            run["business_version"], s, Quote.model_validate(s["quote"]) if s.get("quote") else None,
                            dev_helper=helper and api.expected_kind == "dev", expected_kind=api.expected_kind,
@@ -263,8 +264,7 @@ class Journey:
             s["act"] = act
             try:
                 async with asyncio.timeout(20):
-                    text = message(act, s["language"], copy_version=s.get("copy_version", 1),
-                                   tier_id=s.get("tier", "pass_founder"), agenda=self.ctx.agenda)
+                    text = journey_message(act, s, agenda=self.ctx.agenda)
                     result = await self.write("turn", {"text": text}, str(s["turns"] + 1))
             except TimeoutError:
                 self.save("stopped", terminal="voice turn timed out; inspect transcript")
@@ -394,8 +394,7 @@ class Journey:
         s = self.s
         s["act"] = act
         body = {"lead_id": self.lead_id, "channel": channel,
-                "text": message(act, s["language"], self.ctx.quote, s.get("discussed", []), s.get("copy_version", 1),
-                                tier_id=s.get("tier", "pass_founder"), agenda=self.ctx.agenda)}
+                "text": journey_message(act, s, self.ctx.quote, agenda=self.ctx.agenda)}
         if channel == "email":
             body["subject"] = "Your Istanbul event quote" if s["language"].startswith("en") else "İstanbul etkinliği teklifiniz"
             if act == "program":
@@ -416,6 +415,8 @@ class Journey:
         path_id(result["message_id"])
         s["threads"][channel] = path_id(result["thread_id"])
         s["touches"] += 1
+        if act in {"follow", "offer"} and "travel" in s.get("discussed", ()) and s.get("copy_version", 1) >= 3:
+            s["travel_recap_sent"] = True
         return result
 
     def request_program(self, msg, source_channel, requested_channel):
@@ -579,8 +580,13 @@ class Journey:
             try:
                 order = await self.write("confirm", {"quote_id": qid, "hold_id": s["hold_id"],
                                          "approval_id": s["approval_id"]}, s["hold_id"])
-            except Blocked:
-                if self.ctx.lead.deal_stage != "booked" and not self.api.store.booking_observed(self.api.run, self.lead_id):
+            except Blocked as exc:
+                if str(exc) == "Active run changed":
+                    raise
+                # A pending_approval order may already exist without a booked CRM stage.
+                confirm_key = key(self.api.run, self.lead_id, "confirm", s["hold_id"])
+                if (not self.api.store.attempted(confirm_key) and self.ctx.lead.deal_stage != "booked"
+                        and not self.api.store.booking_observed(self.api.run, self.lead_id)):
                     raise
                 order = await self.recover_order()
                 if not order:

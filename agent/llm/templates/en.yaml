@@ -1,3 +1,7 @@
+market_open:
+  EU_AND_UK: "Hi, I’m the AI assistant for Global Connect. I’m calling about our Istanbul event connecting the European and Turkish startup communities. Is now a good time?"
+  US: "Hi, I’m the AI assistant for Global Connect. I’m calling about our Istanbul event connecting the US and Turkish startup communities. Is now a good time?"
+  OTHER: "Hi, I’m the AI assistant for Global Connect. I’m calling about our Istanbul event for startup communities from around the world. Is now a good time?"
 program_intro: "Sessions on the published schedule for your {ticket} (Istanbul time)"
 program_application: "separate application and organizer approval required"
 program_unavailable: "The published schedule currently shows no verified sessions for your pass."

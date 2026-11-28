@@ -23,11 +23,25 @@ def offer_channel(state):
     return "email" if state.get("wa") else state.get("offer_channel", "whatsapp")
 
 
+def journey_message(act, state, quote=None, *, agenda=()):
+    version = state.get("copy_version", 1)
+    language = state["language"]
+    discussed = state.get("discussed", ())
+    text = message(act, language, quote, discussed, version, tier_id=state.get("tier", "pass_founder"), agenda=agenda)
+    if version >= 3:
+        catalog = templates("en" if language.startswith("en") else "tr")
+        if act == "open":
+            return catalog["market_open"].get(state.get("lead_market"), text)
+        if act == "offer" and "travel" in discussed and not state.get("travel_recap_sent"):
+            return catalog["short"]["travel_recap"] + " " + text
+    return text
+
+
 def message(act: str, language: str, quote: Quote | None = None, discussed=(), copy_version=1, *, tier_id=None, agenda=()):
     lang = "en" if language.startswith("en") else "tr"
     catalog = templates(lang)
     book = catalog
-    if copy_version == 2:
+    if copy_version >= 2:
         book = book["short"]
     tier = quote.tier_id if quote else tier_id or "pass_founder"
     if tier not in TICKET_NAMES or (quote and tier_id and tier != tier_id):
