@@ -13,6 +13,10 @@
 - Karar: korundu / geri alındı
 -->
 
+## 28 Kasım 2026 · Günlük test süresi
+
+100 persona karşılaştırması isteğe bağlı hale getirildi. Varsayılan yerel koşuda 128 test 11,44 saniyede geçti. [Test komutları](../README.md)
+
 ## 28 Kasım 2026 · Yarışma sitesi ve API sözleşmesi
 
 Investor uygunluğu, program talebi, WhatsApp kapanışı, dil seçimi, grup bilet adedi, güncel kampanya ve rezervasyonun bırakılması düzeltildi. Yerel testlerde 228/228, sabit persona grubunda 100/100 vaka geçti. Yeni geçen iki yatırımcı vakası karar bekliyor. Persona koşusunda 21 sipariş oluştu. [Önce ve sonra, kaynak ekranlar ve regresyonlar](../eval/rounds/site-contract/rapor.md)

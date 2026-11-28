@@ -40,7 +40,6 @@ Depo kökünde, `feat/m2` dalında çalıştır. Aşağıdaki komutlar model vey
 ```powershell
 uv sync --locked --python 3.12
 uv run pytest -q
-uv run python -m eval.persona_suite --split all --compare eval/rounds/persona-review/reviewed.json
 uv run python -m agent.runtime.main --m1 --lead lead_014 --db .runtime/devir-mock.sqlite
 uv run python -m agent.runtime.crm_view --db .runtime/devir-mock.sqlite --output .runtime/devir-crm.html
 ```

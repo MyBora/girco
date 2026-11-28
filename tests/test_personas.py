@@ -27,6 +27,7 @@ def test_frozen_cases_and_per_check_regression_gate(tmp_path, monkeypatch):
     assert stopped.value.code == 1
 
 
+@pytest.mark.persona
 @pytest.mark.parametrize("case", read_cases(), ids=lambda case: case["id"])
 async def test_persona_business_outcome(case):
     row = await exercise(case)

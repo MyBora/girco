@@ -1,4 +1,4 @@
-MyBora/girco deposundaki Global Connect satış ajanını devralıyorsun. GitHub’da feat/m2 dalını aç. Önce AGENTS.md ve docs/devir/DEVIR.md dosyalarını oku. Devir belgesindeki iddiaları docs/07-uygulama-spesifikasyonu.md, çalışan kod ve eval/rounds/persona-review/rapor.md ile karşılaştır. Erişimin varsa yerel pytest ve 100 persona karşılaştırmasını çalıştır.
+MyBora/girco deposundaki Global Connect satış ajanını devralıyorsun. GitHub’da feat/m2 dalını aç. Önce AGENTS.md ve docs/devir/DEVIR.md dosyalarını oku. Devir belgesindeki iddiaları docs/07-uygulama-spesifikasyonu.md, çalışan kod ve eval/rounds/site-contract/rapor.md ile karşılaştır. Günlük doğrulamada yerel pytest çalıştır. Tam 100 persona koşusu isteğe bağlıdır.
 
 İlk yanıtının başında incelediğin commit’i belirt. Ardından dört soruyu kısaca yanıtla.
 

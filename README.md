@@ -55,14 +55,13 @@ Dev testinde kayıt yardımcısı isteniyorsa yerel `.env` içinde `DEV_APPROVAL
 
 Yetkili dev koşusunda `--evaluate` tek başına M1 için sc_02 ve sc_13, M2 için sc_05 ve sc_07 skorunu ister. Bir açık senaryo seçmek için örneğin `--evaluate sc_08`, on açık senaryoyu birlikte ölçmek için `--evaluate all` kullanılır. Yukarıdaki M2 komutu kuyruğu opt-out yapan lead_009 ile sınırlar. Sunucunun gerçek satın alma onayını hangi olayla bildirdiği ilk yetkili koşuda doğrulanacak.
 
-## 100 persona ile yerel değerlendirme
+## İsteğe bağlı 100 persona değerlendirmesi
 
 ```powershell
-uv run python -m eval.persona_suite --split dev --compare eval/rounds/persona-review/reviewed.json
-uv run python -m eval.persona_suite --split all --compare eval/rounds/persona-review/reviewed.json
+uv run python -m eval.persona_suite --split all --compare eval/rounds/site-contract/sonuclar.json
 ```
 
-İlk komut geliştirme grubunu, ikincisi 100 kişilik sabit karşılaştırma grubunun tamamını çalıştırır. Her komut yalnızca yerel mock kullanır ve vaka bazında yeni bir hata bulursa sıfırdan farklı çıkış kodu verir. Normal pytest çalıştırması da bu kontrolleri içerir. [Ölçüm, kod incelemesi ve bilinen açıklar](eval/rounds/persona-review/rapor.md)
+Günlük geliştirmede `uv run pytest -q` izin, fiyat, sipariş ve diğer regresyon testlerini çalıştırır. Yukarıdaki ayrı komut, 100 sentetik müşterinin sonuçlarını kayıtlı ölçümle karşılaştırır. Aynı vakaları pytest üzerinden seçmek için `uv run pytest -q -m persona` kullanılabilir. [Son tam ölçüm](eval/rounds/site-contract/rapor.md)
 
 ## Ekibin CRM görünümü
 
