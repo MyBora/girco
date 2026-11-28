@@ -22,3 +22,11 @@ community:
   matching: "Community Pass yatırımcı eşleştirmesine başvuru hakkı içermiyor. Ana sahne ve açık oturumlar için bu biletin teklifini ister misiniz?"
   matching_recap: "Sorduğunuz yatırımcı eşleştirmesi bu bilete dahil değil."
   follow: "Community Pass teklifinizi e-postayla göndereyim mi?"
+student:
+  fit: "Student Pass ana sahne, Builder Sessions ve topluluk buluşmalarına erişim sağlar. Bu bilet için teklif ister misiniz?"
+  matching: "Student Pass ana sahne ve öğrencilere açık oturumları kapsıyor. Yatırımcı eşleştirmesi bu bilete dahil değil. Student Pass teklifi ister misiniz?"
+  matching_recap: "Sorduğunuz yatırımcı eşleştirmesi bu bilete dahil değil."
+  follow: "Student Pass teklifinizi e-postayla göndereyim mi?"
+  student_requested: "Student Pass başvurunuzu organizatöre ilettim. Uygun bulunursa teklifinizi e-postayla incelemek ister misiniz?"
+  student_documents: "Student Pass başvurunuzu ilettim. Kayıtta öğrencilik doğrulaması görünmüyor. Güncel öğrenci belgesi veya .edu doğrulaması gerekiyor. Uygun bulunursa teklifinizi e-postayla incelemek ister misiniz?"
+  student_rejected: "Student Pass uygunluk başvurunuz organizatör tarafından reddedildi. Bu bilet için sipariş açılmadı."

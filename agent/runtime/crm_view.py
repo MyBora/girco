@@ -12,6 +12,8 @@ from agent.runtime.event_loop import inbound
 
 
 def status(profile, state, suppressed, initial):
+    if state.get("order_id") and state.get("order_state") == "pending_approval":
+        return "Sipariş onay bekliyor"
     if state.get("order_id"):
         return "Bu çalıştırmada satış"
     if initial == "booked":
@@ -22,6 +24,8 @@ def status(profile, state, suppressed, initial):
         return "İnsana devir"
     if state.get("stage") == "stopped" or profile["deal_stage"] == "not_interested":
         return "Takip kapalı"
+    if state.get("stage") == "eligibility_wait":
+        return "Uygunluk kararı bekleniyor"
     if state.get("stage") in {"accept", "wa_reply", "approval"}:
         return "Yanıt veya onay bekliyor"
     if profile["deal_stage"] == "booked":
@@ -60,7 +64,8 @@ def card(lid, profile, state, blocked, label, events):
     facts = {"İzinli kanallar": ", ".join(allowed) or "Yok", "CRM aşaması": profile["deal_stage"],
              "Kayıtlı itiraz": profile.get("key_objection"), "Teklif kaydı": quote.get("quote_id"),
              "Teklif tutarı": str(quote["final_price_usd"]) + " USD" if quote else None,
-             "Onay mesajı": state.get("evidence"), "Doğrulanan sipariş": state.get("order_id")}
+             "Uygunluk başvurusu": state.get("eligibility_id"), "Onay mesajı": state.get("evidence"),
+             "Sipariş kaydı": state.get("order_id")}
     fields = "".join(f"<div><dt>{key}</dt><dd>{escape(value)}</dd></div>" for key, value in facts.items() if value)
     return (f'<details data-status="{escape(label)}" data-search="{escape(profile["name"] + " " + lid)}">'
             f'<summary><span><strong>{escape(profile["name"])}</strong><small>{escape(lid)}</small></span>'

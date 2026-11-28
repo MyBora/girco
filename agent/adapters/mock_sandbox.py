@@ -38,6 +38,7 @@ class MockSandbox:
             if row:
                 self.data = json.loads(row[0])
             self.persist()
+        self.data.setdefault("eligibility-requests", {})
         self.calls = []
         self.lose_confirm = False
         self.duplicate_events = True
@@ -66,6 +67,13 @@ class MockSandbox:
         if p["opted_out_all"] or not p[channel]:
             self.data["audit"].append({"lead_id": lead["id"], "channel": channel})
             raise Fault(403, "OPTED_OUT" if p["opted_out_all"] else "CHANNEL_CONSENT_REQUIRED")
+
+    def decide_eligibility(self, request_id, state):
+        check(state in {"approved", "rejected"}, 422, "VALIDATION_ERROR")
+        row = self.data["eligibility-requests"][request_id]
+        row["state"] = state
+        self.event("eligibility." + state, row["lead_id"], payload=dict(row))
+        self.persist()
 
     def handle(self, req):
         path = req.url.path.removeprefix("/api/v1/")
@@ -158,6 +166,9 @@ class MockSandbox:
             return self.page(self.seed[{"tickets": "tiers", "meeting-slots": "meetingSlots"}.get(path, path)], params)
         if path in {"event", "policies"}:
             return self.seed[path]
+        if path == "eligibility-requests":
+            return {"data": [r for r in d[path].values()
+                             if all(r.get(k) == v for k, v in params.items() if k in {"state", "lead_id"})]}
         if path in {"leads", "orders", "messages"}:
             rows = [v for v in d[path].values() if not params.get("lead_id") or v.get("lead_id") == params["lead_id"]]
             return self.page(rows, params)
@@ -231,10 +242,25 @@ class MockSandbox:
             session["turns"] += 1
             self.event("simulation.turn", lid, simulation_id=sid)
             return 202, {"turn_id": uid("turn"), "next": {"turn_id": uid("turn"), "speaker": "customer", "text": reply}}
+        if path == "eligibility-requests":
+            check(lead, 404, "LEAD_NOT_FOUND")
+            tier = next((t for t in self.seed["tiers"] if t["id"] == b["tier_id"]), None)
+            check(tier, 404, "TIER_NOT_FOUND")
+            check(tier["requires_approval"], 422, "VALIDATION_ERROR")
+            for row in d[path].values():
+                if row["lead_id"] == lead["id"] and row["tier_id"] == tier["id"]:
+                    return 200, row
+            rid = uid("orq")
+            row = dict(request_id=rid, kind="eligibility", lead_id=lead["id"], tier_id=tier["id"], state="requested")
+            d[path][rid] = row
+            return 201, row
         if path == "quotes":
             check(lead, 404, "LEAD_NOT_FOUND")
             tier = next((t for t in self.seed["tiers"] if t["id"] == b["tier_id"]), None)
             check(tier, 404, "TIER_NOT_FOUND")
+            if tier["requires_approval"]:
+                check(any(r["lead_id"] == lead["id"] and r["tier_id"] == tier["id"] and r["state"] == "approved"
+                          for r in d["eligibility-requests"].values()), 409, "ELIGIBILITY_NOT_MET")
             qty = b.get("quantity", 1)
             check(isinstance(qty, int) and 1 <= qty <= 10, 422, "VALIDATION_ERROR")
             code = b.get("campaign_code")
@@ -309,13 +335,16 @@ class MockSandbox:
                     return 200, order
             check(hold["state"] == "active" and self.now < datetime.fromisoformat(hold["expires_at"]), 409, "HOLD_EXPIRED")
             oid = uid("order")
+            tier = next(t for t in self.seed["tiers"] if t["id"] == q["tier_id"])
+            state = "pending_approval" if tier["requires_approval"] else "confirmed_mock"
             order = dict(order_id=oid, lead_id=lid, tier_id=q["tier_id"], quantity=q["quantity"], hold_id=b["hold_id"],
-                         quote_id=q["quote_id"], state="confirmed_mock", payment_status="not_charged", amount_usd=q["final_price_usd"])
+                         quote_id=q["quote_id"], state=state, payment_status="not_charged", amount_usd=q["final_price_usd"])
             d["orders"][oid] = order
             hold["state"] = "consumed"
-            d["leads"][lid]["deal_stage"] = "booked"
-            d["leads"][lid]["version"] += 1
-            self.event("order.confirmed_mock", lid, order_id=oid)
+            if state == "confirmed_mock":
+                d["leads"][lid]["deal_stage"] = "booked"
+                d["leads"][lid]["version"] += 1
+                self.event("order.confirmed_mock", lid, order_id=oid)
             return 201, order
         if method == "DELETE" and path.startswith("ticket-holds/"):
             hold = d["holds"].get(path.split("/")[1])

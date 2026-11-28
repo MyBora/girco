@@ -23,12 +23,13 @@ class SandboxError(Exception):
 # A new writable endpoint must declare its purpose and pass core.compliance.
 WRITES = {"start": ("POST", "simulations/start"), "turn": ("POST", "simulations/{session}/turns"),
           "end": ("POST", "simulations/{session}/end"), "quote": ("POST", "quotes"),
+          "eligibility": ("POST", "eligibility-requests"),
           "message": ("POST", "messages"), "approval": ("POST", "dev/customer-approval"),
           "hold": ("POST", "ticket-holds"), "confirm": ("POST", "orders/confirm"),
           "release": ("DELETE", "ticket-holds/{hold}"),
           "patch": ("PATCH", "leads/{lead}"), "activity": ("POST", "activities")}
 READS = {"me", "runs/current", "event", "tickets", "campaigns", "leads", "events", "orders",
-         "policies", "agenda", "faq", "meeting-slots", "scenarios"}
+         "policies", "agenda", "faq", "meeting-slots", "scenarios", "eligibility-requests"}
 
 
 def delay(response, attempt):

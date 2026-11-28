@@ -26,6 +26,10 @@ class TicketPreferenceChanged(Blocked):
     pass
 
 
+class EligibilityChanged(Blocked):
+    pass
+
+
 def check_budget(quote, lead):
     if quote.final_price_usd > lead.budget_usd:
         raise OverBudget("Quote exceeds stated budget")
@@ -57,6 +61,15 @@ def channel_allowed(ctx, channel):
     p = ctx.lead.permissions
     return (channel in {"voice", "whatsapp", "email"} and getattr(p, channel)
             and not p.opted_out_all and not {"all", channel}.intersection(ctx.state.get("dnc", [])))
+
+
+def eligibility_state(ctx):
+    row = ctx.state.get("eligibility") or {}
+    if (row.get("kind") == "eligibility" and row.get("lead_id") == ctx.lead.id
+            and row.get("tier_id") == ctx.lead.interested_tier == "pass_student"
+            and row.get("request_id") and row["request_id"] == ctx.state.get("eligibility_id")):
+        return row.get("state")
+    return None
 
 
 def authorize_evaluation(kind, scenario):
@@ -105,10 +118,17 @@ def authorize(action, body, ctx, *, replay_confirm=False):
         if "in_reply_to" in body:
             require(body["in_reply_to"] == s.get("reply_to"), "Unverified reply reference")
         if "subject" in body:
-            require(channel == "email" and body["subject"] in {"Your Istanbul event quote", "İstanbul etkinliği teklifiniz"}, "Unverified subject")
+            require(channel == "email" and body["subject"] in {"Your Istanbul event quote", "İstanbul etkinliği teklifiniz",
+                    "Student Pass application", "Student Pass başvurunuz"}, "Unverified subject")
     if action in {"turn", "message"}:
         act = s.get("act")
-        require(act in {"open", "travel", "matching", "fit", "follow", "offer", "clarify"}, "Unknown template")
+        if act in {"student_requested", "student_documents", "student_rejected"}:
+            allowed = {"rejected"} if act == "student_rejected" else {"requested", "approved"}
+            require(action == "message", "Invalid eligibility notice channel")
+            if eligibility_state(ctx) not in allowed:
+                raise EligibilityChanged("Eligibility notice no longer current")
+        else:
+            require(act in {"open", "travel", "matching", "fit", "follow", "offer", "clarify"}, "Unknown template")
         require(body["text"] == message(act, s["language"], ctx.quote, s.get("discussed", []), s.get("copy_version", 1),
                                         tier_id=s.get("tier", "pass_founder")),
                 "Unverified outgoing text")
@@ -119,17 +139,28 @@ def authorize(action, body, ctx, *, replay_confirm=False):
             require(s["turns"] < 16 and s.get("repeat", 0) < 3, "Voice turn budget")
             require(s.get("voice_started") and (datetime.now(timezone.utc) - datetime.fromisoformat(s["voice_started"])).total_seconds() < 600,
                     "Voice session expired")
+    if action in {"eligibility", "quote"}:
+        require(body.get("tier_id") == s.get("tier") == lead.interested_tier
+                and s.get("interest") and not s.get("open_issue")
+                and channel_allowed(ctx, "email" if s.get("wa") else s.get("offer_channel", "whatsapp")), "Offer gate")
+    if action == "eligibility":
+        require(body == {"lead_id": lead.id, "tier_id": "pass_student"} and not s.get("eligibility_id"),
+                "Invalid Student application")
+    if (lead.interested_tier == "pass_student" and not booked_replay
+            and (action in {"quote", "approval", "hold", "confirm"}
+                 or action == "message" and s.get("act") in {"offer", "clarify", "follow"})
+            and eligibility_state(ctx) != "approved"):
+        raise EligibilityChanged("Student eligibility is not approved")
     if action == "quote":
-        require(serves(lead) and body["tier_id"] == s.get("tier") == lead.interested_tier
-                and s.get("interest") and not s.get("open_issue") and body["quantity"] == 1
-                and any(channel_allowed(ctx, ch) for ch in ("whatsapp", "email")), "Offer gate")
+        require(body["quantity"] == 1, "Offer gate")
         require(body.get("campaign_code") in {None, s.get("campaign")}, "Unverified campaign")
     if action in {"approval", "hold", "confirm"}:
         q = ctx.quote
         if q and not booked_replay:
             check_budget(q, lead)
         require(channel_allowed(ctx, "email"), "Consent withdrawn during checkout")
-        require(q and q.lead_id == lead.id and (q.valid(ctx.now, ctx.version) or booked_replay)
+        require(q and q.lead_id == lead.id and q.tier_id == s.get("tier", "pass_founder") and q.quantity == 1
+                and (q.valid(ctx.now, ctx.version) or booked_replay)
                 and q.quote_id == body["quote_id"] == s.get("asked_quote")
                 and s.get("accept_quote") == q.quote_id and s.get("evidence")
                 and s.get("accepted_label") and explicit_yes(s.get("answer", ""))

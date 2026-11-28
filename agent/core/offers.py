@@ -2,12 +2,12 @@ from datetime import datetime
 import re
 
 
-DIRECT_TIERS = {"founder": "pass_founder", "operator": "pass_community"}
-TICKET_NAMES = {"pass_founder": "Founder Pass", "pass_community": "Community Pass"}
+SUPPORTED_TIERS = {"founder": "pass_founder", "operator": "pass_community", "student": "pass_student"}
+TICKET_NAMES = {"pass_founder": "Founder Pass", "pass_community": "Community Pass", "pass_student": "Student Pass"}
 
 
 def serves(lead):
-    return DIRECT_TIERS.get(lead.segment) == lead.interested_tier
+    return SUPPORTED_TIERS.get(lead.segment) == lead.interested_tier
 
 
 def mentions_other_pass(text, tier_id):

@@ -81,7 +81,7 @@ def main():
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--check", action="store_true")
     mode.add_argument("--m1", action="store_true")
-    mode.add_argument("--m2", action="store_true", help="Dispatch one sweep of eligible Founder and Community journeys.")
+    mode.add_argument("--m2", action="store_true", help="Dispatch one sweep of eligible Founder, Community and Student journeys.")
     parser.add_argument("--watch", action="store_true", help="Keep the M2 worker polling until interrupted.")
     parser.add_argument("--lead", help="Limit dispatch to one CRM lead (M1 defaults to lead_014).")
     target = parser.add_mutually_exclusive_group()

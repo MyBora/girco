@@ -22,3 +22,11 @@ community:
   matching: "Community Pass does not include access to investor matchmaking. Would you like a quote for the main stage and open sessions?"
   matching_recap: "The investor matchmaking you asked about is outside this pass."
   follow: "Would you like me to email your Community Pass quote?"
+student:
+  fit: "Student Pass includes the main stage, Builder Sessions and community networking. Would you like a quote?"
+  matching: "Student Pass includes the main stage and Builder Sessions. Investor matchmaking is outside this pass. Would you like a Student Pass quote?"
+  matching_recap: "The investor matchmaking you asked about is outside this pass."
+  follow: "Would you like me to email your Student Pass quote?"
+  student_requested: "I've sent your Student Pass application to the organizer. If you qualify, would you like your quote by email?"
+  student_documents: "I've sent your Student Pass application. Your record is missing student verification. A current student document or .edu verification is required. If you qualify, would you like your quote by email?"
+  student_rejected: "The organizer declined your Student Pass application. No order was placed for this pass."

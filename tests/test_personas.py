@@ -9,13 +9,13 @@ from eval import persona_suite
 from eval.persona_suite import CORPUS, exercise, read_cases
 
 
-OPEN_TIER_CASES = {"p018", "p047", "p061", "p091"}
+OPEN_TIER_CASES = {"p061", "p091"}
 
 
 def test_frozen_cases_and_per_check_regression_gate(tmp_path, monkeypatch):
     reviewed = json.loads((CORPUS.parent / "rounds/persona-review/reviewed.json").read_text(encoding="utf8"))
     assert hashlib.sha256(CORPUS.read_text(encoding="utf8").encode()).hexdigest() == reviewed["corpus_sha256"]
-    assert {r["id"] for r in reviewed["cases"] if r["failures"]} == OPEN_TIER_CASES | {"p028", "p075"}
+    assert {r["id"] for r in reviewed["cases"] if r["failures"]} == {"p018", "p028", "p047", "p061", "p075", "p091"}
     # The total passing count is unchanged, but a new failure in an already failing case must stop release.
     old = {"total": 1, "passed": 0, "corpus_sha256": reviewed["corpus_sha256"],
            "cases": [{"id": "p018", "failures": ["requested_tier_served"]}]}

@@ -96,7 +96,8 @@ async def test_pool_sc05_and_sc07_with_lost_confirm_and_restart(tmp_path):
         w.data["orders"]["order_existing"] = existing.copy()
         w.calls.clear()
         w.lose_confirm = True
-        assert await worker.sweep() == {"dispatched": 11, "stages": {"done": 11}}
+        assert await worker.sweep() == {"dispatched": 14, "stages": {"done": 11, "eligibility_wait": 3}}
+        assert {r["lead_id"] for r in w.data["eligibility-requests"].values()} == {"lead_005", "lead_018", "lead_023"}
         counts = Counter(o["lead_id"] for o in w.data["orders"].values())
         assert counts["lead_010"] == 1 and w.data["orders"]["order_existing"] == existing
         assert len(counts) == 12 and set(counts.values()) == {1}
@@ -110,7 +111,7 @@ async def test_pool_sc05_and_sc07_with_lost_confirm_and_restart(tmp_path):
         assert not w.data["audit"]
     async with setup(path) as (w, worker):
         w.calls.clear()
-        assert (await worker.sweep())["dispatched"] == 0
+        assert (await worker.sweep())["stages"] == {"eligibility_wait": 3}
         assert not [r for r in w.calls if r[0] != "GET"] and not w.data["audit"]
 
 
