@@ -1,6 +1,6 @@
 """One resumable Founder journey. Each stage commits after the sandbox accepts it."""
 import asyncio
-from datetime import datetime
+from datetime import datetime, timezone
 
 from agent.adapters.sandbox import SandboxError
 from agent.core.acceptance import explicit_yes, opt_out
@@ -35,6 +35,10 @@ async def bootstrap(api):
     run = await api.read("runs/current")
     api.run = run_id(run)
     require(me.get("run_id", api.run) == api.run and run["kind"] == "dev", "M1 requires the current dev run")
+    # Capture the server's published facts alongside the run, before any outbound.
+    api.knowledge = {"event": await api.read("event"), "policies": await api.read("policies")}
+    for name in ("agenda", "faq", "meeting-slots"):
+        api.knowledge[name] = await pages(api, name)
     leads = {v["id"]: Lead.model_validate(v) for v in await pages(api, "leads")}
     return run, leads, await pages(api, "tickets"), await pages(api, "campaigns")
 
@@ -116,7 +120,8 @@ class Journey:
         s = self.s
         if s["stage"] == "start":
             result = await self.write("start", {"lead_id": self.lead_id, "mode": "ai_to_ai_voice"}, "session-1")
-            self.save("voice", session_id=path_id(result["simulation_id"]), next_turn=result["next"])
+            self.save("voice", session_id=path_id(result["simulation_id"]), next_turn=result["next"],
+                      voice_started=datetime.now(timezone.utc).isoformat())
         while s["stage"] == "voice":
             turn = s["next_turn"]
             obs = await self.perception.observe(turn["text"], "voice", s["language"], s.get("act", ""))
@@ -137,9 +142,16 @@ class Journey:
                 self.save("quote" if asked else "stopped", interest=asked, open_issue=not asked)
                 return
             act = {"travel": "travel", "matching": "matching"}.get(obs.intent, "fit" if s["turns"] else "open")
+            if obs.intent in {"travel", "matching"}:
+                s["discussed"] = sorted(set(s.get("discussed", [])) | {obs.intent})
             s["repeat"] = s.get("repeat", 0) + 1 if s.get("act") == act else 0
             s["act"] = act
-            result = await self.write("turn", {"text": message(act, s["language"])}, str(s["turns"] + 1))
+            try:
+                async with asyncio.timeout(20):
+                    result = await self.write("turn", {"text": message(act, s["language"])}, str(s["turns"] + 1))
+            except TimeoutError:
+                self.save("stopped", terminal="voice turn timed out; inspect transcript")
+                return
             self.save("voice", turns=s["turns"] + 1, next_turn=result["next"])
 
     async def quote(self):
@@ -174,7 +186,8 @@ class Journey:
     async def send(self, channel, act):
         s = self.s
         s["act"] = act
-        body = {"lead_id": self.lead_id, "channel": channel, "text": message(act, s["language"], self.ctx.quote)}
+        body = {"lead_id": self.lead_id, "channel": channel,
+                "text": message(act, s["language"], self.ctx.quote, s.get("discussed", []))}
         if channel == "email":
             body["subject"] = "Your Istanbul event quote" if s["language"].startswith("en") else "İstanbul etkinliği teklifiniz"
         if channel in s["threads"]:
@@ -194,6 +207,8 @@ class Journey:
         if s["stage"] == "wa_reply":
             reply = await self.poll_reply("whatsapp", s["wa"])
             if not reply:
+                if s.get("terminal") or not channel_allowed(self.ctx, "whatsapp"):
+                    self.save("stopped", terminal=s.get("terminal") or "WhatsApp suppressed")
                 return
             _, msg = reply
             obs = await self.perception.observe(msg["text"], "whatsapp", s["language"], "follow")
@@ -239,7 +254,7 @@ class Journey:
                 if detail.get("quote_id") == qid and detail.get("approval_id"):
                     aid = detail["approval_id"]
             if not aid and self.ctx.dev_helper:
-                result = await self.write("approval", {"lead_id": self.lead_id, "quote_id": qid}, qid)
+                result = await self.write("approval", {"lead_id": self.lead_id, "quote_id": qid}, qid + "-" + s["evidence"])
                 aid = result.get("approval_id") or result.get("id")
             if not aid:
                 return
@@ -283,10 +298,18 @@ class Journey:
             self.save("stopped", terminal="ineligible for this journey")
             return s
         if s["stage"] in {"start", "voice"}:
-            await self.voice()
+            try:
+                await self.voice()
+            except SandboxError as err:
+                if err.code != "SIMULATION_NOT_ACTIVE":
+                    raise
+                self.save("stopped", terminal="voice session expired; inspect transcript")
+                return s
         if s["stage"] == "quote":
             await self.quote()
         try:
+            if s["stage"] == "reconfirm":
+                self.save("accept", reconfirmed=True, email=await self.send("email", "clarify"))
             if s["stage"] in {"whatsapp", "wa_reply", "email", "accept"}:
                 await self.messaging()
                 if s["stage"] == "accept" and s.get("reconfirmed"):
@@ -310,6 +333,12 @@ class Journey:
                 return await self.run()
             elif code == "GUEST_CONFIRMATION_MISSING":
                 await self.write("release", {}, s["hold_id"])
+                if not s.get("reconfirmed") and s["touches"] < 3:
+                    self.save("reconfirm", accepted_label=False, accept_quote=None, approval_id=None,
+                              reply_to=s["evidence"], evidence="", hold_attempt=s.get("hold_attempt", 0) + 1)
+                    return await self.run()
+                await self.write("activity", {"lead_id": self.lead_id, "type": "follow_up_task",
+                                 "due_at": self.ctx.now.isoformat(), "summary": "HUMAN_HANDOFF: approval not recognized"}, "approval-handoff")
                 self.save("stopped", terminal="approval not recognized; human review", accepted_label=False)
             else:
                 raise

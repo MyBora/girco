@@ -49,6 +49,7 @@ class Sandbox:
         self.sleep = sleep
         self.run = None
         self.etags = {}
+        self.last_request_id = None
 
     async def close(self):
         await self._http.aclose()
@@ -65,6 +66,7 @@ class Sandbox:
                 except httpx.TransportError:
                     error = SandboxError(0, "TRANSPORT_ERROR")
                 else:
+                    self.last_request_id = response.headers.get("X-Request-Id")
                     if response.is_success:
                         self.limiter.observe(response.headers.get("X-RateLimit-Remaining") == "0")
                         if method == "GET" and "ETag" in response.headers:

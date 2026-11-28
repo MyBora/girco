@@ -21,7 +21,9 @@ async def execute(args, db):
     if args.live_dev and not cfg.sandbox_key.get_secret_value():
         raise ValueError("Set SANDBOX_API_KEY locally for an authorized dev run.")
     world = None if args.live_dev else MockSandbox(db.db)
-    use_model = bool(args.live_dev and cfg.llm_key.get_secret_value())
+    if args.with_llm and not cfg.llm_key.get_secret_value():
+        raise ValueError("Set LLM_API_KEY locally for --with-llm.")
+    use_model = bool((args.with_llm or args.live_dev) and cfg.llm_key.get_secret_value())
     if use_model and cfg.provider != "openai":
         raise ValueError("M1 implements the OpenAI structured-output adapter; set LLM_PROVIDER=openai.")
     model = Perception(db, cfg.model, cfg.llm_key.get_secret_value() if use_model else "")
@@ -62,12 +64,14 @@ def main():
     mode.add_argument("--m1", action="store_true")
     parser.add_argument("--lead", default="lead_014")
     parser.add_argument("--live-dev", action="store_true", help="Use only during the authorized sandbox window.")
+    parser.add_argument("--with-llm", action="store_true", help="Use the configured paid model even with the offline sandbox.")
     parser.add_argument("--db", type=Path)
     parser.add_argument("--evaluate", action="store_true", help="Record official sc_02/sc_13 scores in an authorized dev run.")
     args = parser.parse_args()
     if args.evaluate and (not args.m1 or not args.live_dev):
         parser.error("--evaluate requires --m1 --live-dev")
-    path = args.db or ROOT / ".runtime" / ("dev.sqlite" if args.live_dev else "mock.sqlite")
+    filename = "dev.sqlite" if args.live_dev else ("mock-llm.sqlite" if args.with_llm else "mock.sqlite")
+    path = args.db or ROOT / ".runtime" / filename
     path.parent.mkdir(parents=True, exist_ok=True)
     try:
         with FileLock(str(path) + ".lock", timeout=0):

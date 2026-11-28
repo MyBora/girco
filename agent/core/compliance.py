@@ -1,6 +1,6 @@
 """The write boundary accepts only milestone operations, with positive evidence."""
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timezone
 import re
 
 from agent.core.acceptance import explicit_yes
@@ -75,11 +75,13 @@ def authorize(action, body, ctx, *, replay_confirm=False):
     if action in {"turn", "message"}:
         act = s.get("act")
         require(act in {"open", "travel", "matching", "fit", "follow", "offer", "clarify"}, "Unknown template")
-        require(body["text"] == message(act, s["language"], ctx.quote), "Unverified outgoing text")
+        require(body["text"] == message(act, s["language"], ctx.quote, s.get("discussed", [])), "Unverified outgoing text")
         if act in {"offer", "clarify"}:
             require(ctx.quote and ctx.quote.lead_id == lead.id and ctx.quote.valid(ctx.now, ctx.version), "Stale price")
         if action == "turn":
             require(s["turns"] < 16 and s.get("repeat", 0) < 3, "Voice turn budget")
+            require(s.get("voice_started") and (datetime.now(timezone.utc) - datetime.fromisoformat(s["voice_started"])).total_seconds() < 600,
+                    "Voice session expired")
     if action == "quote":
         require(lead.segment == "founder" and body["tier_id"] == s.get("tier") == lead.interested_tier
                 and s.get("interest") and not s.get("open_issue") and body["quantity"] == 1

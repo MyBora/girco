@@ -1,4 +1,6 @@
 open: "Hi, I'm the AI sales assistant for Global Connect. Is now a good time to discuss the Istanbul event?"
+travel_recap: "On your travel question, flights, accommodation and visa costs are outside the ticket."
+matching_recap: "Regarding the investor meeting you asked about, matching requires an application and organizer approval."
 fit: "Founder Pass includes the Startup Showcase and founder networking. Would you like a quote for this pass?"
 travel: "Flights, accommodation and visa are outside the ticket. Founder Pass includes the Startup Showcase and founder sessions. Does that program interest you?"
 matching: "You can apply for investor matching. Meetings depend on availability and organizer approval. Would you like a Founder Pass quote?"

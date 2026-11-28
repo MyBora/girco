@@ -1,9 +1,11 @@
 import asyncio
 
 import pytest
+import httpx
 
 from agent.adapters.llm import Perception
-from agent.adapters.mock_sandbox import MockSandbox
+from agent.adapters.mock_sandbox import Fault, MockSandbox
+from agent.core.compliance import Blocked
 from agent.adapters.sandbox import Sandbox
 from agent.runtime.actor import Journey, bootstrap
 from agent.runtime.store import Store
@@ -34,6 +36,7 @@ async def test_happy_path_and_restart(tmp_path, lost):
     assert requests.index("simulations/start") < requests.index("quotes") < requests.index("messages")
     assert requests.index("dev/customer-approval") < requests.index("ticket-holds") < requests.index("orders/confirm")
     assert [m["channel"] for m in w.data["messages"].values()] == ["whatsapp", "email"]
+    assert all("otel" in m["text"] for m in w.data["messages"].values())
     assert state["turns"] == 3 and len(w.data["activities"]) == 1
     attempts = [call[3] for call in w.calls if call[1] == "orders/confirm"]
     assert len(attempts) == (2 if lost else 1)
@@ -106,5 +109,60 @@ async def test_server_rejects_out_of_stock():
     tier["confirmed"] = tier["capacity"] - tier["held"]
     assert (await actor().run())["terminal"] == "sold out"
     assert not world.data["orders"] and not world.data["holds"]
+    await api.close()
+    db.close()
+
+
+async def test_confirm_rejection_releases_holds_and_reconfirms_once(monkeypatch):
+    db, world, api, actor = await setup()
+    post = world.post
+    def reject(path, body, headers, method):
+        if path == "orders/confirm":
+            raise Fault(422, "GUEST_CONFIRMATION_MISSING")
+        return post(path, body, headers, method)
+    monkeypatch.setattr(world, "post", reject)
+    state = await actor().run()
+    assert state["terminal"] == "approval not recognized; human review"
+    assert all(h["state"] == "released" for h in world.data["holds"].values())
+    assert len(world.data["messages"]) == 3 and not world.data["orders"]
+    assert world.data["activities"][-1]["type"] == "follow_up_task"
+    await api.close()
+    db.close()
+
+
+async def test_retry_rechecks_permission_before_dispatch():
+    db = Store(":memory:")
+    w = MockSandbox()
+    attempts = []
+    def transport(req):
+        if req.url.path.endswith("/messages") and req.method == "POST":
+            attempts.append(req.headers["Idempotency-Key"])
+            w.data["leads"]["lead_014"]["permissions"]["whatsapp"] = False
+            return httpx.Response(429, headers={"Retry-After": "0"}, json={"error": {"code": "TEAM_BUSY"}})
+        return w.handle(req)
+    api = Sandbox("mock", db, transport=httpx.MockTransport(transport))
+    run, leads, tickets, campaigns = await bootstrap(api)
+    j = Journey(api, Perception(db), run, leads["lead_014"], tickets, campaigns, True)
+    with pytest.raises(Blocked, match="suppressed"):
+        await j.run()
+    assert len(attempts) == 1 and not w.data["messages"] and not w.data["audit"]
+    await api.close()
+    db.close()
+
+
+async def test_expired_offer_requotes_and_requires_new_answer(monkeypatch):
+    db, w, api, actor = await setup()
+    post = w.post
+    def advance(path, body, headers, method):
+        result = post(path, body, headers, method)
+        if path == "messages" and body["channel"] == "email" and len(w.data["messages"]) == 2:
+            w.data["now"] = "2027-04-01T10:00:00+00:00"
+            w.email_reply = "I need to think."
+        return result
+    monkeypatch.setattr(w, "post", advance)
+    state = await actor().run()
+    assert state["stage"] == "stopped" and len(w.data["quotes"]) == 2
+    assert not w.data["holds"] and not w.data["orders"]
+    assert state["quote"]["final_price_usd"] == "289.0"
     await api.close()
     db.close()

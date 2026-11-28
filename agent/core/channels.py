@@ -11,9 +11,13 @@ def templates(language: str):
     return yaml.safe_load((ROOT / "agent/llm/templates" / (language + ".yaml")).read_text(encoding="utf8"))
 
 
-def message(act: str, language: str, quote: Quote | None = None):
+def message(act: str, language: str, quote: Quote | None = None, discussed=()):
     lang = "en" if language.startswith("en") else "tr"
     template = templates(lang)[act]
+    if act in {"follow", "offer"} and "travel" in discussed:
+        template = templates(lang)["travel_recap"] + " " + template
+    if act == "offer" and "matching" in discussed:
+        template = templates(lang)["matching_recap"] + " " + template
     if act not in {"offer", "clarify"}:
         return template
     if quote is None or quote.tier_id != "pass_founder":
