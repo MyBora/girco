@@ -10,18 +10,49 @@ LEAD = "lead_005"
 TIER = "pass_student"
 
 
-async def request_review(world, worker):
-    worker.only_lead = LEAD
+async def request_review(world, worker, lead=LEAD, tier=TIER):
+    worker.only_lead = lead
     await worker.sweep()
     requests = [body for method, path, body, _ in world.calls
                 if method == "POST" and path == "eligibility-requests"]
-    assert [(r["lead_id"], r["tier_id"]) for r in requests] == [(LEAD, TIER)]
+    assert [(r["lead_id"], r["tier_id"]) for r in requests] == [(lead, tier)]
     record, = world.data["eligibility-requests"].values()
     assert record["state"] == "requested"
-    assert record["request_id"] in world.data["leads"][LEAD]["notes"]
-    assert "bekleniyor" in world.data["leads"][LEAD]["next_action"]
+    assert record["request_id"] in world.data["leads"][lead]["notes"]
+    assert "bekleniyor" in world.data["leads"][lead]["next_action"]
     assert not world.data["quotes"] and not world.data["holds"] and not world.data["orders"]
     return record
+
+
+@pytest.mark.parametrize("decision", ["approved", "rejected"])
+async def test_investor_uses_profile_review_and_separate_order_approval(decision):
+    async with setup() as (world, worker):
+        lead, tier = "lead_002", "pass_investor"
+        request = await request_review(world, worker, lead, tier)
+        notice, = world.data["messages"].values()
+        assert "Investor Pass" in notice["text"] and ".edu" not in notice["text"]
+        world.email_reply = ""
+        world.decide_eligibility(request["request_id"], decision)
+        await worker.sweep()
+        assert not world.data["orders"] and not world.data["holds"]
+        if decision == "rejected":
+            assert not world.data["quotes"] and "reddedildi" in world.data["leads"][lead]["notes"]
+            return
+        quote, = world.data["quotes"].values()
+        assert (quote["tier_id"], quote["final_price_usd"], quote["campaign_code"]) == (tier, 549, None)
+        email, = [m for m in world.data["messages"].values() if m["channel"] == "email"]
+        assert "Investor Pass" in email["text"] and quote["quote_id"] in email["text"]
+        world.event("message.received", lead, channel="email", thread_id=email["thread_id"],
+                    message=dict(message_id="buy", text="I confirm this order", in_reply_to=email["message_id"],
+                                 sender="synthetic_customer_ai"))
+        world.lose_confirm = True
+        await worker.sweep()
+        await worker.sweep()
+        order, = world.data["orders"].values()
+        assert (order["lead_id"], order["tier_id"], order["quantity"], order["amount_usd"],
+                order["state"], order["payment_status"]) == (lead, tier, 1, 549, "pending_approval", "not_charged")
+        assert worker.api.store.state(worker.api.run, lead)["order_id"] == order["order_id"]
+        assert len(world.data["eligibility-requests"]) == len(world.data["holds"]) == 1
 
 
 async def test_missing_document_and_pending_review_survive_restart(tmp_path):

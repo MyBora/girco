@@ -150,18 +150,19 @@ class Sandbox:
         try:
             result = await self._request(method, route, refresh=refresh, before=before, json=body, headers=headers)
         except SandboxError as exc:
-            if exc.code == "OPTED_OUT":
-                self.store.suppress(self.run, ctx.lead.id, "all")
-            elif exc.code == "CHANNEL_CONSENT_REQUIRED":
-                self.store.suppress(self.run, ctx.lead.id, body.get("channel") or ("voice" if action in {"start", "turn"} else "all"))
+            if exc.code in {"OPTED_OUT", "CHANNEL_CONSENT_REQUIRED"}:
+                scope = body.get("channel") or ("voice" if action in {"start", "turn"} else "all")
+                self.store.suppress(self.run, ctx.lead.id, "all" if ctx.lead.permissions.opted_out_all else scope)
             raise
         self.store.finish(idem, result)
         return result
 
     async def evaluate(self, scenario, version, round_id):
         authorize_evaluation(self.expected_kind, scenario)
-        body = {"scenario_id": scenario, "agent_version": version}
-        key_id = key(self.run, scenario, "evaluate", round_id)
+        body = {"agent_version": version}
+        if scenario is not None:
+            body["scenario_id"] = scenario
+        key_id = key(self.run, scenario or "all", "evaluate", round_id)
         cached = self.store.prepare(key_id, "POST", "dev/evaluate", body)
         if cached is not None:
             return cached

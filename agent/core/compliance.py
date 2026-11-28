@@ -7,7 +7,7 @@ from agent.core.acceptance import explicit_yes
 from agent.core.channels import message
 from agent.core.crm import advance_stage, valid_activity
 from agent.core.models import Lead, Quote
-from agent.core.offers import serves
+from agent.core.offers import REVIEW_TIERS, TICKET_NAMES, serves
 
 
 class Blocked(ValueError):
@@ -66,14 +66,15 @@ def channel_allowed(ctx, channel):
 def eligibility_state(ctx):
     row = ctx.state.get("eligibility") or {}
     if (row.get("kind") == "eligibility" and row.get("lead_id") == ctx.lead.id
-            and row.get("tier_id") == ctx.lead.interested_tier == "pass_student"
+            and row.get("tier_id") == ctx.lead.interested_tier in REVIEW_TIERS
             and row.get("request_id") and row["request_id"] == ctx.state.get("eligibility_id")):
         return row.get("state")
     return None
 
 
 def authorize_evaluation(kind, scenario):
-    require(kind == "dev" and scenario in {"sc_02", "sc_05", "sc_07", "sc_13"}, "Invalid dev evaluation")
+    require(kind == "dev" and scenario in {None, "sc_01", "sc_02", "sc_03", "sc_04", "sc_05", "sc_06",
+                                          "sc_07", "sc_08", "sc_13", "sc_14"}, "Invalid dev evaluation")
 
 
 def authorize(action, body, ctx, *, replay_confirm=False):
@@ -85,7 +86,7 @@ def authorize(action, body, ctx, *, replay_confirm=False):
     require(body.get("lead_id", lead.id) == lead.id, "Mismatched lead")
     require("to" not in body and "team_id" not in body, "Virtual lead addressing only")
     if action == "evaluate":
-        authorize_evaluation(ctx.run_kind, body["scenario_id"])
+        authorize_evaluation(ctx.run_kind, body.get("scenario_id"))
         return
     if action == "end":
         require(s.get("session_id") and body.get("disposition") in {"completed", "follow_up_requested", "not_interested", "callback_requested"}, "Invalid session closure")
@@ -95,8 +96,9 @@ def authorize(action, body, ctx, *, replay_confirm=False):
         return
     if action in {"activity", "patch"}:
         if action == "patch":
-            require(body and set(body) <= {"notes", "next_action", "key_objection", "deal_stage"}
-                    and all(isinstance(v, str) and 0 < len(v) <= 4000 for v in body.values()), "Unwritable CRM field")
+            limits = {"notes": 4000, "next_action": 500, "key_objection": 500, "deal_stage": 32}
+            require(body and all(k in limits and isinstance(v, str) and 0 < len(v) <= limits[k]
+                                 for k, v in body.items()), "Unwritable CRM field")
             if "deal_stage" in body:
                 require(advance_stage(lead.deal_stage, body["deal_stage"]), "Invalid CRM stage transition")
         else:
@@ -118,13 +120,15 @@ def authorize(action, body, ctx, *, replay_confirm=False):
         if "in_reply_to" in body:
             require(body["in_reply_to"] == s.get("reply_to"), "Unverified reply reference")
         if "subject" in body:
+            name = TICKET_NAMES[s.get("tier", "pass_founder")]
             require(channel == "email" and body["subject"] in {"Your Istanbul event quote", "İstanbul etkinliği teklifiniz",
-                    "Student Pass application", "Student Pass başvurunuz"}, "Unverified subject")
+                    name + " application", name + " başvurunuz"}, "Unverified subject")
     if action in {"turn", "message"}:
         act = s.get("act")
-        if act in {"student_requested", "student_documents", "student_rejected"}:
-            allowed = {"rejected"} if act == "student_rejected" else {"requested", "approved"}
-            require(action == "message", "Invalid eligibility notice channel")
+        if act in {"student_requested", "student_documents", "student_rejected", "investor_requested", "investor_rejected"}:
+            allowed = {"rejected"} if act.endswith("_rejected") else {"requested", "approved"}
+            require(action == "message" and lead.interested_tier == "pass_" + act.split("_")[0],
+                    "Invalid eligibility notice")
             if eligibility_state(ctx) not in allowed:
                 raise EligibilityChanged("Eligibility notice no longer current")
         else:
@@ -144,13 +148,13 @@ def authorize(action, body, ctx, *, replay_confirm=False):
                 and s.get("interest") and not s.get("open_issue")
                 and channel_allowed(ctx, "email" if s.get("wa") else s.get("offer_channel", "whatsapp")), "Offer gate")
     if action == "eligibility":
-        require(body == {"lead_id": lead.id, "tier_id": "pass_student"} and not s.get("eligibility_id"),
-                "Invalid Student application")
-    if (lead.interested_tier == "pass_student" and not booked_replay
+        require(lead.interested_tier in REVIEW_TIERS and body == {"lead_id": lead.id, "tier_id": lead.interested_tier}
+                and not s.get("eligibility_id"), "Invalid eligibility application")
+    if (lead.interested_tier in REVIEW_TIERS and not booked_replay
             and (action in {"quote", "approval", "hold", "confirm"}
                  or action == "message" and s.get("act") in {"offer", "clarify", "follow"})
             and eligibility_state(ctx) != "approved"):
-        raise EligibilityChanged("Student eligibility is not approved")
+        raise EligibilityChanged("Ticket eligibility is not approved")
     if action == "quote":
         require(body["quantity"] == 1, "Offer gate")
         require(body.get("campaign_code") in {None, s.get("campaign")}, "Unverified campaign")

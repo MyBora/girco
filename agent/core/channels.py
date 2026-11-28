@@ -21,7 +21,7 @@ def message(act: str, language: str, quote: Quote | None = None, discussed=(), c
     tier = quote.tier_id if quote else tier_id or "pass_founder"
     if tier not in TICKET_NAMES or (quote and tier_id and tier != tier_id):
         raise ValueError("Unsupported or mismatched ticket for customer message")
-    if tier in {"pass_community", "pass_student"}:
+    if tier != "pass_founder":
         book = {**catalog["short"], **catalog[tier.removeprefix("pass_")]}
     template = book[act]
     if "travel" in discussed and (act == "follow" or (act == "offer" and copy_version == 1)):

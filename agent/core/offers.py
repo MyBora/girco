@@ -2,8 +2,11 @@ from datetime import datetime
 import re
 
 
-SUPPORTED_TIERS = {"founder": "pass_founder", "operator": "pass_community", "student": "pass_student"}
-TICKET_NAMES = {"pass_founder": "Founder Pass", "pass_community": "Community Pass", "pass_student": "Student Pass"}
+SUPPORTED_TIERS = {"founder": "pass_founder", "operator": "pass_community",
+                   "student": "pass_student", "investor": "pass_investor"}
+TICKET_NAMES = {"pass_founder": "Founder Pass", "pass_community": "Community Pass",
+                "pass_student": "Student Pass", "pass_investor": "Investor Pass"}
+REVIEW_TIERS = {"pass_student", "pass_investor"}
 
 
 def serves(lead):

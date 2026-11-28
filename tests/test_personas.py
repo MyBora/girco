@@ -9,9 +9,6 @@ from eval import persona_suite
 from eval.persona_suite import CORPUS, exercise, read_cases
 
 
-OPEN_TIER_CASES = {"p061", "p091"}
-
-
 def test_frozen_cases_and_per_check_regression_gate(tmp_path, monkeypatch):
     reviewed = json.loads((CORPUS.parent / "rounds/persona-review/reviewed.json").read_text(encoding="utf8"))
     assert hashlib.sha256(CORPUS.read_text(encoding="utf8").encode()).hexdigest() == reviewed["corpus_sha256"]
@@ -33,6 +30,4 @@ def test_frozen_cases_and_per_check_regression_gate(tmp_path, monkeypatch):
 @pytest.mark.parametrize("case", read_cases(), ids=lambda case: case["id"])
 async def test_persona_business_outcome(case):
     row = await exercise(case)
-    if case["id"] in OPEN_TIER_CASES and row["failures"] == ["requested_tier_served"]:
-        pytest.xfail("Requested ticket flow has not shipped yet")
     assert not row["failures"], row

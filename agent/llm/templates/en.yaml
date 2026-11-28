@@ -30,3 +30,10 @@ student:
   student_requested: "I've sent your Student Pass application to the organizer. If you qualify, would you like your quote by email?"
   student_documents: "I've sent your Student Pass application. Your record is missing student verification. A current student document or .edu verification is required. If you qualify, would you like your quote by email?"
   student_rejected: "The organizer declined your Student Pass application. No order was placed for this pass."
+investor:
+  fit: "Investor Pass includes the Investor Lounge and investor roundtables in Istanbul. Would you like a quote, subject to the organizer's profile review?"
+  matching: "Investor Pass lets you apply for matchmaking. A meeting depends on availability, a match and organizer approval. Would you like an Investor Pass quote?"
+  matching_recap: "The investor matchmaking you asked about requires a separate application and organizer approval."
+  follow: "Would you like me to email your Investor Pass quote?"
+  investor_requested: "I've sent your Investor Pass application. The organizer reviews angel investor, VC or LP profiles. If you qualify, would you like your quote by email?"
+  investor_rejected: "The organizer declined your Investor Pass application. No order was placed for this pass."

@@ -12,7 +12,7 @@ from agent.core.compliance import (Blocked, Context, EligibilityChanged, OverBud
                                    path_id, require)
 from agent.core.crm import handoff_reason
 from agent.core.models import Lead, OrderReceipt, Quote, TicketHold
-from agent.core.offers import campaign_for_founder, mentions_other_pass, serves
+from agent.core.offers import REVIEW_TIERS, TICKET_NAMES, campaign_for_founder, mentions_other_pass, serves
 from agent.runtime.event_loop import collect, current_customer_answer, customer_inbound
 from agent.runtime.crm import publish
 
@@ -271,38 +271,42 @@ class Journey:
                     f'{discussed + ". " if discussed else ""}Son müşteri sözü: {s["next_turn"]["text"][:800]}', next_action, **fields)
             self.save(stage, record=record)
 
-    async def student_review(self):
+    async def ticket_review(self):
         s = self.s
         route = s["offer_channel"]
+        tier = s["tier"]
+        name = TICKET_NAMES[tier]
+        prefix = tier.removeprefix("pass_")
         if not s.get("eligibility_id"):
             row = await self.write("eligibility", {"lead_id": self.lead_id, "tier_id": s["tier"]}, s["tier"])
             require(row.get("kind") == "eligibility" and row.get("lead_id") == self.lead_id
                     and row.get("tier_id") == s["tier"] and row.get("state") in {"requested", "approved", "rejected"},
                     "Unexpected eligibility receipt")
             rid = path_id(row.get("request_id"))
-            act = "student_requested" if self.ctx.lead.student_verified else "student_documents"
-            summary = f"Student Pass uygunluk başvurusu iletildi. {rid}."
-            if not self.ctx.lead.student_verified:
+            act = prefix + "_requested"
+            summary = f"{name} uygunluk başvurusu iletildi. {rid}."
+            if tier == "pass_student" and not self.ctx.lead.student_verified:
+                act = "student_documents"
                 summary += " Kayıtta öğrenci belgesi veya .edu doğrulaması eksik."
             record = self.record("requested-" + rid, "touchpoint", summary,
-                                 "Student Pass uygunluk kararı bekleniyor")
+                                 f"{name} uygunluk kararı bekleniyor")
             self.save("eligibility_wait", record=record, eligibility_id=rid, eligibility=row, review_act=act)
             await self.refresh()
         rid = s["eligibility_id"]
         decision = eligibility_state(self.ctx)
         if decision == "approved":
             if not s.get("review_approved"):
-                record = self.record("approved-" + rid, "touchpoint", f"Student Pass uygunluğu onaylandı. {rid}.",
+                record = self.record("approved-" + rid, "touchpoint", f"{name} uygunluğu onaylandı. {rid}.",
                                      "Güncel teklifi ilet ve sipariş onayını bekle")
                 self.save("quote", record=record, review_approved=True)
             return True
         if decision == "rejected":
-            record = self.record("rejected-" + rid, "touchpoint", f"Student Pass uygunluk başvurusu reddedildi. {rid}.",
-                                 "Student Pass için satış takibi kapalı")
+            record = self.record("rejected-" + rid, "touchpoint", f"{name} uygunluk başvurusu reddedildi. {rid}.",
+                                 f"{name} için satış takibi kapalı")
             self.save("eligibility_wait", record=record)
             if not s.get("terminal") and channel_allowed(self.ctx, route) and s["touches"] < 3:
-                await self.send(route, "student_rejected")
-            self.save("stopped", terminal="student eligibility rejected")
+                await self.send(route, prefix + "_rejected")
+            self.save("stopped", terminal=prefix + " eligibility rejected")
         elif (decision == "requested" and not s.get("review_notice") and not s.get("terminal")
               and channel_allowed(self.ctx, route)):
             try:
@@ -320,11 +324,11 @@ class Journey:
         tier = next((t for t in self.tickets if t["id"] == self.ctx.lead.interested_tier), None)
         if not serves(self.ctx.lead) or self.ctx.lead.interested_tier != s.get("tier", "pass_founder"):
             raise TicketPreferenceChanged("Ticket preference changed")
-        student = s["tier"] == "pass_student"
-        require(tier and tier.get("requires_approval") is student, "Unexpected ticket approval policy")
+        review_required = s["tier"] in REVIEW_TIERS
+        require(tier and tier.get("requires_approval") is review_required, "Unexpected ticket approval policy")
         # An existing application still needs its CRM decision if the customer withdraws channel consent.
-        if student and (s.get("eligibility_id") or channel_allowed(self.ctx, route)):
-            if not await self.student_review():
+        if review_required and (s.get("eligibility_id") or channel_allowed(self.ctx, route)):
+            if not await self.ticket_review():
                 return
         if not channel_allowed(self.ctx, route):
             self.save("stopped", terminal="requested M1 channels unavailable")
@@ -361,8 +365,9 @@ class Journey:
                                 tier_id=s.get("tier", "pass_founder"))}
         if channel == "email":
             body["subject"] = "Your Istanbul event quote" if s["language"].startswith("en") else "İstanbul etkinliği teklifiniz"
-            if act.startswith("student_"):
-                body["subject"] = "Student Pass application" if s["language"].startswith("en") else "Student Pass başvurunuz"
+            if act.startswith(("student_", "investor_")):
+                suffix = " application" if s["language"].startswith("en") else " başvurunuz"
+                body["subject"] = TICKET_NAMES[s["tier"]] + suffix
         if channel in s["threads"]:
             body["thread_id"] = s["threads"][channel]
         if s.get("reply_to") and channel == "email":
@@ -421,6 +426,15 @@ class Journey:
                 return order
         return None
 
+    async def release_hold(self):
+        hid = self.s.get("hold_id")
+        if hid and not self.s.get("order_id") and self.ctx.lead.deal_stage != "booked":
+            try:
+                await self.write("release", {}, hid)
+            except SandboxError as exc:
+                if exc.code not in {"HOLD_EXPIRED", "HOLD_NOT_ACTIVE"}:
+                    raise
+
     async def checkout(self):
         s = self.s
         qid = self.ctx.quote.quote_id
@@ -467,7 +481,7 @@ class Journey:
                 receipt = OrderReceipt.model_validate(order)
             except ValidationError:
                 receipt = None
-            expected_state = "pending_approval" if self.ctx.quote.tier_id == "pass_student" else "confirmed_mock"
+            expected_state = "pending_approval" if self.ctx.quote.tier_id in REVIEW_TIERS else "confirmed_mock"
             if (receipt is None or receipt.state != expected_state or receipt.lead_id != self.lead_id or receipt.quote_id not in {None, qid}
                     or receipt.hold_id not in {None, s["hold_id"]} or receipt.tier_id != self.ctx.quote.tier_id
                     or receipt.quantity != self.ctx.quote.quantity or receipt.amount_usd != self.ctx.quote.final_price_usd):
@@ -503,8 +517,8 @@ class Journey:
                 self.save(self.s["stage"], accepted_label=False, terminal="approval superseded")
             except EligibilityChanged:
                 rid = self.s.get("eligibility_id", self.lead_id)
-                reason = ("Student Pass uygunluğu reddedildi" if eligibility_state(self.ctx) == "rejected"
-                          else "Student Pass uygunluğu doğrulanamadı")
+                decision = "reddedildi" if eligibility_state(self.ctx) == "rejected" else "doğrulanamadı"
+                reason = f'{TICKET_NAMES[self.s["tier"]]} uygunluğu {decision}'
                 self.handoff(reason, "", rid)
             except Blocked:
                 if not self.s.get("terminal"):
@@ -514,12 +528,7 @@ class Journey:
                     disposition = "follow_up_requested" if self.s.get("handoff") else "not_interested"
                     self.save("end_voice", after_voice="stopped", disposition=disposition)
                     await self.voice()
-                if self.s.get("hold_id") and not self.s.get("order_id") and self.ctx.lead.deal_stage != "booked":
-                    try:
-                        await self.write("release", {}, self.s["hold_id"])
-                    except SandboxError as exc:
-                        if exc.code not in {"HOLD_EXPIRED", "HOLD_NOT_ACTIVE"}:
-                            raise
+                await self.release_hold()
                 self.save("stopped", terminal=self.s["terminal"])
             await publish(self.api, self.ctx, self.lead_id)
             return self.s
@@ -541,9 +550,9 @@ class Journey:
                     raise
                 self.save("stopped", terminal="voice session expired; inspect transcript")
                 return s
-        if s["stage"] in {"quote", "eligibility_wait"}:
-            await self.quote()
         try:
+            if s["stage"] in {"quote", "eligibility_wait"}:
+                await self.quote()
             if s["stage"] == "reconfirm":
                 self.save("accept", reconfirmed=True, email=await self.send("email", "clarify"))
             if s["stage"] in {"whatsapp", "wa_reply", "email", "accept"}:
@@ -555,14 +564,19 @@ class Journey:
         except (Blocked, SandboxError) as exc:
             code = getattr(exc, "code", "")
             if code == "TIER_SOLD_OUT":
-                self.save("stopped", terminal="sold out")
+                self.save(s["stage"], terminal="sold out")
+            elif code == "ELIGIBILITY_NOT_MET":
+                self.handoff("Sunucu bu bilet için uygunluğu doğrulamadı", s.get("answer", ""),
+                             s.get("eligibility_id") or s.get("session_id", self.lead_id))
+                self.save(s["stage"], terminal="ticket eligibility not met")
             elif code == "QUOTE_STALE" or (isinstance(exc, Blocked) and str(exc) in {
                     "Stale price", "Missing current unconditional customer approval"}
                     and self.ctx.quote and not self.ctx.quote.valid(self.ctx.now, self.ctx.version)
                     and not s.get("terminal")):
                 if s["round"] >= 1 or s["touches"] >= 3:
-                    self.save("stopped", terminal="expired quote; follow-up limit")
+                    self.save(s["stage"], terminal="expired quote; follow-up limit")
                 else:
+                    await self.release_hold()
                     self.save("quote", round=s["round"] + 1, evidence="", accepted_label=False,
                               hold_id=None, approval_id=None, accept_quote=None, asked_quote=None)
                     return await self._advance()

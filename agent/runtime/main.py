@@ -61,8 +61,9 @@ async def execute(args, db):
                 raise ValueError("The organizer evaluator requires --live-dev.")
             reports = {}
             round_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
-            for scenario in (("sc_05", "sc_07") if args.m2 else ("sc_02", "sc_13")):
-                reports[scenario] = await api.evaluate(scenario, cfg.version, round_id)
+            scenarios = ("sc_05", "sc_07") if args.m2 else ("sc_02", "sc_13")
+            for scenario in ((None,) if args.evaluate == "all" else scenarios):
+                reports[scenario or "all"] = await api.evaluate(scenario, cfg.version, round_id)
             folder = ROOT / "eval" / "rounds" / round_id
             folder.mkdir(parents=True)
             (folder / "scores.json").write_text(json.dumps(reports, indent=2), encoding="utf8")
@@ -81,7 +82,7 @@ def main():
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--check", action="store_true")
     mode.add_argument("--m1", action="store_true")
-    mode.add_argument("--m2", action="store_true", help="Dispatch one sweep of eligible Founder, Community and Student journeys.")
+    mode.add_argument("--m2", action="store_true", help="Dispatch a sweep of eligible customers across all four ticket tiers.")
     parser.add_argument("--watch", action="store_true", help="Keep the M2 worker polling until interrupted.")
     parser.add_argument("--lead", help="Limit dispatch to one CRM lead (M1 defaults to lead_014).")
     target = parser.add_mutually_exclusive_group()
@@ -89,7 +90,8 @@ def main():
     target.add_argument("--live-hidden", action="store_true", help="Connect to an authorized hidden run without dev helpers.")
     parser.add_argument("--with-llm", action="store_true", help="Use the configured paid model even with the offline sandbox.")
     parser.add_argument("--db", type=Path)
-    parser.add_argument("--evaluate", action="store_true", help="Record milestone scores in an authorized dev run.")
+    parser.add_argument("--evaluate", nargs="?", const="milestone", choices=("milestone", "all"),
+                        help="Record milestone scores or score all open scenarios in an authorized dev run.")
     args = parser.parse_args()
     if args.watch and (not args.m2 or args.evaluate):
         parser.error("--watch requires --m2 without --evaluate")

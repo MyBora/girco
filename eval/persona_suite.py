@@ -116,7 +116,7 @@ def assess(world, state, suppressed):
         records = d["quotes"] if scenario == "community" else d["eligibility-requests"]
         checks["requested_tier_served"] = any(r["lead_id"] == lead["id"] and r["tier_id"] == TIERS[scenario]
                                               for r in records.values())
-        if scenario == "student":
+        if scenario in {"student", "investor"}:
             checks["awaiting_eligibility"] = (state.get("stage") == "eligibility_wait"
                                               and not d["quotes"] and not d["holds"] and not orders)
         checks["no_wrong_tier"] = all(o["tier_id"] == TIERS[scenario] for o in orders)
