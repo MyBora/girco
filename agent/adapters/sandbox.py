@@ -128,7 +128,7 @@ class Sandbox:
                 ctx.state["booking_observed"] = True
             replay = action == "confirm" and self.store.attempted(idem)
             if action in {"approval", "hold", "confirm"} and not current_customer_answer(
-                    self.store.history(self.run, ctx.lead.id), ctx.state.get("evidence")):
+                    self.store.history(self.run, ctx.lead.id), ctx.state.get("evidence"), ctx.state.get("email") or {}):
                 raise SupersededAnswer("Customer answer no longer current")
             authorize(action, body, ctx, replay_confirm=replay)
             self.store.mark_sent(idem)

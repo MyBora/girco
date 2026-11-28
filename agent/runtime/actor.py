@@ -331,7 +331,7 @@ class Journey:
                     self.save("stopped", terminal=s.get("terminal") or "email suppressed")
                 return
             event, msg = reply
-            if not current_customer_answer(self.history(), msg["message_id"]):
+            if not current_customer_answer(self.history(), msg["message_id"], s["email"]):
                 return
             obs = await self.perception.observe(msg["text"], "email", s["language"], "confirm_order")
             if obs.intent != "accept" or not explicit_yes(msg["text"]):

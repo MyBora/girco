@@ -2,6 +2,7 @@ import asyncio
 import json
 
 import pytest
+from hypothesis import given, strategies as st
 
 from agent.runtime.event_loop import KNOWN, current_customer_answer
 from agent.runtime.store import Store
@@ -19,6 +20,22 @@ def test_distinct_replies_with_ambiguous_order_cannot_authorize():
     assert not current_customer_answer([yes, received("other", 5)], "yes")
     assert not current_customer_answer([yes, received("other", None)], "yes")
     assert not current_customer_answer([received("yes", 5, sender="system")], "yes")
+
+
+def test_old_close_cannot_be_reactivated_by_an_explicit_late_reply():
+    prompt = {"message_id": "price_one", "thread_id": "t"}
+    old = {"event_type": "message.queued", "channel": "email", "thread_id": "t", "sequence": 1, **prompt}
+    other = {**old, "sequence": 2, "message_id": "other_question"}
+    late = {**received("yes", 3, in_reply_to="price_one"), "channel": "email", "thread_id": "t"}
+    assert current_customer_answer([old, late], "yes", prompt)
+    assert not current_customer_answer([old, other, late], "yes", prompt)
+
+
+@given(st.permutations([("offer_yes", 42), ("other_channel", 45), ("old_question", 39), ("offer_yes", 42)]))
+def test_newer_input_invalidates_yes_regardless_of_page_order(events):
+    history = [received(mid, seq) for mid, seq in events]
+    assert not current_customer_answer(history, "offer_yes")
+    assert current_customer_answer(history, "other_channel")
 
 
 async def test_newer_customer_event_while_hold_waits_for_limiter(monkeypatch):

@@ -41,7 +41,7 @@ def customer_inbound(event):
     return {}
 
 
-def current_customer_answer(history, message_id):
+def current_customer_answer(history, message_id, prompt=None):
     """A positive answer must still be the latest unambiguous customer input across channels."""
     if not message_id:
         return False
@@ -52,6 +52,27 @@ def current_customer_answer(history, message_id):
     event, answer = selected[-1]
     if any(m != answer for _, m in selected):
         return False
+    if prompt is not None:
+        outgoing = prompt.get("message_id")
+        thread = prompt.get("thread_id")
+        if not outgoing or not thread or event.get("thread_id") != thread or event.get("channel") != "email":
+            return False
+        refs = {v for v in (answer.get("in_reply_to"), event.get("in_reply_to")) if v}
+        queued = [e for e in history if e.get("thread_id") == thread and e.get("channel") == "email"
+                  and e.get("event_type") == "message.queued"]
+        def outbound_id(e):
+            return e.get("message_id") or (e.get("message") or {}).get("message_id")
+        if refs and refs != {outgoing}:
+            return False
+        if queued:
+            # A delayed response to a superseded closing question cannot close the sale.
+            if outbound_id(queued[-1]) != outgoing:
+                return False
+            if not refs and (type(event.get("sequence")) is not int or type(queued[-1].get("sequence")) is not int
+                             or event["sequence"] <= queued[-1]["sequence"]):
+                return False
+        elif not refs:
+            return False
     seq = event.get("sequence")
     return all(m.get("message_id") == message_id or
                (type(seq) is int and type(e.get("sequence")) is int and e["sequence"] < seq)
