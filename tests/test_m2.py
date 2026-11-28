@@ -3,6 +3,7 @@ from collections import Counter
 from contextlib import asynccontextmanager
 from copy import deepcopy
 import json
+from datetime import timedelta
 
 import pytest
 
@@ -18,10 +19,11 @@ from agent.runtime.worker import Worker
 
 
 @asynccontextmanager
-async def setup(path=":memory:"):
+async def setup(path=":memory:", *, kind="dev", expected_kind="dev"):
     db = Store(path)
     world = MockSandbox(db.db)
-    api = Sandbox("mock", db, transport=world.transport, sleep=lambda _: asyncio.sleep(0))
+    world.data["kind"] = kind
+    api = Sandbox("mock", db, transport=world.transport, sleep=lambda _: asyncio.sleep(0), expected_kind=expected_kind)
     model = Perception(db)
     try:
         snapshot = await bootstrap(api)
@@ -39,6 +41,48 @@ def only_elif(worker):
 def elif_actor(worker):
     return Journey(worker.api, worker.model, worker.run, worker.leads["lead_014"],
                    worker.tickets, worker.campaigns, True, wait_seconds=0)
+
+
+async def test_hidden_worker_waits_for_matching_server_approval_and_recovers_one_order():
+    async with setup(kind="hidden", expected_kind="hidden") as (world, worker):
+        only_elif(worker)
+        lead = worker.only_lead
+        assert (await worker.sweep())["stages"] == {"approval": 1}
+        quote = worker.api.store.state(worker.api.run, lead)["asked_quote"]
+        # These fixture events exercise the consumer. The organizer's event name is unverified.
+        world.event("fixture.approval", lead, quote_id="different_quote", approval_id="wrong")
+        world.event("fixture.approval", "other_lead", quote_id=quote, approval_id="wrong_lead")
+        world.event("fixture.approval", lead, payload={"quote_id": quote, "lead_id": "other_lead",
+                                                      "approval_id": "conflicting_lead"})
+        world.data["now"] = (world.now + timedelta(minutes=2)).isoformat()
+        assert (await worker.sweep())["stages"] == {"approval": 1}
+        assert not world.data["holds"] and not world.data["orders"]
+
+        world.data["approvals"]["recorded"] = {"lead_id": lead, "quote_id": quote}
+        world.event("fixture.approval", lead, payload={"quote_id": quote, "approval_id": "recorded"})
+        world.data["now"] = (world.now + timedelta(minutes=2)).isoformat()
+        world.lose_confirm = True
+        assert (await worker.sweep())["stages"] == {"done": 1}
+        restarted = Worker(worker.api, worker.model, await bootstrap(worker.api), helper=True, only_lead=lead)
+        await restarted.sweep()
+        order, = world.data["orders"].values()
+        assert order["lead_id"] == lead and order["quote_id"] == quote and order["state"] == "confirmed_mock"
+        assert len(world.data["holds"]) == 1
+        assert not any(route.startswith("dev/") for _, route, _, _ in world.calls)
+
+
+async def test_run_kind_must_match_at_start_and_during_worker():
+    with pytest.raises(Blocked, match="Active run changed"):
+        async with setup(kind="hidden"):
+            pytest.fail("The default worker accepted a hidden run")
+    async with setup(kind="hidden", expected_kind="hidden") as (world, worker):
+        world.calls.clear()
+        world.data["kind"] = "dev"
+        with pytest.raises(Blocked, match="Invalid dev evaluation"):
+            await worker.api.evaluate("sc_07", "test", "wrong_kind")
+        with pytest.raises(Blocked, match="Active run changed"):
+            await worker.sweep()
+        assert [route for _, route, _, _ in world.calls] == ["runs/current"]
 
 
 async def test_pool_sc05_and_sc07_with_lost_confirm_and_restart(tmp_path):

@@ -15,10 +15,6 @@ from agent.runtime.event_loop import collect, current_customer_answer, customer_
 from agent.runtime.crm import publish
 
 
-def run_id(run):
-    return path_id(run.get("run_id") or run.get("id"))
-
-
 async def pages(api, route, **params):
     cursor = None
     seen = set()
@@ -39,9 +35,9 @@ async def pages(api, route, **params):
 async def bootstrap(api, expected_run=None):
     me = await api.read("me")
     run = await api.read("runs/current")
-    current = run_id(run)
+    current = api.verify_run(run)
     require(expected_run is None or expected_run == current, "Active run changed")
-    require(me.get("run_id", current) == current and run["kind"] == "dev", "A current dev run is required")
+    require(me.get("run_id", current) == current, "Active run changed")
     api.run = current
     api.store.clock(current, api.environment, run["clock"]["now"])
     # Capture the server's published facts alongside the run, before any outbound.
@@ -71,7 +67,8 @@ class Journey:
         s = api.store.state(api.run, lead.id) or dict(stage="start", turns=0, touches=0, dnc=[],
                 language=lead.preferred_language, round=0, threads={}, observed=[], known=lead.details or {}, copy_version=2)
         self.ctx = Context(lead, run["kind"], datetime.fromisoformat(run["clock"]["now"]),
-                           run["business_version"], s, Quote.model_validate(s["quote"]) if s.get("quote") else None, helper)
+                           run["business_version"], s, Quote.model_validate(s["quote"]) if s.get("quote") else None,
+                           dev_helper=helper and api.expected_kind == "dev", expected_kind=api.expected_kind)
         self.s = s
         self.poll_delay = 1
 
@@ -105,7 +102,7 @@ class Journey:
 
     async def refresh(self):
         run = await self.api.read("runs/current")
-        require(run_id(run) == self.api.run and run["kind"] == "dev", "Active run changed")
+        self.api.verify_run(run)
         self.ctx.now = datetime.fromisoformat(run["clock"]["now"])
         self.api.store.clock(self.api.run, self.api.environment, run["clock"]["now"])
         self.ctx.version = run["business_version"]
@@ -359,7 +356,8 @@ class Journey:
             aid = None
             for e in self.history():
                 detail = e.get("payload") or e
-                if detail.get("quote_id") == qid and detail.get("approval_id"):
+                if (detail.get("quote_id") == qid and detail.get("lead_id", self.lead_id) == self.lead_id
+                        and detail.get("approval_id")):
                     aid = detail["approval_id"]
             if not aid and self.ctx.dev_helper:
                 result = await self.write("approval", {"lead_id": self.lead_id, "quote_id": qid}, qid + "-" + s["evidence"])

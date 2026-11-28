@@ -6,7 +6,7 @@ from time import monotonic
 
 from agent.adapters.sandbox import SandboxError
 from agent.core.compliance import Blocked, require
-from agent.runtime.actor import Journey, bootstrap, load_leads, run_id
+from agent.runtime.actor import Journey, bootstrap, load_leads
 from agent.runtime.event_loop import collect
 
 
@@ -46,7 +46,7 @@ class Worker:
     async def sweep(self):
         api = self.api
         run = await api.read("runs/current")
-        require(run_id(run) == api.run and run["kind"] == "dev", "Active run changed")
+        api.verify_run(run)
         self.poll_delay = await collect(api)
         signals = api.store.wake_signals(api.run)
         changes = api.store.crm_changes(api.run, self.crm_seen)

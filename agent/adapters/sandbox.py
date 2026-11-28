@@ -47,7 +47,9 @@ def delay(response, attempt):
 
 
 class Sandbox:
-    def __init__(self, api_key, store, *, transport=None, sleep=asyncio.sleep):
+    def __init__(self, api_key, store, *, transport=None, sleep=asyncio.sleep, expected_kind="dev"):
+        require(expected_kind in {"dev", "hidden"}, "Unsupported run kind")
+        self.expected_kind = expected_kind
         self._http = httpx.AsyncClient(base_url=SANDBOX + "/", transport=transport, timeout=10,
                                        trust_env=False, follow_redirects=False,
                                        headers={"Authorization": "Bearer " + api_key})
@@ -59,7 +61,12 @@ class Sandbox:
         self.run = None
         self.etags = {}
         self.last_request_id = None
-        self.environment = "mock" if transport is not None else "dev"
+        self.environment = "mock" if transport is not None else expected_kind
+
+    def verify_run(self, run):
+        current = path_id(run.get("run_id") or run.get("id"))
+        require(run.get("kind") == self.expected_kind and self.run in (None, current), "Active run changed")
+        return current
 
     async def close(self):
         await self._http.aclose()
@@ -121,6 +128,7 @@ class Sandbox:
             return cached
 
         def before():
+            require(ctx.run_kind == self.expected_kind, "Active run changed")
             if action == "patch" and self.etags.get(route) != if_match:
                 raise SandboxError(412, "PRECONDITION_FAILED")
             ctx.state["dnc"] = sorted(set(ctx.state.get("dnc", [])) | self.store.suppressed(self.run, ctx.lead.id))
@@ -150,6 +158,7 @@ class Sandbox:
         return result
 
     async def evaluate(self, scenario, version, round_id):
+        authorize_evaluation(self.expected_kind, scenario)
         body = {"scenario_id": scenario, "agent_version": version}
         key_id = key(self.run, scenario, "evaluate", round_id)
         cached = self.store.prepare(key_id, "POST", "dev/evaluate", body)
@@ -162,7 +171,7 @@ class Sandbox:
             current = await self.read("runs/current")
 
         def before():
-            require((current.get("run_id") or current.get("id")) == self.run, "Active run changed")
+            self.verify_run(current)
             authorize_evaluation(current.get("kind"), scenario)
             self.store.mark_sent(key_id)
 

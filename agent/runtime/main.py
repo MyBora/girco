@@ -19,20 +19,22 @@ from agent.runtime.worker import Worker
 
 async def execute(args, db):
     cfg = Settings.load()
-    if args.live_dev and not cfg.sandbox_key.get_secret_value():
-        raise ValueError("Set SANDBOX_API_KEY locally for an authorized dev run.")
-    world = None if args.live_dev else MockSandbox(db.db)
+    live = args.live_dev or args.live_hidden
+    expected_kind = "hidden" if args.live_hidden else "dev"
+    if live and not cfg.sandbox_key.get_secret_value():
+        raise ValueError("Set SANDBOX_API_KEY locally for an authorized sandbox run.")
+    world = None if live else MockSandbox(db.db)
     if args.with_llm and not cfg.llm_key.get_secret_value():
         raise ValueError("Set LLM_API_KEY locally for --with-llm.")
     use_model = bool((args.with_llm or args.live_dev) and cfg.llm_key.get_secret_value())
     if use_model and cfg.provider != "openai":
         raise ValueError("M1 implements the OpenAI structured-output adapter; set LLM_PROVIDER=openai.")
     model = Perception(db, cfg.model, cfg.llm_key.get_secret_value() if use_model else "")
-    api = Sandbox(cfg.sandbox_key.get_secret_value() if args.live_dev else "mock",
-                  db, transport=world.transport if world else None)
+    api = Sandbox(cfg.sandbox_key.get_secret_value() if live else "mock",
+                  db, transport=world.transport if world else None, expected_kind=expected_kind)
     try:
         run, leads, tickets, campaigns = await bootstrap(api)
-        result = {"environment": "dev" if args.live_dev else "mock", "run_id": api.run, "kind": run["kind"],
+        result = {"environment": api.environment, "run_id": api.run, "kind": run["kind"],
                   "clock": run["clock"]["now"], "leads": len(leads), "tiers": len(tickets),
                   "perception": cfg.model if use_model else "local"}
         if args.check:
@@ -82,7 +84,9 @@ def main():
     mode.add_argument("--m2", action="store_true", help="Dispatch one sweep of eligible Founder journeys.")
     parser.add_argument("--watch", action="store_true", help="Keep the M2 worker polling until interrupted.")
     parser.add_argument("--lead", help="Limit dispatch to one CRM lead (M1 defaults to lead_014).")
-    parser.add_argument("--live-dev", action="store_true", help="Use only during the authorized sandbox window.")
+    target = parser.add_mutually_exclusive_group()
+    target.add_argument("--live-dev", action="store_true", help="Connect to an authorized dev run.")
+    target.add_argument("--live-hidden", action="store_true", help="Connect to an authorized hidden run without dev helpers.")
     parser.add_argument("--with-llm", action="store_true", help="Use the configured paid model even with the offline sandbox.")
     parser.add_argument("--db", type=Path)
     parser.add_argument("--evaluate", action="store_true", help="Record milestone scores in an authorized dev run.")
@@ -91,7 +95,12 @@ def main():
         parser.error("--watch requires --m2 without --evaluate")
     if args.evaluate and (args.check or not args.live_dev):
         parser.error("--evaluate requires --m1 or --m2 with --live-dev")
-    filename = "dev.sqlite" if args.live_dev else ("mock-llm.sqlite" if args.with_llm else "mock.sqlite")
+    if args.live_hidden:
+        filename = "hidden.sqlite"
+    elif args.live_dev:
+        filename = "dev.sqlite"
+    else:
+        filename = "mock-llm.sqlite" if args.with_llm else "mock.sqlite"
     path = args.db or ROOT / ".runtime" / filename
     path.parent.mkdir(parents=True, exist_ok=True)
     try:

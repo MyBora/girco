@@ -94,6 +94,6 @@ def test_ten_thousand_generated_checkout_traces(seed):
 @pytest.mark.parametrize("action", ["approval", "evaluate"])
 def test_no_dev_calls_in_hidden(action):
     c = context()
-    c.run_kind = "hidden"
+    c.run_kind = c.expected_kind = "hidden"
     with pytest.raises(Blocked):
         authorize(action, {"scenario_id": "sc_13"}, c)

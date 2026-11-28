@@ -40,6 +40,7 @@ class Context:
     state: dict = field(default_factory=dict)
     quote: Quote | None = None
     dev_helper: bool = False
+    expected_kind: str = "dev"
 
 
 def path_id(value):
@@ -60,7 +61,9 @@ def authorize_evaluation(kind, scenario):
 def authorize(action, body, ctx, *, replay_confirm=False):
     s = ctx.state
     lead = ctx.lead
-    require(ctx.run_kind == "dev", "A dev run is required")
+    require(ctx.run_kind == ctx.expected_kind and ctx.run_kind in {"dev", "hidden"}, "Active run changed")
+    if action == "approval":
+        require(ctx.run_kind == "dev" and ctx.dev_helper, "Dev approval helper disabled")
     require(body.get("lead_id", lead.id) == lead.id, "Mismatched lead")
     require("to" not in body and "team_id" not in body, "Virtual lead addressing only")
     if action == "evaluate":
@@ -123,9 +126,7 @@ def authorize(action, body, ctx, *, replay_confirm=False):
                 and s.get("accept_quote") == q.quote_id and s.get("evidence")
                 and s.get("accepted_label") and explicit_yes(s.get("answer", ""))
                 and not s.get("open_issue"), "Missing current unconditional customer approval")
-        if action == "approval":
-            require(ctx.dev_helper, "Dev approval helper disabled")
-        else:
+        if action != "approval":
             require(s.get("approval_id"), "No recorded approval")
         if action == "confirm":
             require(body["hold_id"] == s.get("hold_id") and body["approval_id"] == s["approval_id"]

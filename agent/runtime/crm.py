@@ -10,7 +10,7 @@ async def publish(api, ctx, lead_id):
 
     async def current_run():
         run = await api.read("runs/current")
-        require((run.get("run_id") or run.get("id")) == api.run and run["kind"] == "dev", "Active run changed")
+        api.verify_run(run)
 
     for record in api.store.pending_crm(api.run, lead_id):
         source = record["source"]

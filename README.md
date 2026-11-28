@@ -49,6 +49,8 @@ uv run python -m agent.runtime.main --m1 --live-dev --evaluate
 uv run python -m agent.runtime.main --m2 --lead lead_009 --live-dev --evaluate
 ```
 
+Ekip gizli koşu için izin verdiğinde `--live-hidden` seçeneği kullanılabilir. Ajan sunucunun bildirdiği koşu türünü ve kimliğini denetler. Gizli koşunun ayrı durum dosyası `.runtime/hidden.sqlite` olur. Bu kipte ücretli dil algılaması ayrıca `--with-llm` gerektirir. Geçerli müşteri yanıtına ve güncel teklife bağlı sunucu onayı beklendiği sürece rezervasyon açılmaz.
+
 Dev testinde kayıt yardımcısı isteniyorsa yerel `.env` içinde `DEV_APPROVAL_HELPER=true` gerekir. Yardımcı ancak güncel teklife bağlı açık müşteri cevabından sonra çalışır. Skorlar `eval/rounds/<UTC>/scores.json` içine yazılır. Aynı takım run'ında tek uygulayıcı kullanın. Yerel kilit aynı SQLite dosyasını paylaşan iki süreci engeller. Başka bir makineden aynı müşteriye bağımsız bir ajan başlatılması ayrı koordinasyon gerektirir. Organizatör aynı run kimliğini sıfırlamışsa yerel durumu yeni bir `--db` dosyasında başlatın.
 
 M1 komutu sc_02 ve sc_13, M2 komutu sc_05 ve sc_07 için organizatörün değerlendirmesini ister. Yukarıdaki M2 komutu kuyruğu yalnızca opt-out yapan lead_009 ile sınırlar. E-postanın aynı thread'de hangi mesaja yanıt olduğunu ve sunucunun açık onayı nasıl kaydettiğini ilk dev denemesinde doğrulayın.
