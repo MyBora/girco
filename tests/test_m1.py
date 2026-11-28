@@ -40,7 +40,8 @@ async def test_happy_path_and_restart(tmp_path, lost):
     assert "otel" in whatsapp["text"] and "otel" not in email["text"]
     assert "yatırımcı" in email["text"] and "yatırımcı" not in whatsapp["text"]
     assert all(m["text"].count("?") == 1 for m in (whatsapp, email))
-    assert state["turns"] == 3 and len(w.data["activities"]) == 1
+    assert state["turns"] == 3
+    assert [a["type"] for a in w.data["activities"]] == ["call_summary", "touchpoint", "touchpoint", "touchpoint"]
     attempts = [call[3] for call in w.calls if call[1] == "orders/confirm"]
     assert len(attempts) == (2 if lost else 1)
     assert len(set(attempts)) == 1

@@ -60,7 +60,7 @@ async def test_published_examples_on_founder_journey():
         order, = snapshot["orders"]["items"]
         declared = examples["POST /orders/confirm 201"]
         assert all(order[k] == declared[k] for k in declared.keys() - {"order_id"})
-        assert snapshot["orders"]["truncated"] is False and snapshot["counts"]["activities"] == 1
+        assert snapshot["orders"]["truncated"] is False and snapshot["counts"]["activities"] == 4
         assert snapshot["counts"]["messages_by_status"] == {"delivered": 2}
         assert not world.data["audit"]
     finally:

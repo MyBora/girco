@@ -1,0 +1,37 @@
+"""Publish checkpointed CRM observations without replaying customer contact."""
+from agent.adapters.sandbox import SandboxError
+from agent.core.compliance import path_id, require
+from agent.core.crm import card_patch
+from agent.core.models import Lead
+
+
+async def publish(api, ctx, lead_id):
+    route = "leads/" + path_id(lead_id)
+
+    async def current_run():
+        run = await api.read("runs/current")
+        require((run.get("run_id") or run.get("id")) == api.run and run["kind"] == "dev", "Active run changed")
+
+    for record in api.store.pending_crm(api.run, lead_id):
+        source = record["source"]
+        activity = {"lead_id": lead_id, "type": record["type"], "summary": record["summary"]}
+        if "due_at" in record:
+            activity["due_at"] = record["due_at"]
+        await api.write("activity", activity, ctx, source, refresh=current_run)
+        for attempt in range(3):
+            ctx.lead = Lead.model_validate(await api.read(route))
+            patch = card_patch(ctx.lead, record)
+            if not patch:
+                break
+            etag = api.etags.get(route)
+            require(etag, "CRM patch requires its source ETag")
+            try:
+                updated = await api.write("patch", patch, ctx, f"{source}/{etag}", refresh=current_run, if_match=etag)
+            except SandboxError as exc:
+                if exc.status != 412 or attempt == 2:
+                    raise
+            else:
+                ctx.lead = Lead.model_validate(updated)
+                break
+        api.store.profiles(api.run, [ctx.lead])
+        api.store.synced(api.run, lead_id, source)

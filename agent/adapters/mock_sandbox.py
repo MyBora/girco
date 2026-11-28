@@ -78,7 +78,7 @@ class MockSandbox:
             check(req.headers.get("Authorization", "").startswith("Bearer "), 401, "UNAUTHENTICATED")
             if method == "GET":
                 status, result = 200, self.get(path, req.url.params)
-                if path.startswith("leads/"):
+                if path.startswith("leads/") and path.count("/") == 1:
                     headers["ETag"] = f'"{result["version"]}"'
             else:
                 check(idem, 400, "BAD_REQUEST")
@@ -161,6 +161,37 @@ class MockSandbox:
         if path in {"leads", "orders", "messages"}:
             rows = [v for v in d[path].values() if not params.get("lead_id") or v.get("lead_id") == params["lead_id"]]
             return self.page(rows, params)
+        if path.startswith("leads/") and path.endswith("/timeline"):
+            lid = path.split("/")[1]
+            check(lid in d["leads"], 404, "LEAD_NOT_FOUND")
+            rows = []
+            resources = {
+                "simulation.started": ("call", "simulation_id", "sessions"),
+                "quote.created": ("quote", "quote_id", "quotes"),
+                "ticket_hold.created": ("hold", "hold_id", "holds"),
+                "order.confirmed_mock": ("order", "order_id", "orders"),
+                "message.queued": ("message", "message_id", "messages"),
+            }
+            for event in d["events"]:
+                if event["lead_id"] != lid:
+                    continue
+                kind = event["event_type"]
+                if kind in resources:
+                    kind, field, group = resources[kind]
+                    rid = event[field]
+                    data = d[group][rid]
+                elif kind == "message.received":
+                    data = event["message"]
+                    kind, rid = "message", data["message_id"]
+                else:
+                    continue
+                rows.append((event["sequence"], dict(kind=kind, id=rid, at=event["occurred_at"], data=data)))
+            for sequence, at, activity in d.get("timeline_activities", []):
+                if activity["lead_id"] == lid:
+                    rows.append((sequence, dict(kind="activity", id=activity["activity_id"], at=at, data=activity)))
+            rows.sort(key=lambda row: row[0])
+            ordered = [r for _, r in rows]
+            return self.page(ordered[::-1] if params.get("order") == "desc" else ordered, params)
         group, _, ident = path.partition("/")
         group = "holds" if group == "ticket-holds" else group
         if group in {"leads", "quotes", "holds", "orders", "messages"} and ident in d[group]:
@@ -291,13 +322,23 @@ class MockSandbox:
             return 200, hold
         if method == "PATCH" and path.startswith("leads/"):
             lead = d["leads"][path.split("/")[1]]
-            check(set(b) <= {"notes", "next_action"}, 403, "FIELD_NOT_WRITABLE")
+            check(set(b) <= {"notes", "next_action", "deal_stage", "key_objection", "preferred_language", "budget_usd"},
+                  403, "FIELD_NOT_WRITABLE")
             check(headers.get("If-Match", f'"{lead["version"]}"') == f'"{lead["version"]}"', 412, "PRECONDITION_FAILED")
+            if "deal_stage" in b:
+                stages = ["new", "contacted", "interested", "qualified", "proposal_sent", "not_interested"]
+                check(lead["deal_stage"] in stages and b["deal_stage"] in stages
+                      and stages.index(b["deal_stage"]) >= stages.index(lead["deal_stage"]),
+                      422, "VALIDATION_ERROR")
             lead.update(b)
             lead["version"] += 1
             self.event("lead.updated", lead["id"])
             return 200, lead
         if path == "activities":
-            d["activities"].append(b.copy())
-            return 201, {"activity_id": uid("act")}
+            check(lead and b.get("type") in {"call_summary", "touchpoint", "follow_up_task"}
+                  and 0 < len(b.get("summary", "")) <= 4000, 422, "VALIDATION_ERROR")
+            activity = {**b, "activity_id": uid("act")}
+            d["activities"].append(activity)
+            d.setdefault("timeline_activities", []).append((len(d["events"]), d["now"], activity))
+            return 201, activity
         raise Fault(404, "NOT_FOUND")

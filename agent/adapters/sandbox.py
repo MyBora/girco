@@ -58,6 +58,7 @@ class Sandbox:
         self.run = None
         self.etags = {}
         self.last_request_id = None
+        self.environment = "mock" if transport is not None else "dev"
 
     async def close(self):
         await self._http.aclose()
@@ -81,8 +82,11 @@ class Sandbox:
                     self.last_request_id = response.headers.get("X-Request-Id")
                     if response.is_success:
                         self.limiter.observe(response.headers.get("X-RateLimit-Remaining") == "0")
-                        if method == "GET" and "ETag" in response.headers:
-                            self.etags[path] = response.headers["ETag"]
+                        if method == "GET" and path.startswith("leads/") and path.count("/") == 1:
+                            if "ETag" in response.headers:
+                                self.etags[path] = response.headers["ETag"]
+                            else:
+                                self.etags.pop(path, None)
                         return response.json() if response.content else {}
                     try:
                         code = response.json()["error"]["code"]
@@ -101,11 +105,12 @@ class Sandbox:
         parts = path.split("/")
         if path not in READS:
             require(len(parts) == 2 and parts[0] in {"leads", "quotes", "orders", "messages", "ticket-holds"}
+                    or len(parts) == 3 and parts[0] == "leads" and parts[2] == "timeline"
                     or len(parts) == 3 and parts[0] == "runs" and parts[2] in {"state", "audit"}, "Unknown GET")
             path_id(parts[1])
         return await self._request("GET", path, params={k: v for k, v in params.items() if v is not None})
 
-    async def write(self, action, body, ctx, intent, *, refresh):
+    async def write(self, action, body, ctx, intent, *, refresh, if_match=None):
         method, pattern = WRITES[action]
         route = pattern.format(session=path_id(ctx.state.get("session_id") or "unused"), lead=path_id(ctx.lead.id),
                                hold=path_id(ctx.state.get("hold_id") or "unused"))
@@ -115,6 +120,8 @@ class Sandbox:
             return cached
 
         def before():
+            if action == "patch" and self.etags.get(route) != if_match:
+                raise SandboxError(412, "PRECONDITION_FAILED")
             ctx.state["dnc"] = sorted(set(ctx.state.get("dnc", [])) | self.store.suppressed(self.run, ctx.lead.id))
             if self.store.booking_observed(self.run, ctx.lead.id):
                 ctx.state["booking_observed"] = True
@@ -122,8 +129,9 @@ class Sandbox:
             authorize(action, body, ctx, replay_confirm=replay)
             self.store.mark_sent(idem)
 
-            if action == "patch" and route in self.etags:
-                headers["If-Match"] = self.etags[route]
+            if action == "patch":
+                require(if_match, "CRM patch requires its source ETag")
+                headers["If-Match"] = if_match
 
         headers = {"Idempotency-Key": idem}
         try:

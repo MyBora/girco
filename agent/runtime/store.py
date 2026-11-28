@@ -25,6 +25,12 @@ class Store:
                 seen INTEGER NOT NULL, PRIMARY KEY(run,lead));
             CREATE TABLE IF NOT EXISTS dnc(run TEXT, lead TEXT, channel TEXT, PRIMARY KEY(run,lead,channel));
             CREATE TABLE IF NOT EXISTS booked_leads(run TEXT, lead TEXT, PRIMARY KEY(run,lead));
+            CREATE TABLE IF NOT EXISTS crm_runs(run TEXT PRIMARY KEY, environment TEXT, clock TEXT);
+            CREATE TABLE IF NOT EXISTS crm_profiles(run TEXT, lead TEXT, initial_stage TEXT, data TEXT,
+                PRIMARY KEY(run,lead));
+            CREATE TABLE IF NOT EXISTS crm_records(run TEXT, lead TEXT, source TEXT, data TEXT,
+                synced INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(run,lead,source));
+            CREATE INDEX IF NOT EXISTS crm_pending ON crm_records(run,lead,synced);
         """)
         # M1 databases already have saved inbound events and per-actor opt-outs.
         if self.db.execute("PRAGMA user_version").fetchone()[0] == 0:
@@ -39,13 +45,43 @@ class Store:
         row = self.db.execute("SELECT data FROM leads_local WHERE run=? AND lead=?", (run, lead)).fetchone()
         return json.loads(row[0]) if row else {}
 
-    def save(self, run, lead, state, action):
+    def save(self, run, lead, state, action, record=None):
         with self.db:
+            previous = self.state(run, lead)
+            if previous == state and not record:
+                return
             self._suppress(run, lead, state.get("dnc", []))
             self.db.execute("INSERT OR REPLACE INTO leads_local VALUES(?,?,?)",
                             (run, lead, json.dumps(state)))
-            self.db.execute("INSERT INTO decisions VALUES(?,?,?,?)",
-                            (run, lead, action, state.get("evidence", "")))
+            if previous.get("stage") != action:
+                self.db.execute("INSERT INTO decisions VALUES(?,?,?,?)",
+                                (run, lead, action, state.get("evidence", "")))
+            if record:
+                self.db.execute("INSERT OR IGNORE INTO crm_records(run,lead,source,data) VALUES(?,?,?,?)",
+                                (run, lead, record["source"], json.dumps(record)))
+
+    def profiles(self, run, leads):
+        with self.db:
+            self.db.executemany("""INSERT INTO crm_profiles VALUES(?,?,?,?)
+                ON CONFLICT(run,lead) DO UPDATE SET data=excluded.data WHERE data IS NOT excluded.data""",
+                ((run, lead.id, lead.deal_stage, lead.model_dump_json(include={
+                    "name", "permissions", "deal_stage", "next_action", "key_objection"
+                })) for lead in leads))
+
+    def clock(self, run, environment, now):
+        with self.db:
+            self.db.execute("""INSERT INTO crm_runs VALUES(?,?,?) ON CONFLICT(run) DO UPDATE
+                SET clock=excluded.clock WHERE clock < excluded.clock""", (run, environment, now))
+
+    def pending_crm(self, run, lead):
+        rows = self.db.execute("SELECT data FROM crm_records WHERE run=? AND lead=? AND synced=0 ORDER BY rowid",
+                               (run, lead))
+        return [json.loads(row[0]) for row in rows]
+
+    def synced(self, run, lead, source):
+        with self.db:
+            self.db.execute("UPDATE crm_records SET synced=1 WHERE run=? AND lead=? AND source=?",
+                            (run, lead, source))
 
     def prepare(self, key, method, path, payload):
         request = json.dumps([method, path, payload], sort_keys=True)
@@ -122,7 +158,7 @@ class Store:
     def wake_signals(self, run):
         rows = self.db.execute("""
             SELECT lead, MAX(rowid) FROM events WHERE run=? AND kind IN
-            ('message.received','lead.updated','order.confirmed_mock','eligibility.approved',
+            ('message.received','message.delivered','lead.updated','order.confirmed_mock','eligibility.approved',
              'eligibility.rejected','matchmaking.approved','matchmaking.rejected')
             GROUP BY lead""", (run,))
         return dict(rows)

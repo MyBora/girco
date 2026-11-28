@@ -74,7 +74,8 @@ async def test_two_stale_actors_share_one_session_and_order():
         a, b = elif_actor(worker), elif_actor(worker)
         first, second = await asyncio.gather(a.run(), b.run())
         assert first["order_id"] == second["order_id"]
-        assert len(w.data["sessions"]) == len(w.data["orders"]) == len(w.data["activities"]) == 1
+        assert len(w.data["sessions"]) == len(w.data["orders"]) == 1
+        assert Counter(a["type"] for a in w.data["activities"]) == {"call_summary": 1, "touchpoint": 3}
         assert len(w.data["messages"]) == 2 and not w.data["audit"]
 
 

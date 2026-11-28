@@ -22,6 +22,9 @@ class Lead(BaseModel):
     budget_usd: Decimal
     intent_score: float = 0
     details: dict | None = None
+    notes: str | None = None
+    next_action: str | None = None
+    key_objection: str | None = None
     version: int | str = 1
 
 

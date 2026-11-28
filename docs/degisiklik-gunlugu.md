@@ -13,6 +13,10 @@
 - Karar: korundu / geri alındı
 -->
 
+## 28 Kasım 2026 · CRM kayıtları ve ekibe devir
+
+Görüşme sonunda özet, kanal değişikliğinde müşteri sözü, teklif tesliminde mesaj kimliği ve sipariş doğrulamasında onay kanıtı kaydediliyor. CRM yazmaları müşteri akışıyla aynı SQLite işleminde sıraya giriyor. Çakışan kart sürümü yeniden okunuyor ve ekip arkadaşının notu korunuyor. Sesli oturumda doğrudan e-posta talebi ve insana devir artık ayrı sonuçlar. [Sözleşme ve kesinti testleri](../tests/test_crm.py)
+
 ## 28 Kasım 2026 · Organizatör örnekleriyle sözleşme testi
 
 Yayımlanmış yedi OpenAPI örneği kaydedildi. Mock teklifin fiyat dökümü, ilk sesli tur, hold sonrası envanter ve siparişlerin durum kaydındaki biçimiyle hizalandı. Yerel devredeki lead_014 için indirimli tutar 231,20 USD, hold sonrası müsaitlik 127, sipariş sayısı bir ve audit kaydı sıfır. [Test](../tests/test_contract.py)

@@ -7,7 +7,7 @@ from typing import Literal
 import httpx
 from pydantic import BaseModel, ConfigDict, ValidationError
 
-from agent.core.acceptance import explicit_yes, normalize, opt_out
+from agent.core.acceptance import asks_for_email, explicit_yes, normalize, opt_out
 from agent.core.idempotency import key
 from agent.runtime.limiter import AdaptiveLimiter
 
@@ -31,7 +31,9 @@ def local(text, channel, language):
         ch = "email"
     elif "whatsapp" in t:
         ch = "whatsapp"
-    if t in {"hayır", "hayir", "hayır, teşekkürler", "no", "no, thanks"} or any(
+    if scope == "whatsapp" and asks_for_email(text):
+        intent, ch = "channel", "email"
+    elif t in {"hayır", "hayir", "hayır, teşekkürler", "no", "no, thanks"} or any(
             p in t for p in ("ilgilenmiyorum", "istemiyorum", "don't want", "not interested", "no thanks")):
         intent = "decline"
     elif any(p in t for p in ("uçak", "uçuş", "otel", "travel", "flight", "hotel")):

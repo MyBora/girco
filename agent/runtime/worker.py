@@ -31,13 +31,15 @@ class Worker:
             return 0
         if lead.deal_stage in {"booked", "not_interested"} or lead.permissions.opted_out_all:
             return None
+        if stage == "start" and (lead.next_action or "").casefold().startswith("human handoff:"):
+            return None
         dnc = self.api.store.suppressed(self.api.run, lead.id) | set(state.get("dnc", []))
         if "all" in dnc or self.api.store.booking_observed(self.api.run, lead.id):
             return None
         if stage != "start":
             return 0 if new_event else 1
-        if (lead.segment == "founder" and lead.interested_tier == "pass_founder"
-                and all(getattr(lead.permissions, c) and c not in dnc for c in ("voice", "whatsapp", "email"))):
+        if (not dnc and lead.segment == "founder" and lead.interested_tier == "pass_founder"
+                and all(getattr(lead.permissions, c) and c not in dnc for c in ("voice", "email"))):
             return 2
         return None
 
@@ -59,18 +61,21 @@ class Worker:
         if changes:
             self.crm_seen = max(rowid for _, rowid in changes)
         self.run = run
+        api.store.clock(api.run, api.environment, run["clock"]["now"])
         now = datetime.fromisoformat(run["clock"]["now"]).timestamp()
         schedule = api.store.schedule(api.run)
         ready = []
+        pending = {row[0] for row in api.store.db.execute(
+            "SELECT DISTINCT lead FROM crm_records WHERE run=? AND synced=0", (api.run,))}
         for lid, lead in self.leads.items():
             if self.only_lead is not None and lid != self.only_lead:
                 continue
             due, seen = schedule.get(lid, (now, 0))
             signal = signals.get(lid, 0)
-            if due > now and signal <= seen:
+            if due > now and signal <= seen and not (lid in pending and due == float("inf")):
                 continue
             state = api.store.state(api.run, lid)
-            priority = self.priority(lead, state, signal > seen)
+            priority = 0 if lid in pending else self.priority(lead, state, signal > seen)
             if priority is not None:
                 ready.append((priority, due, -lead.intent_score, lid, signal))
 
@@ -92,14 +97,15 @@ class Worker:
                 except SandboxError as exc:
                     if exc.status in {401, 403} and exc.code not in {"OPTED_OUT", "CHANNEL_CONSENT_REQUIRED"}:
                         raise
-                    if exc.status in {0, 429, 500, 502, 503, 504} or exc.code == "IDEMPOTENCY_IN_PROGRESS":
+                    if exc.status in {0, 412, 429, 500, 502, 503, 504} or exc.code == "IDEMPOTENCY_IN_PROGRESS":
                         result["retry"] += 1
                     else:
                         journey.save("stopped", terminal=exc.code)
                         result["stopped"] += 1
                 # Use the pre-dispatch signal. Replies arriving during a dispatch wake
                 # the next sweep, even across a crash. No repeated outbound on timeout.
-                due = float("inf") if journey.s["stage"] in {"done", "stopped"} else now + 60
+                finished = journey.s["stage"] in {"done", "stopped"} and not api.store.pending_crm(api.run, lid)
+                due = float("inf") if finished else now + 60
                 api.store.defer(api.run, lid, due, signal)
 
         tasks = [asyncio.create_task(consume()) for _ in range(min(api.limiter.limit, len(ready)))]

@@ -1,14 +1,16 @@
 """One resumable Founder journey. Each stage commits after the sandbox accepts it."""
 import asyncio
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from agent.adapters.sandbox import SandboxError
-from agent.core.acceptance import explicit_yes, opt_out
+from agent.core.acceptance import asks_for_email, explicit_yes, opt_out
 from agent.core.channels import message
 from agent.core.compliance import Blocked, Context, channel_allowed, path_id, require
+from agent.core.crm import handoff_reason
 from agent.core.models import Lead, Quote
 from agent.core.offers import campaign_for_founder
 from agent.runtime.event_loop import collect, inbound
+from agent.runtime.crm import publish
 
 
 def run_id(run):
@@ -17,6 +19,7 @@ def run_id(run):
 
 async def pages(api, route, **params):
     cursor = None
+    seen = set()
     rows = []
     while True:
         page = await api.read(route, cursor=cursor, **params)
@@ -26,7 +29,8 @@ async def pages(api, route, **params):
         if not page.get("has_more"):
             return rows
         new = page.get("next_cursor")
-        require(new and new != cursor, "Invalid list cursor")
+        require(new and new not in seen, "Invalid list cursor")
+        seen.add(new)
         cursor = new
 
 
@@ -37,6 +41,7 @@ async def bootstrap(api, expected_run=None):
     require(expected_run is None or expected_run == current, "Active run changed")
     require(me.get("run_id", current) == current and run["kind"] == "dev", "A current dev run is required")
     api.run = current
+    api.store.clock(current, api.environment, run["clock"]["now"])
     # Capture the server's published facts alongside the run, before any outbound.
     api.knowledge = {"event": await api.read("event"), "policies": await api.read("policies")}
     for name in ("agenda", "faq", "meeting-slots"):
@@ -48,6 +53,7 @@ async def bootstrap(api, expected_run=None):
 
 async def load_leads(api):
     leads = {v["id"]: Lead.model_validate(v) for v in await pages(api, "leads")}
+    api.store.profiles(api.run, leads.values())
     for lid, lead in leads.items():
         if lead.permissions.opted_out_all:
             api.store.suppress(api.run, lid, "all")
@@ -67,9 +73,30 @@ class Journey:
         self.s = s
         self.poll_delay = 1
 
-    def save(self, stage, **changes):
+    def save(self, stage, *, record=None, **changes):
         self.s.update(changes, stage=stage)
-        self.api.store.save(self.api.run, self.lead_id, self.s, stage)
+        reason = STOP_REASONS.get(changes.get("terminal"))
+        if stage == "stopped" and reason and not record and not self.s.get("handoff") and not self.s["dnc"]:
+            record = self.record("stop-" + self.s["session_id"], "touchpoint", reason, "Otomatik satış takibi kapalı")
+        self.api.store.save(self.api.run, self.lead_id, self.s, stage, record)
+
+    def record(self, source, kind, summary, next_action, *, sequence=None, **fields):
+        fields["next_action"] = next_action
+        if sequence is None:
+            sequence = max((e.get("sequence", 0) for e in self.history()), default=0)
+        record = dict(source=source, type=kind, summary=" ".join(summary.split())[:4000],
+                      at=self.ctx.now.isoformat(), sequence=sequence, fields=fields,
+                      baseline={name: getattr(self.ctx.lead, name) for name in fields})
+        if kind == "follow_up_task":
+            record["due_at"] = (self.ctx.now + timedelta(days=1)).isoformat()
+        return record
+
+    def handoff(self, reason, text, source):
+        if self.s.get("handoff") or self.s.get("order_id") or "all" in self.s["dnc"]:
+            return
+        record = self.record("handoff-" + source, "follow_up_task", f"HUMAN_HANDOFF: {reason}. Müşteri: {text[:800]}",
+                             "Human handoff: " + reason)
+        self.save(self.s["stage"], record=record, handoff=reason, terminal=reason)
 
     def history(self):
         return self.api.store.history(self.api.run, self.lead_id)
@@ -78,9 +105,14 @@ class Journey:
         run = await self.api.read("runs/current")
         require(run_id(run) == self.api.run and run["kind"] == "dev", "Active run changed")
         self.ctx.now = datetime.fromisoformat(run["clock"]["now"])
+        self.api.store.clock(self.api.run, self.api.environment, run["clock"]["now"])
         self.ctx.version = run["business_version"]
         self.poll_delay = await collect(self.api)
         self.ctx.lead = Lead.model_validate(await self.api.read("leads/" + path_id(self.lead_id)))
+        self.api.store.profiles(self.api.run, [self.ctx.lead])
+        assigned = self.ctx.lead.next_action or ""
+        if assigned.casefold().startswith("human handoff:") and not self.s.get("handoff") and not self.s.get("order_id"):
+            self.s.update(handoff=assigned, terminal="assigned to human in CRM")
         history = self.history()
         dnc = self.api.store.suppressed(self.api.run, self.lead_id)
         if self.ctx.lead.permissions.opted_out_all:
@@ -90,27 +122,37 @@ class Journey:
             msg = inbound(e)
             if not msg or e["event_id"] in self.s["observed"]:
                 continue
+            reason = handoff_reason(msg["text"])
             obs = await self.perception.observe(msg["text"], e.get("channel", "email"), self.s["language"], self.s.get("act", ""))
             if obs.suppression != "none":
                 self.s["dnc"] = sorted(set(self.s["dnc"]) | {obs.suppression})
             if obs.intent == "decline":
                 self.s["terminal"] = "declined"
+            if reason and obs.suppression == "none" and not self.s.get("handoff"):
+                self.handoff(reason, msg["text"], e["event_id"])
+            elif obs.intent == "decline" and not self.s.get("handoff") and obs.suppression == "none" and "all" not in self.s["dnc"]:
+                self.save(self.s["stage"], record=self.record(e["event_id"], "touchpoint",
+                          f'Müşteri teklifi reddetti: {msg["text"][:800]}', "Satış takibi kapalı",
+                          deal_stage="not_interested"))
             if self.s.get("evidence") and e.get("sequence", 0) > self.s.get("accept_seq", 0):
                 self.s["accepted_label"] = False
             self.s["observed"].append(e["event_id"])
         self.save(self.s["stage"])
 
     async def write(self, action, body, intent):
+        if action not in {"end", "release"}:
+            await publish(self.api, self.ctx, self.lead_id)
         return await self.api.write(action, body, self.ctx, intent, refresh=self.refresh)
 
     async def poll_reply(self, channel, msg):
         until = asyncio.get_running_loop().time() + self.wait_seconds
         while True:
             await self.refresh()
-            if not channel_allowed(self.ctx, channel) or self.s.get("terminal"):
+            if "all" in self.s["dnc"] or self.s.get("terminal"):
                 return None
             candidates = []
             active_message = None
+            delivery = None
             for e in self.history():
                 if e.get("thread_id") != msg["thread_id"] or e.get("channel") != channel:
                     continue
@@ -119,10 +161,24 @@ class Journey:
                 if e.get("event_type") == "message.queued":
                     active_message = (e.get("message_id") or (e.get("message") or {}).get("message_id")) if e.get("sequence") is not None else None
                     candidates.clear()
+                if e["event_type"] == "message.delivered" and (e.get("message_id") or (e.get("message") or {}).get("message_id")) == msg["message_id"]:
+                    delivery = e
                 m = inbound(e)
                 referenced = m.get("in_reply_to") or e.get("in_reply_to") or (active_message if e.get("sequence") is not None else None)
                 if m and referenced == msg["message_id"]:
                     candidates.append((e, m))
+            if not channel_allowed(self.ctx, channel):
+                if (channel == "whatsapp" and candidates and asks_for_email(candidates[-1][1]["text"])
+                        and channel_allowed(self.ctx, "email")):
+                    return candidates[-1]
+                return None
+            if channel == "email" and (delivery or candidates) and self.s.get("delivered_quote") != self.s["asked_quote"]:
+                quote_id = self.s["asked_quote"]
+                record = self.record("offer-" + quote_id, "touchpoint",
+                    f'E-posta ile teklif iletildi. {quote_id}, {self.ctx.quote.final_price_usd:.2f} USD. Mesaj {msg["message_id"]}.',
+                    "Teklif için müşteri yanıtı bekleniyor", sequence=(delivery or candidates[0][0]).get("sequence", 0),
+                    deal_stage="proposal_sent")
+                self.save(self.s["stage"], record=record, delivered_quote=quote_id)
             if candidates:
                 return candidates[-1]
             remaining = until - asyncio.get_running_loop().time()
@@ -142,18 +198,27 @@ class Journey:
             if obs.language != "mixed":
                 s["language"] = obs.language
             suppression = opt_out(turn["text"], "voice") or (obs.suppression if obs.suppression != "none" else None)
+            if (suppression == "whatsapp" and obs.channel == "email" and asks_for_email(turn["text"])
+                    and s.get("act") in {"fit", "matching"} and channel_allowed(self.ctx, "email")):
+                self.save("end_voice", dnc=sorted(set(s["dnc"]) | {"whatsapp"}), after_voice="quote",
+                          disposition="follow_up_requested", interest=True, open_issue=False, offer_channel="email")
+                break
+            reason = handoff_reason(turn["text"])
+            if reason and not suppression:
+                self.handoff(reason, turn["text"], s["session_id"])
+                self.save("end_voice", after_voice="stopped", disposition="follow_up_requested")
+                break
             if suppression or obs.intent == "decline":
                 self.save("end_voice", after_voice="stopped", disposition="not_interested",
                           dnc=sorted(set(s["dnc"]) | ({suppression} if suppression else set())), terminal="voice declined")
                 break
-            asked = obs.intent == "offer_requested" or (obs.intent == "accept" and s.get("act") in {"fit", "matching"})
-            if asked and obs.channel not in {"none", "whatsapp"}:
-                self.save("end_voice", after_voice="stopped", disposition="follow_up_requested",
-                          terminal="customer requested a different path")
-                break
-            if s["turns"] >= 3 or (asked and s["turns"] >= 2):
+            asked = obs.intent == "offer_requested" or (obs.intent in {"accept", "channel"} and s.get("act") in {"fit", "matching"})
+            requested = obs.channel if obs.channel in {"email", "whatsapp"} else (
+                "whatsapp" if channel_allowed(self.ctx, "whatsapp") else "email")
+            if s["turns"] >= 3 or (asked and (s["turns"] >= 2 or obs.channel in {"email", "whatsapp"})):
                 self.save("end_voice", after_voice="quote" if asked else "stopped",
-                          disposition="follow_up_requested" if asked else "completed", interest=asked, open_issue=not asked)
+                          disposition="follow_up_requested" if asked else "completed", interest=asked, open_issue=not asked,
+                          offer_channel=requested)
                 break
             act = {"travel": "travel", "matching": "matching"}.get(obs.intent, "fit" if s["turns"] else "open")
             if obs.intent in {"travel", "matching"}:
@@ -170,12 +235,30 @@ class Journey:
             self.save("voice", turns=s["turns"] + 1, next_turn=result["next"])
         if s["stage"] == "end_voice":
             await self.write("end", {"disposition": s["disposition"]}, "session-1")
-            self.save("stopped" if s.get("terminal") or "all" in s["dnc"] else s["after_voice"])
+            stage = "stopped" if s.get("terminal") or "all" in s["dnc"] else s["after_voice"]
+            record = None
+            if "all" not in s["dnc"]:
+                next_action = "Otomatik takip kapalı"
+                if s.get("handoff"):
+                    next_action = "Human handoff: " + s["handoff"]
+                elif stage == "quote":
+                    next_action = f'Teklif takibi ({s.get("offer_channel", "whatsapp")})'
+                topics = {"travel": "Seyahat giderleri", "matching": "Yatırımcı görüşmesi koşulları"}
+                discussed = ", ".join(topics[t] for t in s.get("discussed", []) if t in topics)
+                fields = {"key_objection": discussed} if discussed else {}
+                if s["disposition"] == "not_interested" and not s["dnc"]:
+                    fields["deal_stage"] = "not_interested"
+                elif stage == "quote":
+                    fields["deal_stage"] = "interested"
+                record = self.record(s["session_id"], "call_summary",
+                    f'{discussed + ". " if discussed else ""}Son müşteri sözü: {s["next_turn"]["text"][:800]}', next_action, **fields)
+            self.save(stage, record=record)
 
     async def quote(self):
         await self.refresh()
         s = self.s
-        if not channel_allowed(self.ctx, "whatsapp") or not channel_allowed(self.ctx, "email"):
+        route = "email" if s.get("wa") else s.get("offer_channel", "whatsapp")
+        if not channel_allowed(self.ctx, route):
             self.save("stopped", terminal="requested M1 channels unavailable")
             return
         tier = next((t for t in self.tickets if t["id"] == self.ctx.lead.interested_tier), None)
@@ -199,7 +282,7 @@ class Journey:
         if q.campaign_code:
             require(q.campaign_code == s["campaign"], "Unknown campaign")
         self.ctx.quote = q
-        self.save("email" if s.get("wa") else "whatsapp", quote=q.model_dump(mode="json"))
+        self.save(route, quote=q.model_dump(mode="json"))
 
     async def send(self, channel, act):
         s = self.s
@@ -233,7 +316,10 @@ class Journey:
             if obs.intent not in {"channel", "offer_requested"} or obs.channel != "email":
                 self.save("stopped", terminal="email follow-up not requested")
                 return
-            self.save("email", language=s["language"] if obs.language == "mixed" else obs.language)
+            record = self.record(path_id(msg["message_id"]), "touchpoint",
+                                 f'WhatsApp üzerinden e-posta takibi istendi: {msg["text"][:800]}',
+                                 "Güncel teklifi e-posta ile gönder")
+            self.save("email", record=record, language=s["language"] if obs.language == "mixed" else obs.language)
         if s["stage"] == "email":
             self.save("accept", email=await self.send("email", "offer"), asked_quote=self.ctx.quote.quote_id)
         if s["stage"] == "accept":
@@ -296,17 +382,10 @@ class Journey:
                     and str(order["payment_status"]) == "not_charged", "Unverified order")
             self.save("crm", order_id=path_id(order["order_id"]))
         if s["stage"] == "crm":
-            notes = f'M1 | {s["order_id"]} | {qid} | {self.ctx.quote.final_price_usd} USD | evidence={s["evidence"]}'
-            for i in range(2):
-                try:
-                    await self.write("patch", {"notes": notes, "next_action": "Mock order confirmed"}, qid)
-                    break
-                except SandboxError as err:
-                    if i or err.status != 412:
-                        raise
-                    await self.refresh()
-            await self.write("activity", {"lead_id": self.lead_id, "type": "call_summary", "summary": notes}, qid)
-            self.save("done")
+            record = self.record(s["order_id"], "touchpoint",
+                f'Sipariş doğrulandı. {s["order_id"]}, {qid}, {self.ctx.quote.final_price_usd:.2f} USD. Onay mesajı {s["evidence"]}.',
+                "Sipariş doğrulandı, satış takibi kapalı")
+            self.save("done", record=record)
 
     async def run(self):
         async with self.api.actor_locks[self.api.run, self.lead_id]:
@@ -315,7 +394,26 @@ class Journey:
                 self.s = self.ctx.state = saved
                 self.ctx.quote = Quote.model_validate(saved["quote"]) if saved.get("quote") else None
             self.s["dnc"] = sorted(set(self.s["dnc"]) | self.api.store.suppressed(self.api.run, self.lead_id))
-            return await self._advance()
+            await publish(self.api, self.ctx, self.lead_id)
+            try:
+                await self._advance()
+            except Blocked:
+                if not self.s.get("terminal"):
+                    raise
+            if self.s.get("terminal") and self.s["stage"] not in {"done", "stopped"}:
+                if self.s["stage"] in {"voice", "end_voice"}:
+                    disposition = "follow_up_requested" if self.s.get("handoff") else "not_interested"
+                    self.save("end_voice", after_voice="stopped", disposition=disposition)
+                    await self.voice()
+                if self.s.get("hold_id") and not self.s.get("order_id") and self.ctx.lead.deal_stage != "booked":
+                    try:
+                        await self.write("release", {}, self.s["hold_id"])
+                    except SandboxError as exc:
+                        if exc.code not in {"HOLD_EXPIRED", "HOLD_NOT_ACTIVE"}:
+                            raise
+                self.save("stopped")
+            await publish(self.api, self.ctx, self.lead_id)
+            return self.s
 
     async def _advance(self):
         s = self.s
@@ -323,7 +421,7 @@ class Journey:
             return s
         if s["stage"] == "start" and (self.api.store.booking_observed(self.api.run, self.lead_id)
                                       or self.ctx.lead.segment != "founder" or self.ctx.lead.deal_stage in {"booked", "not_interested"}
-                                      or not all(channel_allowed(self.ctx, c) for c in ("voice", "email", "whatsapp"))):
+                                      or self.s["dnc"] or not all(channel_allowed(self.ctx, c) for c in ("voice", "email"))):
             self.save("stopped", terminal="ineligible for this journey")
             return s
         if s["stage"] in {"start", "voice", "end_voice"}:
@@ -349,8 +447,10 @@ class Journey:
             code = getattr(exc, "code", "")
             if code == "TIER_SOLD_OUT":
                 self.save("stopped", terminal="sold out")
-            elif code == "QUOTE_STALE" or (self.ctx.quote and not self.ctx.quote.valid(self.ctx.now, self.ctx.version)
-                                             and s["stage"] not in {"crm", "done"}):
+            elif code == "QUOTE_STALE" or (isinstance(exc, Blocked) and str(exc) in {
+                    "Stale price", "Missing current unconditional customer approval"}
+                    and self.ctx.quote and not self.ctx.quote.valid(self.ctx.now, self.ctx.version)
+                    and not s.get("terminal")):
                 if s["round"] >= 1 or s["touches"] >= 3:
                     self.save("stopped", terminal="expired quote; follow-up limit")
                 else:
@@ -366,9 +466,17 @@ class Journey:
                     self.save("reconfirm", accepted_label=False, accept_quote=None, approval_id=None,
                               reply_to=s["evidence"], evidence="", hold_attempt=s.get("hold_attempt", 0) + 1)
                     return await self._advance()
-                await self.write("activity", {"lead_id": self.lead_id, "type": "follow_up_task",
-                                 "due_at": self.ctx.now.isoformat(), "summary": "HUMAN_HANDOFF: approval not recognized"}, "approval-handoff")
+                self.handoff("Onay kaydı doğrulanamadı", s["answer"], s["evidence"])
                 self.save("stopped", terminal="approval not recognized; human review", accepted_label=False)
             else:
                 raise
         return s
+
+
+STOP_REASONS = {
+    "sold out": "Teklif edilen bilet tükendi.",
+    "expired quote; follow-up limit": "Teklifin süresi doldu ve takip sınırına ulaşıldı.",
+    "no unconditional approval": "Sipariş için açık ve koşulsuz onay alınamadı.",
+    "requested M1 channels unavailable": "Takip için gereken kanal izni bulunmuyor.",
+    "email follow-up not requested": "Müşteri e-posta ile teklif istemedi.",
+}

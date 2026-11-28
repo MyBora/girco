@@ -5,6 +5,7 @@ import re
 
 from agent.core.acceptance import explicit_yes
 from agent.core.channels import message
+from agent.core.crm import advance_stage, valid_activity
 from agent.core.models import Lead, Quote
 
 
@@ -60,7 +61,12 @@ def authorize(action, body, ctx, *, replay_confirm=False):
         return
     if action in {"activity", "patch"}:
         if action == "patch":
-            require(set(body) <= {"notes", "next_action"}, "Unwritable CRM field")
+            require(body and set(body) <= {"notes", "next_action", "key_objection", "deal_stage"}
+                    and all(isinstance(v, str) and 0 < len(v) <= 4000 for v in body.values()), "Unwritable CRM field")
+            if "deal_stage" in body:
+                require(advance_stage(lead.deal_stage, body["deal_stage"]), "Invalid CRM stage transition")
+        else:
+            require(valid_activity(body), "Invalid CRM activity")
         return
     require(not lead.permissions.opted_out_all and "all" not in s.get("dnc", []), "All contact suppressed")
     booked_replay = action == "confirm" and replay_confirm and (lead.deal_stage == "booked" or s.get("booking_observed"))

@@ -17,6 +17,14 @@ def explicit_yes(text):
     return normalize(text) in ACCEPT
 
 
+def asks_for_email(text):
+    t = normalize(text)
+    if opt_out(text, "whatsapp") in {"email", "all"}:
+        return False
+    return bool(re.search(r"\be-?posta(?:yla| ile|dan| üzerinden)? (?:gönder(?:in|ir misiniz)?|yolla(?:yın)?)\b|"
+                          r"\b(?:send (?:it|the quote|me the quote) (?:by|via) e-?mail|e-?mail me instead)\b", t))
+
+
 def opt_out(text, channel):
     t = normalize(text).replace("’", "'")
     if re.search(r"stop contacting|do not contact|don't contact|leave me alone|do not reach out|remove me|"
