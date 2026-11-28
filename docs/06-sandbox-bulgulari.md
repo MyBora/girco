@@ -9,6 +9,8 @@
 
 ## 0. En önemli bulgular (tasarımı değiştirenler önde)
 
+**Organizatörün “Global Connect — Hackathon Case” belgesi, s. 1, 3–6.** Hackathon 28 Kasım Cumartesi 13.00 – 29 Kasım Pazar 16.00, QNBEYOND, Kristal Kule. İlk beş takım 17.30'da sunuyor, ödül töreni 18.30'da. PDF ortak üç kanalı, 50 puan tavanını, gizli senaryolardaki 25 puanlık durum ölçümünü ve 1.000 personaya genelleme beklentisini doğruluyor. 21 gerçek saat / 21 sanal gün çalışma penceresi ekibin aktardığı bilgidir. Workspace yeniden okunduğunda anahtar sayısı 0/5, ad alanı boş ve oluşturma düğmesi pasifti. Ekranda açılış saati yer almıyordu. Anahtar üretme işlemi denenmedi.
+
 | # | Bulgu | Kaynak | Tasarıma etkisi |
 |---|---|---|---|
 | 1 | **Sipariş akışı:** `POST /quotes` → `POST /ticket-holds` (15 dk) → müşteri onayı kaydı → `POST /orders/confirm {quote_id, hold_id, approval_id?}` | Takvim, `/docs` | Kapanış protokolü bu sıraya göre. Hold, yalnızca açık "evet"ten **sonra**, onayla aynı adımda alınır. |

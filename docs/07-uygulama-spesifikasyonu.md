@@ -95,7 +95,7 @@ girco/
 **Önerilen yığın:** Python 3.12, `httpx` (async), `pydantic` v2, SQLite, `pytest` + `hypothesis`, LLM SDK'sı. Gerekçe: 02 §2. Yığın ekibin kararı; arayüzler korunmalı.
 
 **LLM kullanımı:**
-- Yalnızca `adapters/llm.py` üzerinden. Önerilen varsayılan `claude-opus-5-5` (düşük `effort`); başka bir sağlayıcı da olabilir.
+- Yalnızca `adapters/llm.py` üzerinden. Önerilen varsayılan `gpt-6-luna` (düşük `effort`); başka bir sağlayıcı da olabilir.
 - Güncel Claude modelleri `temperature` kabul etmez. Determinizm kalıcı önbellek, şema ve koddan gelir: 02 §4.
 - Her çağrı yapılandırılmış çıktıyla yapılır ve sonucu girdi hash'iyle kalıcı olarak önbelleğe alınır.
 
@@ -109,7 +109,7 @@ girco/
 |---|---|---|
 | `SANDBOX_API_BASE_URL` | `https://hackathon.girisimciler.co/api/v1` | I7 izin listesinin tek sandbox host'u |
 | `SANDBOX_API_KEY` | `sbx_team_…` | Takım Developer Workspace'te oluşturur. **Kod oluşturmaz, loglamaz.** |
-| `LLM_PROVIDER`, `LLM_MODEL`, `LLM_API_KEY` | `anthropic`, `claude-opus-5-5`, `…` | |
+| `LLM_PROVIDER`, `LLM_MODEL`, `LLM_API_KEY` | `openai`, `gpt-6-luna`, `…` | |
 | `AGENT_VERSION` | git kısa SHA | `/dev/evaluate` ve log'larda |
 | `DEV_APPROVAL_HELPER` | `false` | Yalnızca dev run testinde `true`; §12.2 |
 | `WEBHOOK_PUBLIC_URL` | boş | Boşsa yalnızca polling |
@@ -463,6 +463,10 @@ evidence: <turn_id|message_id>: "<müşterinin cümlesi, kısa>"
 ---
 
 ## 17. Bilinmeyenler: varsayılan davranış ve tespit
+
+**M0–M1 uygulama kararları (28 Kasım).** İlk yolculuk aynı SQLite dosyasını kullanan tek süreçle çalışır. Cursor, olay, müşteri ve yazma niyeti run'a göre ayrılır. TODO(canlı dev): gerçek müşteri onayının ve yanıt ilişkisinin alanlarını doğrula. Bu sürümde sunucu onay kaydı eksikse bekle. Dev yardımcısını yalnızca bu teklife kanıtlanmış evetten sonra kullan. HTTP zaman aşımında aynı anahtar yeniden kullanılır. Başarılı `202 queued` yanıtını oynatmak yeni teslim anlamına gelmez. E-posta cevabını `in_reply_to` veya aynı thread'deki sıralı gönderimle ilişkilendir. Belirsizse siparişi beklet. Sonraki ekip aynı kimliğe reset yapılan run için yeni yerel veritabanı kullanmalı.
+
+Ekip 21 gerçek saat / 21 sanal gün erişim penceresi bildirdi. Teklif kotası ve açılış dakikası doğrulanmış değil. M1'de tek uygun kampanyayla sunucudan teklif alınıyor. Ana track C. D için daha sonra karşılaştırmalı ölçüm gerekecek. Canlı erişim açıldığında ilk kontrol sc_02 ve sc_13. Yapılandırılmış dil algılama sağlayıcısı OpenAI ve başlangıç modeli `gpt-6-luna`. Anahtarsız yerel testte aynı arayüzün kurallı sürümü çalışır.
 
 | # | Bilinmeyen | Varsayılan davranış | Çalışırken tespit |
 |---|---|---|---|

@@ -1,6 +1,6 @@
 # AGENTS.md — Bu depoda çalışan kodlama ajanları için talimatlar
 
-Bu depo, **Global Connect Diaspora AI Sales Challenge** hackathonu için bir outbound satış ajanıdır. Ajan, organizatörün sandbox'ında 1.000 sentetik müşteri personasına kurgusal bir etkinliğin biletini satar. Tasarım tamamlandı; kod henüz yok.
+Bu depo, **Global Connect Diaspora AI Sales Challenge** hackathonu için bir outbound satış ajanıdır. Yarışma havuzu 1.000 sentetik personadır. M0–M1 dalındaki ilk çalışan yolculuk Founder Pass içindir. Çalıştırma ve doğrulama adımları README'dedir.
 
 ## 1. Önce bunları oku (sırayla)
 
