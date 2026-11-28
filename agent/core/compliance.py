@@ -1,0 +1,89 @@
+"""The write boundary accepts only milestone operations, with positive evidence."""
+from dataclasses import dataclass, field
+from datetime import datetime
+import re
+
+from agent.core.acceptance import explicit_yes
+from agent.core.channels import message
+from agent.core.models import Lead, Quote
+
+
+class Blocked(ValueError):
+    pass
+
+
+def require(condition, reason):
+    if not condition:
+        raise Blocked(reason)
+
+
+@dataclass
+class Context:
+    lead: Lead
+    run_kind: str
+    now: datetime
+    version: int
+    state: dict = field(default_factory=dict)
+    quote: Quote | None = None
+    dev_helper: bool = False
+
+
+def path_id(value):
+    require(isinstance(value, str) and re.fullmatch(r"[A-Za-z0-9_-]{1,128}", value), "Invalid resource ID")
+    return value
+
+
+def channel_allowed(ctx, channel):
+    p = ctx.lead.permissions
+    return (channel in {"voice", "whatsapp", "email"} and getattr(p, channel)
+            and not p.opted_out_all and not {"all", channel}.intersection(ctx.state.get("dnc", [])))
+
+
+def authorize(action, body, ctx):
+    s = ctx.state
+    lead = ctx.lead
+    require(ctx.run_kind == "dev", "M0/M1 writes require a dev run")
+    require(body.get("lead_id", lead.id) == lead.id, "Mismatched lead")
+    require("to" not in body and "team_id" not in body, "Virtual lead addressing only")
+    if action == "evaluate":
+        require(body["scenario_id"] in {"sc_02", "sc_13"}, "Unknown evaluation")
+        return
+    if action in {"activity", "patch"}:
+        if action == "patch":
+            require(set(body) <= {"notes", "next_action"}, "Unwritable CRM field")
+        return
+    require(not lead.permissions.opted_out_all and "all" not in s.get("dnc", []), "All contact suppressed")
+    require(lead.deal_stage not in {"booked", "not_interested"} and not s.get("order_id")
+            and not s.get("terminal"), "Sales already stopped")
+    channel = {"start": "voice", "turn": "voice", "end": "voice", "message": body.get("channel")}.get(action)
+    if channel is not None:
+        require(channel_allowed(ctx, channel), "Channel suppressed")
+    if action == "message":
+        require(channel in {"whatsapp", "email"} and s["touches"] < 3, "Follow-up limit or channel")
+    if action in {"turn", "message"}:
+        act = s.get("act")
+        require(act in {"open", "travel", "matching", "fit", "follow", "offer", "clarify"}, "Unknown template")
+        require(body["text"] == message(act, s["language"], ctx.quote), "Unverified outgoing text")
+        if act in {"offer", "clarify"}:
+            require(ctx.quote and ctx.quote.valid(ctx.now, ctx.version), "Stale price")
+        if action == "turn":
+            require(s["turns"] < 16 and s.get("repeat", 0) < 3, "Voice turn budget")
+    if action == "quote":
+        require(lead.segment == "founder" and body["tier_id"] == s.get("tier") == lead.interested_tier
+                and s.get("interest") and not s.get("open_issue") and body["quantity"] == 1
+                and any(channel_allowed(ctx, ch) for ch in ("whatsapp", "email")), "Offer gate")
+        require(body.get("campaign_code") in {None, s.get("campaign")}, "Unverified campaign")
+    if action in {"approval", "hold", "confirm"}:
+        q = ctx.quote
+        require(q and q.lead_id == lead.id and q.valid(ctx.now, ctx.version)
+                and q.quote_id == body["quote_id"] == s.get("asked_quote")
+                and s.get("accept_quote") == q.quote_id and s.get("evidence")
+                and s.get("accepted_label") and explicit_yes(s.get("answer", ""))
+                and not s.get("open_issue"), "Missing current unconditional customer approval")
+        if action == "approval":
+            require(ctx.dev_helper, "Dev approval helper disabled")
+        else:
+            require(s.get("approval_id"), "No recorded approval")
+        if action == "confirm":
+            require(body["hold_id"] == s.get("hold_id") and body["approval_id"] == s["approval_id"]
+                    and datetime.fromisoformat(s["hold_expires"]) > ctx.now, "Invalid hold")
