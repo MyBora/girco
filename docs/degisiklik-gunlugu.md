@@ -13,6 +13,10 @@
 - Karar: korundu / geri alındı
 -->
 
+## 28 Kasım 2026 · Organizatör örnekleriyle sözleşme testi
+
+Yayımlanmış yedi OpenAPI örneği kaydedildi. Mock teklifin fiyat dökümü, ilk sesli tur, hold sonrası envanter ve siparişlerin durum kaydındaki biçimiyle hizalandı. Yerel devredeki lead_014 için indirimli tutar 231,20 USD, hold sonrası müsaitlik 127, sipariş sayısı bir ve audit kaydı sıfır. [Test](../tests/test_contract.py)
+
 ## 28 Kasım 2026 · Kısa müşteri yanıtları
 
 “Teklif ister misiniz?” sorusuna gelen “olur” teklif talebi olarak, “E-postayla göndereyim mi?” sorusuna gelen “tamam” e-posta isteği olarak işleniyor. Sipariş özetine gelen “tamam” için ajan bir kez netleştirme istiyor. “Hayır” geldiğinde duruyor. Mevcut yolculukların mesaj metinleri tekrar gönderim için korunuyor.

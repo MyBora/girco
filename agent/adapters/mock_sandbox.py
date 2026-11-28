@@ -1,5 +1,6 @@
 """Offline HTTP contract fixture. All identities and resources are synthetic."""
 import json
+from collections import Counter
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from uuid import uuid4
@@ -105,10 +106,36 @@ class MockSandbox:
         end = start + limit
         return {"data": rows[start:end], "next_cursor": str(end) if end < len(rows) else None, "has_more": end < len(rows)}
 
+    def inventory(self, tier):
+        tid = tier["id"]
+        held = tier["held"] + sum(h["quantity"] for h in self.data["holds"].values()
+                                  if h["tier_id"] == tid and h["state"] == "active"
+                                  and datetime.fromisoformat(h["expires_at"]) > self.now)
+        confirmed = tier["confirmed"] + sum(o["quantity"] for o in self.data["orders"].values() if o["tier_id"] == tid)
+        available = tier["capacity"] - confirmed - held
+        return dict(capacity=tier["capacity"], confirmed=confirmed, held=held, available=available,
+                    state="open" if available > 0 else "sold_out")
+
+    def snapshot(self):
+        d = self.data
+        result = dict(run={"run_id": d["run_id"], "kind": d["kind"]}, as_of=d["now"],
+                      last_event_sequence=max((e["sequence"] for e in d["events"]), default=0),
+                      availability=[{"tier_id": t["id"], **self.inventory(t)} for t in self.seed["tiers"]],
+                      leads=[{"lead_id": v["id"], "deal_stage": v["deal_stage"], "permissions": v["permissions"],
+                              "version": v["version"]} for v in d["leads"].values()],
+                      counts={"messages_by_status": Counter(m["status"] for m in d["messages"].values()),
+                              "simulations_by_state": Counter("in_progress" if s["active"] else "completed"
+                                                              for s in d["sessions"].values()),
+                              "activities": len(d["activities"])})
+        for key in ("orders", "holds", "quotes"):
+            rows = list(d[key].values())
+            result[key] = {"items": rows[-200:][::-1], "truncated": len(rows) > 200}
+        return result
+
     def get(self, path, params):
         d = self.data
         if path == "me":
-            return {"run_id": d["run_id"], "role": "team", "team_id": "team_mock"}
+            return {"run_id": d["run_id"], "role": "team", "team_id": "team_mock", "scopes": ["read", "write"]}
         if path == "runs/current":
             return {"run_id": d["run_id"], "kind": d["kind"], "clock": {"now": d["now"]}, "business_version": d["version"]}
         if path == "events":
@@ -120,17 +147,14 @@ class MockSandbox:
         if path == f'runs/{d["run_id"]}/audit':
             return self.page(d["audit"], params)
         if path == f'runs/{d["run_id"]}/state':
-            return {k: list(d[k].values()) for k in ("leads", "orders", "quotes", "holds")}
+            return self.snapshot()
         if path in {"tickets", "campaigns", "agenda", "faq", "meeting-slots"}:
             if path == "tickets":
                 rows = []
                 for tier in self.seed["tiers"]:
-                    held = sum(h["quantity"] for h in d["holds"].values() if h["tier_id"] == tier["id"]
-                               and h["state"] == "active" and datetime.fromisoformat(h["expires_at"]) > self.now)
-                    sold = sum(o["quantity"] for o in d["orders"].values() if o["tier_id"] == tier["id"])
-                    rows.append({**tier, "confirmed": tier["confirmed"] + sold, "held": tier["held"] + held,
-                                 "available": tier["capacity"] - tier["confirmed"] - tier["held"] - held - sold})
-                return self.page(rows, params)
+                    availability = self.inventory(tier)
+                    rows.append({**tier, **availability, "availability": availability})
+                return {**self.page(rows, params), "as_of": d["now"]}
             return self.page(self.seed[{"tickets": "tiers", "meeting-slots": "meetingSlots"}.get(path, path)], params)
         if path in {"event", "policies"}:
             return self.seed[path]
@@ -155,8 +179,8 @@ class MockSandbox:
             check(not any(s["lead"] == lead["id"] and s["active"] for s in d["sessions"].values()), 409, "SIMULATION_ALREADY_ACTIVE")
             d["sessions"][sid] = {"lead": lead["id"], "turns": 0, "active": True}
             self.event("simulation.started", lead["id"], simulation_id=sid)
-            return 202, {"simulation_id": sid, "state": "in_progress", "audio": "none",
-                         "next": {"turn_id": uid("turn"), "speaker": "customer", "text": "Merhaba, buyurun."}}
+            return 202, {"simulation_id": sid, "state": "in_progress", "audio": "none", "human_participant": False,
+                         "next": {"turn_id": uid("turn"), "seq": 1, "speaker": "customer", "text": "Merhaba, buyurun."}}
         if path.startswith("simulations/"):
             _, sid, verb = path.split("/")
             session = d["sessions"].get(sid)
@@ -193,6 +217,8 @@ class MockSandbox:
             check(not code or selected, 422, "CAMPAIGN_NOT_ELIGIBLE")
             qid = uid("quote")
             q = dict(quote_id=qid, lead_id=lead["id"], tier_id=tier["id"], quantity=qty, campaign_code=code,
+                     base_price_usd=float(base), discount_usd=selected.get("discount_usd", 0),
+                     combinable=False, valid_as_of=self.now.date().isoformat(),
                      final_price_usd=float(base) - selected.get("discount_usd", 0), business_version=d["version"],
                      eligible_campaigns=eligible, state="offered", expires_at=(self.now + timedelta(days=1)).isoformat())
             d["quotes"][qid] = q
@@ -208,6 +234,7 @@ class MockSandbox:
             d["messages"][mid] = {**msg, "text": b["text"]}
             self.event("message.queued", lead["id"], message_id=mid, channel=channel, thread_id=tid)
             self.event("message.delivered", lead["id"], message_id=mid, channel=channel, thread_id=tid)
+            d["messages"][mid]["status"] = "delivered"
             reply = self.email_reply if channel == "email" else self.wa_reply
             if reply:
                 inbound = dict(message_id=uid("msg"), text=reply, direction="inbound", in_reply_to=mid,
@@ -231,13 +258,12 @@ class MockSandbox:
                 for h in d["holds"].values():
                     if h["quote_id"] == q["quote_id"] and h["state"] == "active" and datetime.fromisoformat(h["expires_at"]) > self.now:
                         return 200, h
-                held = sum(h["quantity"] for h in d["holds"].values() if h["tier_id"] == tier["id"] and h["state"] == "active"
-                           and datetime.fromisoformat(h["expires_at"]) > self.now)
-                booked = sum(o["quantity"] for o in d["orders"].values() if o["tier_id"] == tier["id"])
-                check(tier["capacity"] - tier["confirmed"] - tier["held"] - held - booked >= q["quantity"], 409, "TIER_SOLD_OUT")
+                available = self.inventory(tier)["available"]
+                check(available >= q["quantity"], 409, "TIER_SOLD_OUT")
                 hid = uid("hold")
                 h = dict(hold_id=hid, quote_id=q["quote_id"], tier_id=q["tier_id"], quantity=q["quantity"],
-                         state="active", expires_at=(self.now + timedelta(minutes=15)).isoformat())
+                         state="active", availability_after=available - q["quantity"],
+                         expires_at=(self.now + timedelta(minutes=15)).isoformat())
                 d["holds"][hid] = h
                 self.event("ticket_hold.created", lid, hold_id=hid)
                 return 201, h

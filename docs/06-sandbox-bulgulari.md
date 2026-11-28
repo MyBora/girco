@@ -455,6 +455,8 @@ student_verified, notes, details{role, startup, objections[], primary_goal} | nu
 
 > **Durum (28 Kasım):** Cevaplar bilinmiyor. Her biri için varsayılan davranış ve çalışırken tespit yöntemi `07-uygulama-spesifikasyonu.md` §17'de.
 
+Developer Workspace'teki OpenAPI 3.1.0 dosyasında 54 yol ve toplam 63 HTTP işlemi var. 23 Kasım örnek saatinde lead_014 için Founder Pass teklifinin liste tutarı 289 USD, EARLY20 indirimi 57,80 USD ve son tutarı 231,20 USD. Hold yanıtı kalan kapasiteyi `availability_after` ile veriyor. Sipariş listesi run durumu örneğinde `orders.items` içinde. [Yayımlanmış yanıt örnekleri](../data/site/openapi-examples.json)
+
 M2 yerel denemesinde 24 seed kaydından yedisi Founder yolculuğuna uygundu. Yeniden başlatmada yeni sipariş oluşmadı ve mock audit boş kaldı. Tek bir sentetik yolculuk gerçek GPT-6 Luna ile de tamamlandı. Organizatörün dev run'ındaki kota, audit ve skor ölçümleri erişim açılınca yapılacak. [Deneme koşulları ve sonuçlar](../eval/rounds/m2-mock/rapor.md)
 
 1. **Gizli run'da müşteri onayı nasıl kaydediliyor?** Persona açık "evet" dediğinde sunucu mu kaydediyor? `approval_id` nereden geliyor: olaydan mı, oturum yanıtından mı, mesaj yanıtından mı? Bunu gösteren bir olay tipi var mı?

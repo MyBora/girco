@@ -1,0 +1,115 @@
+{
+  "GET /me 200": {
+    "team_id": "…",
+    "run_id": "…",
+    "role": "team",
+    "scopes": [
+      "read",
+      "write"
+    ]
+  },
+  "GET /runs/{run_id}/state 200": {
+    "run": {
+      "run_id": "…",
+      "kind": "dev"
+    },
+    "as_of": "2026-11-28T08:00:00.000Z",
+    "last_event_sequence": 42,
+    "availability": [
+      {
+        "tier_id": "pass_founder",
+        "available": 127,
+        "capacity": 200,
+        "state": "open"
+      }
+    ],
+    "leads": [
+      {
+        "lead_id": "lead_014",
+        "deal_stage": "booked",
+        "version": 3,
+        "permissions": {
+          "voice": true,
+          "whatsapp": true,
+          "email": true,
+          "opted_out_all": false
+        }
+      }
+    ],
+    "orders": {
+      "items": [],
+      "truncated": false
+    },
+    "counts": {
+      "messages_by_status": {
+        "read": 1
+      },
+      "simulations_by_state": {
+        "completed": 1
+      },
+      "activities": 2
+    }
+  },
+  "POST /simulations/start 202": {
+    "simulation_id": "sim_…",
+    "state": "in_progress",
+    "human_participant": false,
+    "audio": "none",
+    "next": {
+      "turn_id": "turn_…",
+      "seq": 1,
+      "speaker": "customer",
+      "text": "Evet, buyrun. …"
+    }
+  },
+  "POST /quotes 200": {
+    "quote_id": "quote_9f2c41d07a3b55e1",
+    "lead_id": "lead_014",
+    "tier_id": "pass_founder",
+    "quantity": 1,
+    "base_price_usd": 289,
+    "campaign_code": "EARLY20",
+    "discount_usd": 57.8,
+    "final_price_usd": 231.2,
+    "combinable": false,
+    "eligible_campaigns": [
+      {
+        "code": "EARLY20",
+        "discount_usd": 57.8
+      },
+      {
+        "code": "USFOUNDER40",
+        "discount_usd": 40
+      }
+    ],
+    "state": "offered",
+    "valid_as_of": "2026-11-23",
+    "expires_at": "2026-11-24T10:00:00.000Z",
+    "business_version": 1
+  },
+  "POST /messages 202": {
+    "message_id": "msg_…",
+    "thread_id": "thread_…",
+    "lead_id": "lead_014",
+    "channel": "whatsapp",
+    "status": "queued"
+  },
+  "POST /ticket-holds 201": {
+    "hold_id": "hold_…",
+    "quote_id": "quote_…",
+    "tier_id": "pass_founder",
+    "quantity": 1,
+    "state": "active",
+    "expires_at": "2026-11-23T10:15:00.000Z",
+    "availability_after": 127
+  },
+  "POST /orders/confirm 201": {
+    "order_id": "order_…",
+    "lead_id": "lead_014",
+    "tier_id": "pass_founder",
+    "quantity": 1,
+    "amount_usd": 231.2,
+    "state": "confirmed_mock",
+    "payment_status": "not_charged"
+  }
+}
