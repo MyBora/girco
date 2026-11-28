@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Global Connect · Satış takibi</title>
+<style>
+*{box-sizing:border-box}body{font:16px/1.45 Inter,"Segoe UI",sans-serif;background:#f4f5ef;color:#173c35;margin:0}
+main{max-width:1080px;margin:0 auto;padding:32px 22px 80px}header{border-bottom:2px solid #164d46}
+h1{font-size:clamp(2.4rem,5vw,4rem);margin:.25em 0;letter-spacing:-.045em;line-height:1.04}
+header p,small,time{color:#53665d}header p{overflow-wrap:anywhere}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:26px 0}
+.stats div{border-left:2px solid #509278;padding-left:16px}.stats b{display:block;font-size:2.2rem;line-height:1.1}
+.tools{display:flex;gap:14px;flex-wrap:wrap;margin:24px 0 12px}label{display:grid;gap:4px;font-weight:600}
+input,select{border:1px solid #9eada2;background:#fff;color:inherit;border-radius:5px;font:inherit;padding:7px 10px}
+details{background:white;border-top:1px solid #d3ddd4}details:last-child{border-bottom:1px solid #d3ddd4}
+summary{cursor:pointer;padding:14px 16px;display:grid;grid-template-columns:1fr 1.2fr 1fr;align-items:center;gap:12px}
+summary:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #15725a;outline-offset:2px}
+summary small{display:block}summary strong:before{content:"› ";color:#287157}details[open] summary strong:before{content:"⌄ "}
+.status{justify-self:end;background:#eaf3ea;color:#285b44;border-radius:5px;padding:3px 8px;font-size:.88rem}
+section{padding:0 20px 14px}dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:12px;border-top:1px solid #ddd;padding-top:13px}
+dt,time{font-size:.82rem}dd{margin:0;overflow-wrap:anywhere}ol{padding-left:20px}li p{margin:.15em 0 .8em;overflow-wrap:anywhere}
+[hidden]{display:none!important}@media(max-width:650px){summary{grid-template-columns:1fr auto}.next{grid-column:1/-1;grid-row:2}.status{grid-column:2;grid-row:1}.stats{font-size:.83rem}.stats div{padding-left:6px}}
+</style>
+<main><header><strong>Global Connect</strong><h1>Satış takibi</h1>
+<p>$env · $run<br>Son gözlenen sandbox saati <time>$clock</time></p></header>
+<div class="stats"><div><b>$handoffs</b>İnsana devir</div><div><b>$sales</b>Bu çalıştırmada satış</div><div><b>$pending</b>CRM’e yazılmayı bekliyor</div></div>
+<div class="tools"><label>Müşteri ara<input id="search" type="search" placeholder="Ad veya müşteri kodu"></label>
+<label>Durum<select id="status"><option value="">Tümü</option>$options</select></label></div>
+<div id="cards">$cards</div><p id="empty" hidden>Eşleşen müşteri yok.</p></main>
+<script>
+const search=document.querySelector('#search'), statusFilter=document.querySelector('#status');
+function filterCards(){
+  const query=search.value.trim().toLocaleLowerCase('tr');
+  let visible=0;
+  for(const item of document.querySelectorAll('details')){
+    item.hidden=!(item.dataset.search.toLocaleLowerCase('tr').includes(query) &&
+                 (!statusFilter.value || item.dataset.status===statusFilter.value));
+    if(!item.hidden) visible++;
+  }
+  document.querySelector('#empty').hidden=visible>0;
+}
+search.addEventListener('input',filterCards);
+statusFilter.addEventListener('change',filterCards);
+filterCards();
+</script></html>

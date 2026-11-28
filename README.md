@@ -50,3 +50,14 @@ uv run python -m agent.runtime.main --m2 --lead lead_009 --live-dev --evaluate
 Dev testinde kayıt yardımcısı isteniyorsa yerel `.env` içinde `DEV_APPROVAL_HELPER=true` gerekir. Yardımcı ancak güncel teklife bağlı açık müşteri cevabından sonra çalışır. Skorlar `eval/rounds/<UTC>/scores.json` içine yazılır. Aynı takım run'ında tek uygulayıcı kullanın. Yerel kilit aynı SQLite dosyasını paylaşan iki süreci engeller. Başka bir makineden aynı müşteriye bağımsız bir ajan başlatılması ayrı koordinasyon gerektirir. Organizatör aynı run kimliğini sıfırlamışsa yerel durumu yeni bir `--db` dosyasında başlatın.
 
 M1 komutu sc_02 ve sc_13, M2 komutu sc_05 ve sc_07 için organizatörün değerlendirmesini ister. Yukarıdaki M2 komutu kuyruğu yalnızca opt-out yapan lead_009 ile sınırlar. E-postanın aynı thread'de hangi mesaja yanıt olduğunu ve sunucunun açık onayı nasıl kaydettiğini ilk dev denemesinde doğrulayın.
+
+## Ekibin CRM görünümü
+
+Yerel mock çalıştırmasından sonra aşağıdaki komutlar mevcut SQLite dosyasından müşteri iş listesini oluşturur ve tarayıcıda açar.
+
+```powershell
+uv run python -m agent.runtime.crm_view
+Start-Process .runtime/crm.html
+```
+
+Önce devralınacak işler ve yanıt bekleyen müşteriler görünür. Bir kartı açınca görüşme özeti, müşterinin mesajı, kanal izinleri, teklif ve doğrulanan sipariş görülebilir. Sayaç yalnızca bu çalıştırmada ajanın doğruladığı siparişleri içerir. Kartlar sayfanın oluşturulduğu andaki durumu gösterir. Yenilemek için komutu tekrar çalıştırın. Başka bir kayıt dosyası için `--db`, dosyada birden çok çalıştırma varsa `--run`, çıktı konumu için `--output` kullanılabilir. [Tasarım ve doğrulama](docs/crm-tasarimi.md)

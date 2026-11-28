@@ -1,6 +1,6 @@
 # Satış ajanı için CRM tasarım önerisi
 
-**28 Kasım 2026 · Tasarım aşaması.** Öncelik, satış sırasında öğrenilen bilginin organizatörün CRM’ine doğru zamanda yazılması. Ekibin panosu bu kayıtları ve ajanın karar gerekçesini yan yana göstermeli. Ekipten biri bir müşteri kartını açınca ne konuşulduğunu, müşterinin neye izin verdiğini ve şimdi kimin ne yapacağını anlayabilmeli.
+**28 Kasım 2026 · Founder akışında uygulandı ve mock üzerinde doğrulandı.** Ajan, görüşmede öğrendiği bilgiyi organizatörün CRM’ine yazar. Ekip aynı SQLite kayıtlarından tek bir çalıştırma için iş listesi ve müşteri kartları oluşturabilir. [Çalıştırma](../README.md#ekibin-crm-görünümü)
 
 ## Sitedeki üç bulgu
 
@@ -15,9 +15,9 @@
 | Organizatörün sandbox’ı | CRM profili ve aşaması, kanal izinleri, geçerli teklif, sipariş durumu ve resmî geçmiş için kaynak. |
 | Ajan | Mevcut müşteri aktörü, izin denetimi ve bekleyen yazma kuyruğu üzerinden anlamlı değişiklikleri yazar. Her sonucun dayandığı tur, mesaj, teklif veya sipariş kimliğini tutar. |
 | SQLite | Her run ve müşteri için son sunucu görünümünü, işlenen olayları, yerel kanal engellerini ve sonraki işi saklar. Aynı run’ın başlangıç siparişleri ölçüm için kaydedilir. |
-| Ekip panosu | Python sürecinin yanında çalışan, SQLite’ı salt okunur açan küçük bir web ekranı. Mock veya dev kaynağını, son başarılı eşitleme zamanını ve bekleyen yazmaları gösterir. Pano açıldığında müşteriye temas veya model çağrısı yapılmaz. |
+| Ekip panosu | Mevcut SQLite dosyasını salt okunur açar. Tek işlemde alınan görünümü yerel bir HTML dosyası olarak kaydeder. Kaynak, son gözlenen sandbox saati ve henüz eşitlenmemiş kayıt sayısı üstte görünür. |
 
-Bugünkü kodda izin ve sipariş takibi, olay tekilleştirme ve yeniden deneme altyapısı var. Başarılı siparişte ajan CRM’e not ve sonraki adım yazıyor. Onayın tanınmadığı bir durumda insan takibi açıyor. Sesli görüşme bitip satış henüz kapanmadığında ise insanın kullanabileceği bir görüşme özeti düzenli olarak oluşmuyor. İlk geliştirme bu boşluğu kapatmalı. [Müşteri akışı](../agent/runtime/actor.py) · [SQLite kayıtları](../agent/runtime/store.py)
+Önceki sürüm görüşme özetini sipariş kapandıktan sonra yazıyordu. Şimdi görüşme, e-posta talebi, iletilmiş teklif, doğrulanmış sipariş, açık ret ve devir ilgili aşamada kaydediliyor. Durum geçişi ve bekleyen CRM kaydı tek SQLite işleminde saklanıyor. Aktivite yazıldıktan sonra kartın sürümü karşılaştırılıyor. Yeniden başlatma sırasında tamamlanmış siparişin eksik CRM yazısı da işleniyor. [Müşteri akışı](../agent/runtime/actor.py) · [CRM yazıcısı](../agent/runtime/crm.py)
 
 ## Hangi olay neyi değiştirmeli?
 
@@ -32,7 +32,13 @@ Yazma yolları `PATCH /leads/{id}` ve `POST /activities`. Doğrulama için `GET 
 
 ## İlk sürümün iki ekranı
 
-1. **İş listesi.** Üstte yanıt bekleyen müşteriler, zamanı gelen takipler ve insana devredilenler. Her satırda müşteri, son müşteri talebi, izinli kanal, sonraki adım ve zamanı. Üst özette bu run’da doğrulanan yeni siparişler, açık devirler ve engellenen temas denemeleri.
+1. **İş listesi.** İnsana devredilenler ve yanıt bekleyenler üstte. Her satırda müşteri, sonraki adım ve durum var. Üst özet yeni siparişleri, devirleri ve CRM kuyruğundaki kayıt sayısını gösteriyor. İsim, müşteri kodu ve durumla filtrelenebilir.
 2. **Müşteri kartı.** Üstte profil, kanal izinleri ve yerel engeller. Ortada üç kanalın tek zaman çizelgesi. Yanında güncel teklif, açık onayın kaynağı ve sipariş sonucu. Kaynak etiketleri müşterinin söylediği bilgi, platform hesabı ve ajanın önerisini ayırt etmeli.
+
+## Final öncesi açık noktalar
+
+- Çalıştırıcı şu anda dev türünü ve Founder satışını destekliyor. Final için önce diğer biletlerin uygunluk ve onay akışları, ardından dev yardımcıları kapalı bir değerlendirme çalıştırması gerekiyor.
+- Ekipte bir kişi aynı çalıştırmanın ajanını yürütmeli. Diğerleri HTML görünümünü paylaşabilir. Farklı makinelerde bağımsız SQLite dosyaları kullanıldığında iş kuyruğu paylaşılmaz.
+- İnsan talebini tanıma, açık Türkçe ve İngilizce ifadelere ve CRM’deki `Human handoff:` işaretine dayanıyor. Yetkili dev oturumunda müşterinin kullandığı farklı ifadeler ile gerçek teslim ve onay olayları doğrulanmalı. [Mock denemesi](../eval/rounds/m2-mock/rapor.md)
 
 **Kabul denemesi.** Elif WhatsApp’ta “e-postayla gönder” dediğinde görev e-posta teklifi olmalı ve sipariş sayısı değişmemeli. Elif daha sonra belirli teklifi açıkça onaylar ve sunucu siparişi doğrularsa yeni satış sayısı bir artmalı. Aynı olay yeniden oynatıldığında sayı sabit kalmalı. Gizem’in genel opt-out kaydı satış kuyruğuna girmemeli. Başlangıçta biletli olan Onur yeni satış hanesine yazılmamalı. Önce bu senaryolar yerel mock’ta, dev erişimi açıldığında da organizatörün zaman çizelgesi ve run durumuyla karşılaştırılarak doğrulanmalı.

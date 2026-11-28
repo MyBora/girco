@@ -34,3 +34,9 @@ Testlerde son yanıttaki “tamam” veya “olur” bir netleştirmeye, “hay�
 Çalıştırma girişi `agent/runtime/main.py`, kuyruk `worker.py`, müşteri akışı `actor.py`, kalıcı kayıtlar `store.py` içindedir. `agent/adapters/sandbox.py` her gönderimde yerel izin, sipariş ve tekrar deneme denetimini yapar. `tests/test_m2.py` hata enjeksiyonu ve 1.000 kayıt senaryosunu içerir. [Çalıştırma komutları](../../../README.md)
 
 Sıradaki dev doğrulamasında sc_02/sc_13 ile üç kanallı akış, sc_05/sc_07 ile opt-out ve tek sipariş sonuçları kontrol edilecek. Şu an desteklenen satış yolu Founder Pass. Aynı run'ı birden çok makinede bağımsız veritabanlarıyla yürütmek ve 1.000 aktif konuşmayı aynı anda işlemek bu denemede ölçülmedi. M3'ün kapsamı diğer biletler, uygunluk ve satış itirazlarıdır.
+
+## CRM denemesi · 28 Kasım 2026
+
+Yerel seed’deki 24 müşteriyle aynı çalıştırmada üç sonuç üretildi. Elif e-posta üzerinden ekip üyesi istedi, Can e-postasına yanıt vermedi, diğer beş uygun Founder açık onay verdi. Sonuç beş yeni sipariş, bir devir, bir müşteri yanıtı bekleyen akış, yedi görüşme özeti, 18 temas kaydı ve bir takip görevi oldu. Başlangıçta biletli iki müşteri yeni satış sayısına girmedi. Mock’un yasak temas denetimi ve bekleyen CRM yazma sayısı sıfırdı.
+
+Arama, devir filtresi, müşteri kartını açma ve 390 piksel genişlikteki ekran Edge ile kontrol edildi. Organizasyonun dev skoru için yetkili çalıştırma gerekiyor. [CRM testleri](../../../tests/test_crm.py)
