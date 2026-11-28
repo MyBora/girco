@@ -1,0 +1,49 @@
+{
+  "model": "gpt-6-luna",
+  "usage": {
+    "calls": 6,
+    "completed": 6,
+    "cache_hits": 0,
+    "input_tokens": 1615,
+    "output_tokens": 699
+  },
+  "error": null,
+  "cases": [
+    {
+      "id": "p002",
+      "intent": "accept",
+      "channel": "none",
+      "passed": true
+    },
+    {
+      "id": "p003",
+      "intent": "unclear",
+      "channel": "none",
+      "passed": true
+    },
+    {
+      "id": "p007",
+      "intent": "offer_requested",
+      "channel": "none",
+      "passed": true
+    },
+    {
+      "id": "p033",
+      "intent": "decline",
+      "channel": "none",
+      "passed": true
+    },
+    {
+      "id": "p034",
+      "intent": "channel",
+      "channel": "email",
+      "passed": true
+    },
+    {
+      "id": "p057",
+      "intent": "unclear",
+      "channel": "none",
+      "passed": true
+    }
+  ]
+}

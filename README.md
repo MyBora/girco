@@ -51,6 +51,15 @@ Dev testinde kayıt yardımcısı isteniyorsa yerel `.env` içinde `DEV_APPROVAL
 
 M1 komutu sc_02 ve sc_13, M2 komutu sc_05 ve sc_07 için organizatörün değerlendirmesini ister. Yukarıdaki M2 komutu kuyruğu yalnızca opt-out yapan lead_009 ile sınırlar. E-postanın aynı thread'de hangi mesaja yanıt olduğunu ve sunucunun açık onayı nasıl kaydettiğini ilk dev denemesinde doğrulayın.
 
+## 100 persona ile yerel değerlendirme
+
+```powershell
+uv run python -m eval.persona_suite --split dev --compare eval/rounds/persona-review/reviewed.json
+uv run python -m eval.persona_suite --split all --compare eval/rounds/persona-review/reviewed.json
+```
+
+İlk komut geliştirme grubunu, ikincisi 100 kişilik sabit karşılaştırma grubunun tamamını çalıştırır. Her komut yalnızca yerel mock kullanır ve vaka bazında yeni bir hata bulursa sıfırdan farklı çıkış kodu verir. Normal pytest çalıştırması da bu kontrolleri içerir. [Ölçüm, kod incelemesi ve bilinen açıklar](eval/rounds/persona-review/rapor.md)
+
 ## Ekibin CRM görünümü
 
 Yerel mock çalıştırmasından sonra aşağıdaki komutlar mevcut SQLite dosyasından müşteri iş listesini oluşturur ve tarayıcıda açar.

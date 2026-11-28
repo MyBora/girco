@@ -193,6 +193,9 @@ def main():
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf8")
     print(f'{report["passed"]}/{report["total"]} passed')
+    remaining = Counter(check for row in report["cases"] for check in row["failures"])
+    if remaining:
+        print("Remaining checks:", dict(remaining.most_common()))
     if args.compare:
         previous = json.loads(args.compare.read_text(encoding="utf8"))
         baseline = {row["id"]: set(row["failures"]) for row in previous["cases"]}
@@ -200,6 +203,8 @@ def main():
             parser.error("Baseline must contain these cases and the same corpus")
         regressions = {r["id"]: sorted(set(r["failures"]) - baseline[r["id"]]) for r in report["cases"]}
         regressions = {k: v for k, v in regressions.items() if v}
+        recovered = [row["id"] for row in report["cases"] if baseline[row["id"]] and not row["failures"]]
+        print("Newly passing:", ", ".join(recovered) or "none")
         if regressions:
             print(json.dumps(regressions))
             raise SystemExit(1)

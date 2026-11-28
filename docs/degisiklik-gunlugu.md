@@ -13,6 +13,10 @@
 - Karar: korundu / geri alındı
 -->
 
+## 28 Kasım 2026 · 100 persona ile kapanış denetimi
+
+Yerel değerlendirme 80/100’den 94/100’e çıktı. Sistem mesajını müşteri onayı sayma, diğer kanaldaki daha yeni müşteri sözünü kaçırma ve düşen bütçeyle sipariş açma düzeltildi. İzin ve temsilci ifadeleri genişletildi. Çelişkili hold veya sipariş makbuzu insan incelemesine gidiyor. Altı açık vaka diğer biletlerin uygunluğu ve satış akışını bekliyor. [İnceleme ve tekrar çalıştırma](../eval/rounds/persona-review/rapor.md)
+
 ## 28 Kasım 2026 · CRM kayıtları ve ekibe devir
 
 Görüşme sonunda özet, kanal değişikliğinde müşteri sözü, teklif tesliminde mesaj kimliği ve sipariş doğrulamasında onay kanıtı kaydediliyor. CRM yazmaları müşteri akışıyla aynı SQLite işleminde sıraya giriyor. Çakışan kart sürümü yeniden okunuyor ve ekip arkadaşının notu korunuyor. Sesli oturumda doğrudan e-posta talebi ve insana devir artık ayrı sonuçlar. [Sözleşme ve kesinti testleri](../tests/test_crm.py)
