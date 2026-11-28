@@ -7,3 +7,13 @@ matching: "You can apply for investor matching. Meetings depend on availability 
 follow: "Following our conversation about Founder Pass, the ticket includes founder sessions and Startup Showcase access. Investor matching requires an application and approval. Would you like your quote by email?"
 offer: "Here are the details of the Founder Pass quote we discussed. {summary}quote {quote_id}. Do you confirm this order?"
 clarify: "Just to clarify your order. {summary}quote {quote_id}. Do you confirm this order now?"
+short:
+  open: "Hi, I’m the AI assistant for Global Connect. I’m calling about the Istanbul event. Is now a good time?"
+  fit: "Founder Pass includes the founder sessions. Would you like a quote?"
+  travel: "The ticket excludes flights, hotels and visa costs. Are you still interested in the event?"
+  matching: "You can apply for an investor meeting. Meetings depend on availability and organizer approval. Would you like a Founder Pass quote?"
+  travel_recap: "On your travel question, flights and hotels are separate."
+  matching_recap: "The investor meeting you asked about requires a separate application."
+  follow: "Would you like me to email your Founder Pass quote?"
+  offer: "{summary}quote {quote_id}. Do you confirm this order?"
+  clarify: "{summary}quote {quote_id}. Is that a yes or a no for this order?"

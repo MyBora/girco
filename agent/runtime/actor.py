@@ -61,7 +61,7 @@ class Journey:
         self.wait_seconds = wait_seconds
         self.lead_id = lead.id
         s = api.store.state(api.run, lead.id) or dict(stage="start", turns=0, touches=0, dnc=[],
-                language=lead.preferred_language, round=0, threads={}, observed=[], known=lead.details or {})
+                language=lead.preferred_language, round=0, threads={}, observed=[], known=lead.details or {}, copy_version=2)
         self.ctx = Context(lead, run["kind"], datetime.fromisoformat(run["clock"]["now"]),
                            run["business_version"], s, Quote.model_validate(s["quote"]) if s.get("quote") else None, helper)
         self.s = s
@@ -162,7 +162,8 @@ class Journey:
             s["act"] = act
             try:
                 async with asyncio.timeout(20):
-                    result = await self.write("turn", {"text": message(act, s["language"])}, str(s["turns"] + 1))
+                    text = message(act, s["language"], copy_version=s.get("copy_version", 1))
+                    result = await self.write("turn", {"text": text}, str(s["turns"] + 1))
             except TimeoutError:
                 self.save("stopped", terminal="voice turn timed out; inspect transcript")
                 return
@@ -204,7 +205,7 @@ class Journey:
         s = self.s
         s["act"] = act
         body = {"lead_id": self.lead_id, "channel": channel,
-                "text": message(act, s["language"], self.ctx.quote, s.get("discussed", []))}
+                "text": message(act, s["language"], self.ctx.quote, s.get("discussed", []), s.get("copy_version", 1))}
         if channel == "email":
             body["subject"] = "Your Istanbul event quote" if s["language"].startswith("en") else "İstanbul etkinliği teklifiniz"
         if channel in s["threads"]:
@@ -229,7 +230,7 @@ class Journey:
                 return
             _, msg = reply
             obs = await self.perception.observe(msg["text"], "whatsapp", s["language"], "follow")
-            if obs.channel != "email" and not explicit_yes(msg["text"]):
+            if obs.intent not in {"channel", "offer_requested"} or obs.channel != "email":
                 self.save("stopped", terminal="email follow-up not requested")
                 return
             self.save("email", language=s["language"] if obs.language == "mixed" else obs.language)

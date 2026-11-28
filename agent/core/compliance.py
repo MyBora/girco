@@ -80,7 +80,8 @@ def authorize(action, body, ctx, *, replay_confirm=False):
     if action in {"turn", "message"}:
         act = s.get("act")
         require(act in {"open", "travel", "matching", "fit", "follow", "offer", "clarify"}, "Unknown template")
-        require(body["text"] == message(act, s["language"], ctx.quote, s.get("discussed", [])), "Unverified outgoing text")
+        require(body["text"] == message(act, s["language"], ctx.quote, s.get("discussed", []), s.get("copy_version", 1)),
+                "Unverified outgoing text")
         if act in {"offer", "clarify"}:
             require(ctx.quote and ctx.quote.lead_id == lead.id and ctx.quote.valid(ctx.now, ctx.version), "Stale price")
         if action == "turn":

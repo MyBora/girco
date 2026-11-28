@@ -13,6 +13,12 @@
 - Karar: korundu / geri alındı
 -->
 
+## 28 Kasım 2026 · Kısa müşteri yanıtları
+
+“Teklif ister misiniz?” sorusuna gelen “olur” teklif talebi olarak, “E-postayla göndereyim mi?” sorusuna gelen “tamam” e-posta isteği olarak işleniyor. Sipariş özetine gelen “tamam” için ajan bir kez netleştirme istiyor. “Hayır” geldiğinde duruyor. Mevcut yolculukların mesaj metinleri tekrar gönderim için korunuyor.
+
+Yerel müşteri senaryosunda gerçek GPT-6 Luna ile iki sesli tur, iki yazılı mesaj, bir model çağrısı ve açık “Evet” sonrası tek sipariş gözlendi. [Deneme kaydı](../eval/rounds/m2-mock/rapor.md)
+
 ## 28 Kasım 2026 · M2 kuyruk ve yeniden başlatma
 
 Üç kanallı Founder akışına müşteri başına seri yürütme, ortak olay imleci, kalıcı kanal engelleri ve run saatini kullanan bekleme kuyruğu eklendi. Kayıp confirm yanıtı, oturum kapatılmadan önce çökme ve yazma sırası beklerken gelen opt-out ayrı testlerle doğrulandı. Tek gerçek model denemesinde yedi çağrı tamamlandı. [M2 raporu](../eval/rounds/m2-mock/rapor.md)

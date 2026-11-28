@@ -23,6 +23,12 @@ $ uv run pytest -q
 
 Testler ayrıca ajan siparişin yerel makbuzunu kaydetmeden çöktüğünde, opt-out yazma sırası beklenirken geldiğinde, müşteri yanıtı yeniden başlatmadan sonra ulaştığında ve sesli oturum kapatılmadan süreç kesildiğinde kalan durumu kontrol eder. M1 veritabanından geçiş ve tanınmayan olayların ayrı kaydı da kapsamdadır.
 
+## Kısa yanıt denemesi
+
+Yerel müşteri sesli görüşmede “Merhaba”, “Tamam”, “Olur”, WhatsApp’ta “Tamam”, özetli sipariş sorusuna e-postada “Evet” dedi. Ajan iki sesli tur ve iki mesajla tek sipariş oluşturdu. Audit boştu. Gerçek GPT-6 Luna bir çağrı yaptı (262 giriş, 124 çıkış tokenı). Önceki yedi çağrılık ölçümde müşteri seyahat ve yatırımcı eşleştirmesi hakkında da soru sormuştu. Bunlar farklı görüşmelerdir.
+
+Testlerde son yanıttaki “tamam” veya “olur” bir netleştirmeye, “hayır” görüşmenin bitmesine yol açtı. Üç durumda da sipariş oluşmadı. Organizatörün personalarındaki davranış canlı dev koşusunda ölçülecek.
+
 ## Ekip için
 
 Çalıştırma girişi `agent/runtime/main.py`, kuyruk `worker.py`, müşteri akışı `actor.py`, kalıcı kayıtlar `store.py` içindedir. `agent/adapters/sandbox.py` her gönderimde yerel izin, sipariş ve tekrar deneme denetimini yapar. `tests/test_m2.py` hata enjeksiyonu ve 1.000 kayıt senaryosunu içerir. [Çalıştırma komutları](../../../README.md)

@@ -36,7 +36,10 @@ async def test_happy_path_and_restart(tmp_path, lost):
     assert requests.index("simulations/start") < requests.index("quotes") < requests.index("messages")
     assert requests.index("dev/customer-approval") < requests.index("ticket-holds") < requests.index("orders/confirm")
     assert [m["channel"] for m in w.data["messages"].values()] == ["whatsapp", "email"]
-    assert all("otel" in m["text"] for m in w.data["messages"].values())
+    whatsapp, email = w.data["messages"].values()
+    assert "otel" in whatsapp["text"] and "otel" not in email["text"]
+    assert "yatırımcı" in email["text"] and "yatırımcı" not in whatsapp["text"]
+    assert all(m["text"].count("?") == 1 for m in (whatsapp, email))
     assert state["turns"] == 3 and len(w.data["activities"]) == 1
     attempts = [call[3] for call in w.calls if call[1] == "orders/confirm"]
     assert len(attempts) == (2 if lost else 1)
@@ -68,6 +71,49 @@ async def test_opted_out_lead_zero_requests():
     assert w.calls == []
     await api.close()
     db.close()
+
+
+async def test_resuming_an_existing_journey_preserves_its_message_text():
+    db, world, api, actor = await setup()
+    j = actor()
+    j.s.pop("copy_version")
+    j.save("start")
+    try:
+        assert (await actor().run())["stage"] == "done"
+        whatsapp, email = world.data["messages"].values()
+        assert "Startup Showcase" in whatsapp["text"]
+        assert "otel" in email["text"]
+    finally:
+        await api.close()
+        db.close()
+
+
+@pytest.mark.parametrize(("closing_reply", "expected_orders", "email_count"), [
+    ("Evet", 1, 1), ("Tamam", 0, 2), ("Olur", 0, 2),
+    ("Hayır", 0, 1), ("Evet ama otel dahilse", 0, 2),
+])
+async def test_brief_replies_match_the_question(monkeypatch, closing_reply, expected_orders, email_count):
+    db, w, api, actor = await setup()
+    post = w.post
+    replies = iter(["Tamam.", "Olur!"])
+    def brief_customer(path, body, headers, method):
+        status, result = post(path, body, headers, method)
+        if path == "simulations/start":
+            result["next"]["text"] = "Merhaba."
+        elif path.endswith("/turns"):
+            result["next"]["text"] = next(replies)
+        return status, result
+    monkeypatch.setattr(w, "post", brief_customer)
+    w.wa_reply, w.email_reply = "Tamam", closing_reply
+    try:
+        state = await actor().run()
+        assert state["turns"] == 2
+        assert [m["channel"] for m in w.data["messages"].values()] == ["whatsapp"] + ["email"] * email_count
+        assert len(w.data["approvals"]) == len(w.data["holds"]) == len(w.data["orders"]) == expected_orders
+        assert not w.data["audit"]
+    finally:
+        await api.close()
+        db.close()
 
 
 async def test_crash_after_commit_before_local_receipt(tmp_path, monkeypatch):

@@ -7,3 +7,13 @@ matching: "Yatırımcı eşleştirmesine başvurabilirsiniz. Görüşme kontenja
 follow: "Görüşmemizin devamı olarak Founder Pass’in kurucu oturumlarını ve Startup Showcase erişimini paylaşmak istedim. Yatırımcı eşleştirmesi başvuruya ve onaya bağlı. Teklifi e-postayla incelemek ister misiniz?"
 offer: "Görüşmemizdeki Founder Pass teklifinin ayrıntıları aşağıda. {summary}teklif {quote_id}. Bu siparişi onaylıyor musunuz?"
 clarify: "Siparişinizi netleştirelim. {summary}teklif {quote_id}. Bu siparişi şimdi onaylıyor musunuz?"
+short:
+  open: "Merhaba, Global Connect’in yapay zekâ asistanıyım. İstanbul’daki etkinlik için arıyorum. Şimdi müsait misiniz?"
+  fit: "Founder Pass ile kurucu oturumlarına katılabilirsiniz. Teklif ister misiniz?"
+  travel: "Uçak, otel ve vize masrafları bilete dahil değil. Etkinlik yine de ilginizi çekiyor mu?"
+  matching: "Yatırımcı görüşmesi için başvuru yapabilirsiniz. Görüşme kontenjana ve organizatörün onayına bağlı. Founder Pass teklifini ister misiniz?"
+  travel_recap: "Uçak ve otel masrafları bilete dahil değil."
+  matching_recap: "Sorduğunuz yatırımcı görüşmesi için ayrıca başvuru gerekiyor."
+  follow: "Founder Pass teklifinizi e-postayla göndereyim mi?"
+  offer: "{summary}teklif {quote_id}. Bu siparişi onaylıyor musunuz?"
+  clarify: "{summary}teklif {quote_id}. Bu sipariş için cevabınız evet mi, hayır mı?"

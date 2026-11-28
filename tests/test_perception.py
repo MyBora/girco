@@ -41,3 +41,29 @@ async def test_invalid_key_stops_paid_attempts_without_granting_approval():
     assert p.last_error == "HTTP 401" and p.usage["calls"] == 1
     await p.close()
     db.close()
+
+
+async def test_simple_answers_are_local_except_for_explicit_checkout_confirmation():
+    calls = []
+    def confirm(request):
+        fields = json.loads(json.loads(request.content)["input"])
+        calls.append((fields["previous_action"], fields["customer_message"]))
+        observation = {"intent": "accept", "channel": "none", "suppression": "none", "language": "en"}
+        return httpx.Response(200, json={"status": "completed", "output": [{"type": "message", "content": [
+            {"type": "output_text", "text": json.dumps(observation)}]}]})
+    db = Store(":memory:")
+    model = Perception(db, "test", "test", httpx.MockTransport(confirm))
+    try:
+        for reply, channel, act, intent, target in [
+            ("yes", "voice", "open", "unclear", "none"), ("okay", "voice", "fit", "offer_requested", "none"),
+            ("sure", "whatsapp", "follow", "channel", "email"), ("okay", "email", "offer", "unclear", "none"),
+            ("no", "email", "clarify", "decline", "none"),
+        ]:
+            obs = await model.observe(reply, channel, "en", act)
+            assert (obs.intent, obs.channel) == (intent, target)
+        for act in ("offer", "confirm_order"):
+            assert (await model.observe("Yes", "email", "en", act)).intent == "accept"
+        assert calls == [("confirm_order", "Yes")]
+    finally:
+        await model.close()
+        db.close()
