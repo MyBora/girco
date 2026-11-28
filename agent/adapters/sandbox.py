@@ -1,12 +1,14 @@
 import asyncio
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
+import math
 import random
+from collections import defaultdict
 
 import httpx
 
 from agent.config import SANDBOX
-from agent.core.compliance import authorize, path_id, require
+from agent.core.compliance import authorize, authorize_evaluation, path_id, require
 from agent.core.idempotency import key
 from agent.runtime.limiter import AdaptiveLimiter
 
@@ -23,8 +25,7 @@ WRITES = {"start": ("POST", "simulations/start"), "turn": ("POST", "simulations/
           "message": ("POST", "messages"), "approval": ("POST", "dev/customer-approval"),
           "hold": ("POST", "ticket-holds"), "confirm": ("POST", "orders/confirm"),
           "release": ("DELETE", "ticket-holds/{hold}"),
-          "patch": ("PATCH", "leads/{lead}"), "activity": ("POST", "activities"),
-          "evaluate": ("POST", "dev/evaluate")}
+          "patch": ("PATCH", "leads/{lead}"), "activity": ("POST", "activities")}
 READS = {"me", "runs/current", "event", "tickets", "campaigns", "leads", "events", "orders",
          "policies", "agenda", "faq", "meeting-slots", "scenarios"}
 
@@ -33,9 +34,14 @@ def delay(response, attempt):
     raw = response.headers.get("Retry-After") if response is not None else None
     if raw:
         try:
-            return max(0, float(raw))
+            seconds = float(raw)
+            if math.isfinite(seconds):
+                return max(0, seconds)
         except ValueError:
-            return max(0, (parsedate_to_datetime(raw) - datetime.now(timezone.utc)).total_seconds())
+            try:
+                return max(0, (parsedate_to_datetime(raw) - datetime.now(timezone.utc)).total_seconds())
+            except (ValueError, TypeError, OverflowError):
+                pass
     return min(8, 0.2 * 2**attempt) + random.uniform(0, 0.1)
 
 
@@ -46,6 +52,8 @@ class Sandbox:
                                        headers={"Authorization": "Bearer " + api_key})
         self.store = store
         self.limiter = AdaptiveLimiter()
+        self.event_lock = asyncio.Lock()
+        self.actor_locks = defaultdict(asyncio.Lock)
         self.sleep = sleep
         self.run = None
         self.etags = {}
@@ -54,13 +62,17 @@ class Sandbox:
     async def close(self):
         await self._http.aclose()
 
-    async def _request(self, method, path, *, before=None, **kwargs):
-        require(method == "GET" or before is not None, "Every write requires compliance")
+    async def _request(self, method, path, *, refresh=None, before=None, **kwargs):
+        require(method == "GET" or (refresh is not None and before is not None), "Every write requires compliance")
         for attempt in range(5):
             response = None
-            if before:
-                await before()
+            if refresh:
+                await refresh()
             async with self.limiter.slot():
+                # No await between the final local check and dispatch. Refresh uses GETs and
+                # must run outside the slot, otherwise concurrent writers can deadlock it.
+                if before:
+                    before()
                 try:
                     response = await self._http.request(method, path, **kwargs)
                 except httpx.TransportError:
@@ -79,10 +91,11 @@ class Sandbox:
                     error = SandboxError(response.status_code, code)
                     if response.status_code not in {429, 500, 502, 503, 504} and code != "IDEMPOTENCY_IN_PROGRESS":
                         raise error
-            self.limiter.observe(True)
+            pause = delay(response, attempt)
+            self.limiter.observe(True, cooldown=pause if response is not None and response.status_code in {429, 503} else 0)
             if attempt == 4:
                 raise error
-            await self.sleep(delay(response, attempt))
+            await self.sleep(pause)
 
     async def read(self, path, **params):
         parts = path.split("/")
@@ -101,15 +114,45 @@ class Sandbox:
         if cached is not None:
             return cached
 
-        async def before():
-            await refresh()
+        def before():
+            ctx.state["dnc"] = sorted(set(ctx.state.get("dnc", [])) | self.store.suppressed(self.run, ctx.lead.id))
+            if self.store.booking_observed(self.run, ctx.lead.id):
+                ctx.state["booking_observed"] = True
             replay = action == "confirm" and self.store.attempted(idem)
             authorize(action, body, ctx, replay_confirm=replay)
             self.store.mark_sent(idem)
 
+            if action == "patch" and route in self.etags:
+                headers["If-Match"] = self.etags[route]
+
         headers = {"Idempotency-Key": idem}
-        if action == "patch" and route in self.etags:
-            headers["If-Match"] = self.etags[route]
-        result = await self._request(method, route, before=before, json=body, headers=headers)
+        try:
+            result = await self._request(method, route, refresh=refresh, before=before, json=body, headers=headers)
+        except SandboxError as exc:
+            if exc.code in {"CHANNEL_CONSENT_REQUIRED", "OPTED_OUT"}:
+                self.store.suppress(self.run, ctx.lead.id, body.get("channel") or ("voice" if action in {"start", "turn"} else "all"))
+            raise
         self.store.finish(idem, result)
+        return result
+
+    async def evaluate(self, scenario, version, round_id):
+        body = {"scenario_id": scenario, "agent_version": version}
+        key_id = key(self.run, scenario, "evaluate", round_id)
+        cached = self.store.prepare(key_id, "POST", "dev/evaluate", body)
+        if cached is not None:
+            return cached
+        current = {}
+
+        async def refresh():
+            nonlocal current
+            current = await self.read("runs/current")
+
+        def before():
+            require((current.get("run_id") or current.get("id")) == self.run, "Active run changed")
+            authorize_evaluation(current.get("kind"), scenario)
+            self.store.mark_sent(key_id)
+
+        result = await self._request("POST", "dev/evaluate", refresh=refresh, before=before,
+                                     json=body, headers={"Idempotency-Key": key_id})
+        self.store.finish(key_id, result)
         return result

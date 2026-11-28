@@ -18,13 +18,25 @@ def explicit_yes(text):
 
 
 def opt_out(text, channel):
-    t = normalize(text)
-    if re.search(r"unsubscribe|stop contacting|do not contact|don't contact|leave me alone|do not reach out|remove me|iletişim istemiyorum|iletişime geçme|ulaşmayın|listeden çıkar|listeden sil|\bstop\b|iletişimi kes", t):
+    t = normalize(text).replace("’", "'")
+    if re.search(r"stop contacting|do not contact|don't contact|leave me alone|do not reach out|remove me|"
+                 r"hiçbir kanaldan|iletişim istemiyorum|iletişime geçme|ulaşmayın|listeden çıkar|listeden sil|iletişimi kes", t):
         return "all"
-    if re.search(r"aramayın|bir daha arama|do not call|don't call", t):
-        return "voice"
-    if re.search(r"e-?posta (?:gönderme|istemi)|do not email|don't email", t):
-        return "email"
+    scopes = set()
+    if re.search(r"aramayın|bir daha arama|(?:do not|don't|never|stop) call|no (?:more )?(?:phone )?calls", t):
+        scopes.add("voice")
+    if re.search(r"(?:e-?posta|e-?mail)(?:yla|dan|den|le| ile)? (?:gönderme|yazma|istemi|atma)|"
+                 r"(?:do not|don't|never|stop) e-?mail|no (?:more )?e-?mails", t):
+        scopes.add("email")
+    if re.search(r"whatsapp.{0,18}(?:yazma|gönderme|atma|istemi)|"
+                 r"(?:do not|don't|stop|no more) (?:messag\w* (?:me )?(?:on |via )?)?whatsapp", t):
+        scopes.add("whatsapp")
+    if scopes and re.search(r"\b(?:and|or) (?:call|email|message|text)\b", t):
+        return "all"
+    if scopes:
+        return scopes.pop() if len(scopes) == 1 else "all"
+    if re.search(r"unsubscribe|\bstop\b", t):
+        return "all"
     if re.search(r"yazmayın|yazma\b|mesaj atma|don't message|do not message", t):
-        return channel
+        return channel if channel in {"whatsapp", "email"} else "all"
     return None

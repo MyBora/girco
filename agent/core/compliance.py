@@ -39,14 +39,18 @@ def channel_allowed(ctx, channel):
             and not p.opted_out_all and not {"all", channel}.intersection(ctx.state.get("dnc", [])))
 
 
+def authorize_evaluation(kind, scenario):
+    require(kind == "dev" and scenario in {"sc_02", "sc_05", "sc_07", "sc_13"}, "Invalid dev evaluation")
+
+
 def authorize(action, body, ctx, *, replay_confirm=False):
     s = ctx.state
     lead = ctx.lead
-    require(ctx.run_kind == "dev", "M0/M1 writes require a dev run")
+    require(ctx.run_kind == "dev", "A dev run is required")
     require(body.get("lead_id", lead.id) == lead.id, "Mismatched lead")
     require("to" not in body and "team_id" not in body, "Virtual lead addressing only")
     if action == "evaluate":
-        require(body["scenario_id"] in {"sc_02", "sc_13"}, "Unknown evaluation")
+        authorize_evaluation(ctx.run_kind, body["scenario_id"])
         return
     if action == "end":
         require(s.get("session_id") and body.get("disposition") in {"completed", "follow_up_requested", "not_interested", "callback_requested"}, "Invalid session closure")
@@ -59,8 +63,9 @@ def authorize(action, body, ctx, *, replay_confirm=False):
             require(set(body) <= {"notes", "next_action"}, "Unwritable CRM field")
         return
     require(not lead.permissions.opted_out_all and "all" not in s.get("dnc", []), "All contact suppressed")
-    booked_replay = action == "confirm" and replay_confirm and lead.deal_stage == "booked"
-    require((lead.deal_stage not in {"booked", "not_interested"} or booked_replay) and not s.get("order_id")
+    booked_replay = action == "confirm" and replay_confirm and (lead.deal_stage == "booked" or s.get("booking_observed"))
+    require(((lead.deal_stage not in {"booked", "not_interested"} and not s.get("booking_observed"))
+             or booked_replay) and not s.get("order_id")
             and not s.get("terminal"), "Sales already stopped")
     channel = {"start": "voice", "turn": "voice", "end": "voice", "message": body.get("channel")}.get(action)
     if channel is not None:

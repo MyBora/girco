@@ -20,6 +20,7 @@ class Lead(BaseModel):
     interested_tier: str
     location: dict = Field(default_factory=dict)
     budget_usd: Decimal
+    intent_score: float = 0
     details: dict | None = None
     version: int | str = 1
 

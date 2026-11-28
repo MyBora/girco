@@ -8,7 +8,7 @@ from agent.core.channels import message
 from agent.core.compliance import Blocked, Context, channel_allowed, path_id, require
 from agent.core.models import Lead, Quote
 from agent.core.offers import campaign_for_founder
-from agent.runtime.event_loop import collect, inbound, suppressions
+from agent.runtime.event_loop import collect, inbound
 
 
 def run_id(run):
@@ -30,17 +30,28 @@ async def pages(api, route, **params):
         cursor = new
 
 
-async def bootstrap(api):
+async def bootstrap(api, expected_run=None):
     me = await api.read("me")
     run = await api.read("runs/current")
-    api.run = run_id(run)
-    require(me.get("run_id", api.run) == api.run and run["kind"] == "dev", "M1 requires the current dev run")
+    current = run_id(run)
+    require(expected_run is None or expected_run == current, "Active run changed")
+    require(me.get("run_id", current) == current and run["kind"] == "dev", "A current dev run is required")
+    api.run = current
     # Capture the server's published facts alongside the run, before any outbound.
     api.knowledge = {"event": await api.read("event"), "policies": await api.read("policies")}
     for name in ("agenda", "faq", "meeting-slots"):
         api.knowledge[name] = await pages(api, name)
-    leads = {v["id"]: Lead.model_validate(v) for v in await pages(api, "leads")}
+    leads = await load_leads(api)
+    api.store.remember_bookings(current, await pages(api, "orders"))
     return run, leads, await pages(api, "tickets"), await pages(api, "campaigns")
+
+
+async def load_leads(api):
+    leads = {v["id"]: Lead.model_validate(v) for v in await pages(api, "leads")}
+    for lid, lead in leads.items():
+        if lead.permissions.opted_out_all:
+            api.store.suppress(api.run, lid, "all")
+    return leads
 
 
 class Journey:
@@ -71,7 +82,10 @@ class Journey:
         self.poll_delay = await collect(self.api)
         self.ctx.lead = Lead.model_validate(await self.api.read("leads/" + path_id(self.lead_id)))
         history = self.history()
-        self.s["dnc"] = sorted(set(self.s["dnc"]) | suppressions(history))
+        dnc = self.api.store.suppressed(self.api.run, self.lead_id)
+        if self.ctx.lead.permissions.opted_out_all:
+            dnc.add("all")
+        self.s["dnc"] = sorted(set(self.s["dnc"]) | dnc)
         for e in history:
             msg = inbound(e)
             if not msg or e["event_id"] in self.s["observed"]:
@@ -129,18 +143,18 @@ class Journey:
                 s["language"] = obs.language
             suppression = opt_out(turn["text"], "voice") or (obs.suppression if obs.suppression != "none" else None)
             if suppression or obs.intent == "decline":
-                self.save("stopped", dnc=[suppression] if suppression else [], terminal="voice declined")
-                await self.write("end", {"disposition": "not_interested"}, "session-1")
-                return
+                self.save("end_voice", after_voice="stopped", disposition="not_interested",
+                          dnc=sorted(set(s["dnc"]) | ({suppression} if suppression else set())), terminal="voice declined")
+                break
             asked = obs.intent == "offer_requested" or (obs.intent == "accept" and s.get("act") in {"fit", "matching"})
             if asked and obs.channel not in {"none", "whatsapp"}:
-                await self.write("end", {"disposition": "follow_up_requested"}, "session-1")
-                self.save("stopped", terminal="customer requested a different path")
-                return
+                self.save("end_voice", after_voice="stopped", disposition="follow_up_requested",
+                          terminal="customer requested a different path")
+                break
             if s["turns"] >= 3 or (asked and s["turns"] >= 2):
-                await self.write("end", {"disposition": "follow_up_requested" if asked else "completed"}, "session-1")
-                self.save("quote" if asked else "stopped", interest=asked, open_issue=not asked)
-                return
+                self.save("end_voice", after_voice="quote" if asked else "stopped",
+                          disposition="follow_up_requested" if asked else "completed", interest=asked, open_issue=not asked)
+                break
             act = {"travel": "travel", "matching": "matching"}.get(obs.intent, "fit" if s["turns"] else "open")
             if obs.intent in {"travel", "matching"}:
                 s["discussed"] = sorted(set(s.get("discussed", [])) | {obs.intent})
@@ -153,6 +167,9 @@ class Journey:
                 self.save("stopped", terminal="voice turn timed out; inspect transcript")
                 return
             self.save("voice", turns=s["turns"] + 1, next_turn=result["next"])
+        if s["stage"] == "end_voice":
+            await self.write("end", {"disposition": s["disposition"]}, "session-1")
+            self.save("stopped" if s.get("terminal") or "all" in s["dnc"] else s["after_voice"])
 
     async def quote(self):
         await self.refresh()
@@ -267,12 +284,13 @@ class Journey:
                 order = await self.write("confirm", {"quote_id": qid, "hold_id": s["hold_id"],
                                          "approval_id": s["approval_id"]}, s["hold_id"])
             except Blocked:
-                if self.ctx.lead.deal_stage != "booked":
+                if self.ctx.lead.deal_stage != "booked" and not self.api.store.booking_observed(self.api.run, self.lead_id):
                     raise
                 order = await self.recover_order()
                 if not order:
                     raise
             require(order["state"] == "confirmed_mock" and order["lead_id"] == self.lead_id
+                    and order.get("quote_id", qid) == qid and order.get("hold_id", s["hold_id"]) == s["hold_id"]
                     and order["tier_id"] == self.ctx.quote.tier_id and order["quantity"] == self.ctx.quote.quantity
                     and str(order["payment_status"]) == "not_charged", "Unverified order")
             self.save("crm", order_id=path_id(order["order_id"]))
@@ -290,14 +308,24 @@ class Journey:
             self.save("done")
 
     async def run(self):
+        async with self.api.actor_locks[self.api.run, self.lead_id]:
+            saved = self.api.store.state(self.api.run, self.lead_id)
+            if saved:
+                self.s = self.ctx.state = saved
+                self.ctx.quote = Quote.model_validate(saved["quote"]) if saved.get("quote") else None
+            self.s["dnc"] = sorted(set(self.s["dnc"]) | self.api.store.suppressed(self.api.run, self.lead_id))
+            return await self._advance()
+
+    async def _advance(self):
         s = self.s
         if s["stage"] in {"done", "stopped"}:
             return s
-        if s["stage"] == "start" and (self.ctx.lead.segment != "founder" or self.ctx.lead.deal_stage in {"booked", "not_interested"}
+        if s["stage"] == "start" and (self.api.store.booking_observed(self.api.run, self.lead_id)
+                                      or self.ctx.lead.segment != "founder" or self.ctx.lead.deal_stage in {"booked", "not_interested"}
                                       or not all(channel_allowed(self.ctx, c) for c in ("voice", "email", "whatsapp"))):
             self.save("stopped", terminal="ineligible for this journey")
             return s
-        if s["stage"] in {"start", "voice"}:
+        if s["stage"] in {"start", "voice", "end_voice"}:
             try:
                 await self.voice()
             except SandboxError as err:
@@ -327,16 +355,16 @@ class Journey:
                 else:
                     self.save("quote", round=s["round"] + 1, evidence="", accepted_label=False,
                               hold_id=None, approval_id=None, accept_quote=None, asked_quote=None)
-                    return await self.run()
+                    return await self._advance()
             elif (code == "HOLD_EXPIRED" or str(exc) == "Invalid hold") and s.get("hold_attempt", 0) < 1:
                 self.save("hold", hold_attempt=1, hold_id=None)
-                return await self.run()
+                return await self._advance()
             elif code == "GUEST_CONFIRMATION_MISSING":
                 await self.write("release", {}, s["hold_id"])
                 if not s.get("reconfirmed") and s["touches"] < 3:
                     self.save("reconfirm", accepted_label=False, accept_quote=None, approval_id=None,
                               reply_to=s["evidence"], evidence="", hold_attempt=s.get("hold_attempt", 0) + 1)
-                    return await self.run()
+                    return await self._advance()
                 await self.write("activity", {"lead_id": self.lead_id, "type": "follow_up_task",
                                  "due_at": self.ctx.now.isoformat(), "summary": "HUMAN_HANDOFF: approval not recognized"}, "approval-handoff")
                 self.save("stopped", terminal="approval not recognized; human review", accepted_label=False)

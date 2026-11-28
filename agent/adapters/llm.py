@@ -70,7 +70,7 @@ class Perception:
 
     async def observe(self, text, channel, language, last_act):
         base = local(text, channel, language)
-        if self.http is None or base.suppression != "none":
+        if self.http is None or base.suppression != "none" or base.intent == "decline":
             return base
         fields = {"channel": channel, "language": language, "previous_action": last_act, "customer_message": text[:4000]}
         cache_key = key("nlu-v1", self.model, "extract", json.dumps(fields, sort_keys=True))
@@ -111,8 +111,6 @@ class Perception:
             return unclear
         self.usage["completed"] += 1
         self.limiter.observe()
-        if base.intent == "decline":
-            obs.intent = "decline"
         with self.store.db:
             self.store.db.execute("INSERT OR REPLACE INTO llm_cache VALUES(?,?)", (cache_key, obs.model_dump_json()))
         return obs

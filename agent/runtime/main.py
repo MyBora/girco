@@ -14,6 +14,7 @@ from agent.config import ROOT, Settings
 from agent.core.compliance import Blocked
 from agent.runtime.actor import Journey, bootstrap
 from agent.runtime.store import Store
+from agent.runtime.worker import Worker
 
 
 async def execute(args, db):
@@ -36,21 +37,31 @@ async def execute(args, db):
                   "perception": cfg.model if use_model else "local"}
         if args.check:
             return result
-        j = Journey(api, model, run, leads[args.lead], tickets, campaigns, cfg.dev_helper or world is not None)
-        s = await j.run()
-        result.update(stage=s["stage"], reason=s.get("terminal"), voice_turns=s["turns"],
-                      messages=s["touches"], quote_id=(s.get("quote") or {}).get("quote_id"), order_id=s.get("order_id"))
+        helper = cfg.dev_helper or world is not None
+        if args.m2:
+            worker = Worker(api, model, (run, leads, tickets, campaigns), helper, only_lead=args.lead)
+            if args.watch:
+                await worker.watch()
+            result.update(await worker.sweep())
+        else:
+            j = Journey(api, model, run, leads[args.lead or "lead_014"], tickets, campaigns, helper)
+            s = await j.run()
+            result.update(stage=s["stage"], reason=s.get("terminal"), voice_turns=s["turns"],
+                          messages=s["touches"], quote_id=(s.get("quote") or {}).get("quote_id"), order_id=s.get("order_id"))
         if args.evaluate:
             if not args.live_dev:
                 raise ValueError("The organizer evaluator requires --live-dev.")
             reports = {}
-            for scenario in ("sc_02", "sc_13"):
-                reports[scenario] = await j.write("evaluate", {"scenario_id": scenario, "agent_version": cfg.version},
-                                                   f"{scenario}-{cfg.version}-{datetime.now(timezone.utc).isoformat()}")
-            folder = ROOT / "eval" / "rounds" / datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+            round_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+            for scenario in (("sc_05", "sc_07") if args.m2 else ("sc_02", "sc_13")):
+                reports[scenario] = await api.evaluate(scenario, cfg.version, round_id)
+            folder = ROOT / "eval" / "rounds" / round_id
             folder.mkdir(parents=True)
             (folder / "scores.json").write_text(json.dumps(reports, indent=2), encoding="utf8")
             result["scores"] = str(folder / "scores.json")
+        if use_model:
+            result["llm_usage"] = model.usage
+            result["llm_error"] = model.last_error
         return result
     finally:
         await api.close()
@@ -62,14 +73,18 @@ def main():
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--check", action="store_true")
     mode.add_argument("--m1", action="store_true")
-    parser.add_argument("--lead", default="lead_014")
+    mode.add_argument("--m2", action="store_true", help="Dispatch one sweep of eligible Founder journeys.")
+    parser.add_argument("--watch", action="store_true", help="Keep the M2 worker polling until interrupted.")
+    parser.add_argument("--lead", help="Limit dispatch to one CRM lead (M1 defaults to lead_014).")
     parser.add_argument("--live-dev", action="store_true", help="Use only during the authorized sandbox window.")
     parser.add_argument("--with-llm", action="store_true", help="Use the configured paid model even with the offline sandbox.")
     parser.add_argument("--db", type=Path)
-    parser.add_argument("--evaluate", action="store_true", help="Record official sc_02/sc_13 scores in an authorized dev run.")
+    parser.add_argument("--evaluate", action="store_true", help="Record milestone scores in an authorized dev run.")
     args = parser.parse_args()
-    if args.evaluate and (not args.m1 or not args.live_dev):
-        parser.error("--evaluate requires --m1 --live-dev")
+    if args.watch and (not args.m2 or args.evaluate):
+        parser.error("--watch requires --m2 without --evaluate")
+    if args.evaluate and (args.check or not args.live_dev):
+        parser.error("--evaluate requires --m1 or --m2 with --live-dev")
     filename = "dev.sqlite" if args.live_dev else ("mock-llm.sqlite" if args.with_llm else "mock.sqlite")
     path = args.db or ROOT / ".runtime" / filename
     path.parent.mkdir(parents=True, exist_ok=True)
