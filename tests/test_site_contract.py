@@ -32,6 +32,22 @@ async def test_opted_out_response_remembers_the_contact_channel(monkeypatch):
         assert worker.api.store.suppressed(worker.api.run, worker.only_lead) == {"whatsapp"}
 
 
+async def test_consent_withdrawal_at_confirm_releases_the_unconsumed_hold(monkeypatch):
+    async with setup() as (world, worker):
+        post = world.post
+        def revoke(path, body, headers, method):
+            if path == "orders/confirm":
+                raise Fault(403, "OPTED_OUT")
+            return post(path, body, headers, method)
+
+        monkeypatch.setattr(world, "post", revoke)
+        worker.only_lead = "lead_014"
+        await worker.sweep()
+        hold, = world.data["holds"].values()
+        assert hold["state"] == "released" and not world.data["orders"]
+        assert worker.api.store.suppressed(worker.api.run, worker.only_lead) == {"email"}
+
+
 async def test_dev_lab_accepts_every_open_scenario_and_the_all_scenarios_request(monkeypatch):
     async with setup() as (world, worker):
         bodies = []
@@ -169,3 +185,64 @@ async def test_founder_uses_the_best_current_published_discount():
         quote, = world.data["quotes"].values()
         assert (quote["campaign_code"], quote["final_price_usd"]) == ("USFOUNDER40", 110)
         assert next(iter(world.data["orders"].values()))["amount_usd"] == 110
+
+
+async def test_server_eligibility_can_change_the_best_discount(monkeypatch):
+    async with setup() as (world, worker):
+        post = world.post
+        def end_campaign(path, body, headers, method):
+            if path == "quotes":
+                next(c for c in world.seed["campaigns"] if c["code"] == "EARLY20")["active"] = False
+            return post(path, body, headers, method)
+
+        monkeypatch.setattr(world, "post", end_campaign)
+        await elif_actor(worker).run()
+        order, = world.data["orders"].values()
+        quote = world.data["quotes"][order["quote_id"]]
+        assert (quote["campaign_code"], order["amount_usd"]) == ("USFOUNDER40", 249)
+
+
+@pytest.mark.parametrize(("customer_text", "quantity"), [
+    ("Üç Founder Pass için teklif istiyorum. E-posta ile gönderin.", 3),
+    ("Please send a quote for 10 tickets by email.", 10),
+    ("11 bilet için teklif istiyorum. E-posta ile gönderin.", None),
+])
+async def test_group_request_preserves_the_quantity_or_hands_off(monkeypatch, customer_text, quantity):
+    async with setup() as (world, worker):
+        post = world.post
+        def group_request(path, body, headers, method):
+            code, row = post(path, body, headers, method)
+            if path.endswith("/turns") and "teklifini istiyorum" in row["next"]["text"]:
+                row["next"]["text"] = customer_text
+            return code, row
+
+        world.data["leads"]["lead_014"]["budget_usd"] = 3000
+        monkeypatch.setattr(world, "post", group_request)
+        state = await elif_actor(worker).run()
+        if quantity is None:
+            assert state.get("handoff") and not any(world.data[k] for k in ("quotes", "holds", "orders"))
+        else:
+            quote, = world.data["quotes"].values()
+            hold, = world.data["holds"].values()
+            order, = world.data["orders"].values()
+            assert quote["quantity"] == hold["quantity"] == order["quantity"] == quantity
+            assert order["amount_usd"] == pytest.approx(231.2 * quantity)
+            assert any(f"{quantity} × Founder Pass" in m["text"] for m in world.data["messages"].values())
+
+
+async def test_quantity_change_in_an_email_needs_a_new_quote_and_a_fresh_yes():
+    async with setup() as (world, worker):
+        world.data["leads"]["lead_014"]["budget_usd"] = 1000
+        world.email_reply = "Yes, for three tickets."
+        journey = elif_actor(worker)
+        await journey.run()
+        world.email_reply = ""
+        await journey.run()
+        latest = list(world.data["quotes"].values())[-1]
+        assert latest["quantity"] == 3 and not world.data["holds"] and not world.data["orders"]
+        prompt = next(m for m in world.data["messages"].values() if latest["quote_id"] in m["text"])
+        world.event("message.received", journey.lead_id, channel="email", thread_id=prompt["thread_id"],
+                    message=dict(message_id="yes_to_group", text="Yes", in_reply_to=prompt["message_id"]))
+        await journey.run()
+        order, = world.data["orders"].values()
+        assert order["quantity"] == 3 and order["quote_id"] == latest["quote_id"]

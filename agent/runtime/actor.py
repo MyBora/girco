@@ -12,7 +12,8 @@ from agent.core.compliance import (Blocked, Context, EligibilityChanged, OverBud
                                    path_id, require)
 from agent.core.crm import handoff_reason
 from agent.core.models import Lead, OrderReceipt, Quote, TicketHold
-from agent.core.offers import REVIEW_TIERS, TICKET_NAMES, campaign_for_founder, mentions_other_pass, serves
+from agent.core.offers import (REVIEW_TIERS, TICKET_NAMES, better_quoted_campaign, campaign_for_founder,
+                               mentions_other_pass, requested_quantity, serves)
 from agent.runtime.event_loop import collect, current_customer_answer, customer_inbound
 from agent.runtime.crm import publish
 
@@ -217,10 +218,8 @@ class Journey:
             if ((suppression == "whatsapp" and asks_for_email(turn["text"])
                  or suppression == "email" and asks_for_whatsapp(turn["text"]))
                     and not different_pass and s.get("act") in {"fit", "matching"} and channel_allowed(self.ctx, obs.channel)):
-                self.save("end_voice", dnc=sorted(set(s["dnc"]) | {suppression}), after_voice="quote",
-                          disposition="follow_up_requested", interest=True, open_issue=False, offer_channel=obs.channel,
-                          closing_channel=obs.channel)
-                break
+                s["dnc"] = sorted(set(s["dnc"]) | {suppression})
+                suppression = None
             reason = handoff_reason(turn["text"])
             if reason and not suppression:
                 self.handoff(reason, turn["text"], s["session_id"])
@@ -230,6 +229,13 @@ class Journey:
                 self.save("end_voice", after_voice="stopped", disposition="not_interested",
                           dnc=sorted(set(s["dnc"]) | ({suppression} if suppression else set())), terminal="voice declined")
                 break
+            quantity = requested_quantity(turn["text"])
+            if quantity is not None:
+                if not 1 <= quantity <= 10:
+                    self.handoff("Grup bilet adedini ekip ile netleştir", turn["text"], s["session_id"])
+                    self.save("end_voice", after_voice="stopped", disposition="follow_up_requested")
+                    break
+                s.update(quantity=quantity, quantity_text=turn["text"])
             asked = obs.intent == "offer_requested" or (obs.intent in {"accept", "channel"} and s.get("act") in {"fit", "matching"})
             if different_pass:
                 self.handoff("Talep edilen bilet türünü netleştir", turn["text"], s["session_id"])
@@ -352,9 +358,10 @@ class Journey:
             self.save("stopped", terminal="requested M1 channels unavailable")
             return
         s["tier"] = tier["id"]
-        s["campaign"] = (campaign_for_founder(self.campaigns, self.ctx.lead, self.ctx.now, tier["price_usd"])
+        quantity = s.get("quantity", 1)
+        s["campaign"] = (campaign_for_founder(self.campaigns, self.ctx.lead, self.ctx.now, tier["price_usd"], quantity)
                          if s["tier"] == "pass_founder" else None)
-        body = {"lead_id": self.lead_id, "tier_id": s["tier"], "quantity": 1}
+        body = {"lead_id": self.lead_id, "tier_id": s["tier"], "quantity": quantity}
         if s["campaign"]:
             body["campaign_code"] = s["campaign"]
         try:
@@ -364,12 +371,17 @@ class Journey:
                 raise
             body.pop("campaign_code")
             raw = await self.write("quote", body, f'base-{s["round"]}')
+        require(raw.get("lead_id") == self.lead_id and raw.get("tier_id") == s["tier"] and raw.get("quantity") == quantity,
+                "Unexpected quote")
+        better = better_quoted_campaign(raw)
+        if better and better != body.get("campaign_code"):
+            s["campaign"] = body["campaign_code"] = better
+            raw = await self.write("quote", body, f'best-{s["round"]}-{better}')
         q = Quote.model_validate(raw)
-        require(q.lead_id == self.lead_id and q.tier_id == s["tier"] and q.quantity == 1, "Unexpected quote")
+        require(q.lead_id == self.lead_id and q.tier_id == s["tier"] and q.quantity == quantity, "Unexpected quote")
         check_budget(q, self.ctx.lead)
         path_id(q.quote_id)
-        if q.campaign_code:
-            require(q.campaign_code == s["campaign"], "Unknown campaign")
+        require(q.campaign_code == body.get("campaign_code"), "Unknown campaign")
         self.ctx.quote = q
         if s.get("closing_channel") == "whatsapp":
             self.save("wa_close", quote=q.model_dump(mode="json"))
@@ -412,6 +424,23 @@ class Journey:
         self.save("program", program_channel=target, program_source=source, program_text=msg["text"],
                   reply_to=source, reply_channel=source_channel, open_issue=True, accepted_label=False, accept_quote=None)
 
+    def revise_quantity(self, msg, channel, requested_channel):
+        quantity = requested_quantity(msg["text"])
+        if quantity is None or quantity == self.ctx.quote.quantity:
+            return False
+        s = self.s
+        source = path_id(msg["message_id"])
+        route = requested_channel if requested_channel in {"email", "whatsapp"} else channel
+        if not 1 <= quantity <= 10 or s["touches"] >= 3:
+            self.handoff("Grup bilet talebini ekip ile netleştir", msg["text"], source)
+        elif channel_allowed(self.ctx, route):
+            self.save("quote", quantity=quantity, quantity_text=msg["text"], round=s["round"] + 1,
+                      closing_channel=route, offer_channel=route, reply_to=source, reply_channel=channel,
+                      asked_quote=None, accept_quote=None, evidence="", approval_id=None, accepted_label=False)
+        else:
+            self.save("stopped", terminal="requested M1 channels unavailable")
+        return True
+
     async def share_program(self):
         s = self.s
         channel = s["program_channel"]
@@ -448,6 +477,8 @@ class Journey:
             if obs.intent == "program":
                 self.request_program(msg, "whatsapp", obs.channel)
                 return
+            if self.revise_quantity(msg, "whatsapp", obs.channel):
+                return
             if asks_for_whatsapp(msg["text"]) and channel_allowed(self.ctx, "whatsapp"):
                 self.save("wa_close", closing_channel="whatsapp", reply_to=path_id(msg["message_id"]), reply_channel="whatsapp")
             elif obs.intent in {"channel", "offer_requested"} and obs.channel == "email" and channel_allowed(self.ctx, "email"):
@@ -476,6 +507,8 @@ class Journey:
                 s["language"] = obs.language
             if obs.intent == "program":
                 self.request_program(msg, channel, obs.channel)
+                return
+            if self.revise_quantity(msg, channel, obs.channel):
                 return
             other = "whatsapp" if channel == "email" else "email"
             switch = asks_for_whatsapp if other == "whatsapp" else asks_for_email
@@ -640,7 +673,11 @@ class Journey:
                 await self.checkout()
         except (Blocked, SandboxError) as exc:
             code = getattr(exc, "code", "")
-            if code == "TIER_SOLD_OUT":
+            if (s["stage"] in {"approval", "hold", "confirm"}
+                    and (code in {"OPTED_OUT", "CHANNEL_CONSENT_REQUIRED"} or isinstance(exc, Blocked)
+                         and str(exc) in {"Consent withdrawn during checkout", "All contact suppressed", "Channel suppressed"})):
+                self.save(s["stage"], terminal="consent withdrawn")
+            elif code == "TIER_SOLD_OUT":
                 self.save(s["stage"], terminal="sold out")
             elif code == "ELIGIBILITY_NOT_MET":
                 self.handoff("Sunucu bu bilet için uygunluğu doğrulamadı", s.get("answer", ""),

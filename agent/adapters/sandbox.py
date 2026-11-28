@@ -152,7 +152,10 @@ class Sandbox:
             result = await self._request(method, route, refresh=refresh, before=before, json=body, headers=headers)
         except SandboxError as exc:
             if exc.code in {"OPTED_OUT", "CHANNEL_CONSENT_REQUIRED"}:
-                scope = body.get("channel") or ("voice" if action in {"start", "turn"} else "all")
+                if action in {"approval", "hold", "confirm"}:
+                    scope = ctx.state.get("closing_channel", "email")
+                else:
+                    scope = body.get("channel") or ("voice" if action in {"start", "turn"} else "all")
                 self.store.suppress(self.run, ctx.lead.id, "all" if ctx.lead.permissions.opted_out_all else scope)
             raise
         self.store.finish(idem, result)

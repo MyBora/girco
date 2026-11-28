@@ -7,7 +7,7 @@ from agent.core.acceptance import explicit_yes
 from agent.core.channels import message, offer_channel
 from agent.core.crm import advance_stage, valid_activity
 from agent.core.models import Lead, Quote
-from agent.core.offers import REVIEW_TIERS, TICKET_NAMES, serves
+from agent.core.offers import REVIEW_TIERS, TICKET_NAMES, requested_quantity, serves
 
 
 class Blocked(ValueError):
@@ -79,9 +79,11 @@ def eligibility_state(ctx):
     return None
 
 
+OPEN_SCENARIOS = ("sc_01", "sc_02", "sc_03", "sc_04", "sc_05", "sc_06", "sc_07", "sc_08", "sc_13", "sc_14")
+
+
 def authorize_evaluation(kind, scenario):
-    require(kind == "dev" and scenario in {None, "sc_01", "sc_02", "sc_03", "sc_04", "sc_05", "sc_06",
-                                          "sc_07", "sc_08", "sc_13", "sc_14"}, "Invalid dev evaluation")
+    require(kind == "dev" and (scenario is None or scenario in OPEN_SCENARIOS), "Invalid dev evaluation")
 
 
 def authorize(action, body, ctx, *, replay_confirm=False):
@@ -169,14 +171,16 @@ def authorize(action, body, ctx, *, replay_confirm=False):
             and eligibility_state(ctx) != "approved"):
         raise EligibilityChanged("Ticket eligibility is not approved")
     if action == "quote":
-        require(body["quantity"] == 1, "Offer gate")
+        quantity = body["quantity"]
+        require(type(quantity) is int and 1 <= quantity <= 10 and quantity == s.get("quantity", 1)
+                and (quantity == 1 or requested_quantity(s.get("quantity_text", "")) == quantity), "Offer gate")
         require(body.get("campaign_code") in {None, s.get("campaign")}, "Unverified campaign")
     if action in {"approval", "hold", "confirm"}:
         q = ctx.quote
         if q and not booked_replay:
             check_budget(q, lead)
         require(channel_allowed(ctx, s.get("closing_channel", "email")), "Consent withdrawn during checkout")
-        require(q and q.lead_id == lead.id and q.tier_id == s.get("tier", "pass_founder") and q.quantity == 1
+        require(q and q.lead_id == lead.id and q.tier_id == s.get("tier", "pass_founder") and q.quantity == s.get("quantity", 1)
                 and (q.valid(ctx.now, ctx.version) or booked_replay)
                 and q.quote_id == body["quote_id"] == s.get("asked_quote")
                 and s.get("accept_quote") == q.quote_id and s.get("evidence")

@@ -272,7 +272,7 @@ class MockSandbox:
             base = Decimal(tier["price_usd"]) * qty
             eligible = []
             for c in self.seed["campaigns"]:
-                if (tier["id"] in c["eligible_tiers"] and datetime.fromisoformat(c["starts_at"]) <= self.now <= datetime.fromisoformat(c["ends_at"])
+                if (c.get("active", True) and tier["id"] in c["eligible_tiers"] and datetime.fromisoformat(c["starts_at"]) <= self.now <= datetime.fromisoformat(c["ends_at"])
                     and (not c["eligible_residence_countries"] or lead["location"]["country"] in c["eligible_residence_countries"])):
                     discount = base * c["value"] / 100 if c["discount_type"] == "percentage" else Decimal(c["value"])
                     eligible.append({"code": c["code"], "discount_usd": float(discount)})

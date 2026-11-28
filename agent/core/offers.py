@@ -2,12 +2,41 @@ from datetime import datetime
 from decimal import Decimal
 import re
 
+from agent.core.acceptance import normalize
 
 SUPPORTED_TIERS = {"founder": "pass_founder", "operator": "pass_community",
                    "student": "pass_student", "investor": "pass_investor"}
 TICKET_NAMES = {"pass_founder": "Founder Pass", "pass_community": "Community Pass",
                 "pass_student": "Student Pass", "pass_investor": "Investor Pass"}
 REVIEW_TIERS = {"pass_student", "pass_investor"}
+COUNTS = {word: n for n, words in enumerate((
+    ("zero", "sıfır"), ("one", "bir"), ("two", "iki"), ("three", "üç"), ("four", "dört"),
+    ("five", "beş"), ("six", "altı"), ("seven", "yedi"), ("eight", "sekiz"), ("nine", "dokuz"), ("ten", "on")
+)) for word in words}
+NUMBER = (r"(?:[+-]?\d+(?:[.,]\d+)?|" + "|".join(COUNTS)
+          + r"|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|"
+            r"forty|fifty|sixty|seventy|eighty|ninety|hundred|yirmi|otuz|kırk|elli|altmış|yetmiş|seksen|doksan|yüz)")
+TICKET = r"(?:bilet\w*|kişilik|tickets?|seats?|passes|(?:founder|student|investor|community) pass(?:es)?)"
+QUANTITY = re.compile(rf"(?<![\w.])({NUMBER}(?:[ -]{NUMBER})*)\s+(?:adet\s+)?({TICKET})\b")
+
+
+def requested_quantity(text):
+    """An explicit ticket count, None for no count, or zero when staff must clarify it."""
+    t = normalize(text)
+    counts = set()
+    for value, noun in QUANTITY.findall(t):
+        # Turkish 'on' is ten. In English 'on tickets' is a prepositional phrase.
+        if value == "on" and not (noun.startswith(("bilet", "kişilik")) or re.search(r"\biçin\b", t)):
+            continue
+        count = int(value) if re.fullmatch(r"[+-]?\d{1,3}", value) else COUNTS.get(value, 0)
+        counts.add(count)
+    if counts:
+        if len(counts) != 1 or re.search(rf"{NUMBER}\s*(?:or|veya|ya da|/|–|-)\s*{NUMBER}", t):
+            return 0
+        return counts.pop()
+    if re.search(r"\b(?:group (?:tickets?|booking|quote)|grup (?:bileti|teklifi)|toplu bilet)\b", t):
+        return 0
+    return None
 
 
 def serves(lead):
@@ -19,13 +48,14 @@ def mentions_other_pass(text, tier_id):
     return any(f"pass_{name}" != tier_id for name in names)
 
 
-def campaign_for_founder(campaigns, lead, now, unit_price):
-    """Rank published discounts for one ticket. Only the server quote is shown."""
-    price = Decimal(str(unit_price))
+def campaign_for_founder(campaigns, lead, now, unit_price, quantity=1):
+    """Rank published discounts for this order. Only the server quote is shown."""
+    price = Decimal(str(unit_price)) * quantity
     best_code, best_saving = None, Decimal(0)
     for c in campaigns:
         countries = c["eligible_residence_countries"]
-        if (lead.interested_tier not in c["eligible_tiers"] or countries and lead.location.get("country") not in countries
+        if (not c.get("active", True) or lead.interested_tier not in c["eligible_tiers"]
+                or countries and lead.location.get("country") not in countries
                 or not datetime.fromisoformat(c["starts_at"]) <= now <= datetime.fromisoformat(c["ends_at"])):
             continue
         value = Decimal(str(c["value"]))
@@ -38,3 +68,10 @@ def campaign_for_founder(campaigns, lead, now, unit_price):
         if saving > best_saving:
             best_code, best_saving = c["code"], saving
     return best_code
+
+
+def better_quoted_campaign(quote):
+    best = max(quote.get("eligible_campaigns") or (), key=lambda row: Decimal(str(row["discount_usd"])), default=None)
+    if best and Decimal(str(best["discount_usd"])) > Decimal(str(quote.get("discount_usd", 0))):
+        return best["code"]
+    return None

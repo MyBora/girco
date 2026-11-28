@@ -11,7 +11,7 @@ from agent.adapters.llm import Perception
 from agent.adapters.mock_sandbox import MockSandbox
 from agent.adapters.sandbox import Sandbox, SandboxError
 from agent.config import ROOT, Settings
-from agent.core.compliance import Blocked
+from agent.core.compliance import OPEN_SCENARIOS, Blocked
 from agent.runtime.actor import Journey, bootstrap
 from agent.runtime.store import Store
 from agent.runtime.worker import Worker
@@ -62,7 +62,9 @@ async def execute(args, db):
             reports = {}
             round_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
             scenarios = ("sc_05", "sc_07") if args.m2 else ("sc_02", "sc_13")
-            for scenario in ((None,) if args.evaluate == "all" else scenarios):
+            if args.evaluate != "milestone":
+                scenarios = (None if args.evaluate == "all" else args.evaluate,)
+            for scenario in scenarios:
                 reports[scenario or "all"] = await api.evaluate(scenario, cfg.version, round_id)
             folder = ROOT / "eval" / "rounds" / round_id
             folder.mkdir(parents=True)
@@ -90,8 +92,8 @@ def main():
     target.add_argument("--live-hidden", action="store_true", help="Connect to an authorized hidden run without dev helpers.")
     parser.add_argument("--with-llm", action="store_true", help="Use the configured paid model even with the offline sandbox.")
     parser.add_argument("--db", type=Path)
-    parser.add_argument("--evaluate", nargs="?", const="milestone", choices=("milestone", "all"),
-                        help="Record milestone scores or score all open scenarios in an authorized dev run.")
+    parser.add_argument("--evaluate", nargs="?", const="milestone", choices=("milestone", "all", *OPEN_SCENARIOS),
+                        help="Score the milestone, one named open scenario, or all open scenarios in an authorized dev run.")
     args = parser.parse_args()
     if args.watch and (not args.m2 or args.evaluate):
         parser.error("--watch requires --m2 without --evaluate")
