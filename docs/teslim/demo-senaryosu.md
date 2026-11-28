@@ -105,14 +105,14 @@ Konuşmacı yandaki Duplicate events kartını gösterir:
 
 ### 2:50–3:25 · Scoreboard
 
-> "Track D. 100 sentetik personalık sabit bir test setimiz var: 80'i geliştirme, 20'si ayrı tutulan kontrol. İlk sürüm 80/100 idi, düzeltmelerden sonra 94/100. Ayrı tutulan grupta 17'den 19'a çıktı ve hiçbir vakada yeni hata yok. Sağdaki liste her düzeltmenin hangi hata türünü kapattığını gösteriyor."
+> "Track D. 100 sentetik personalık sabit bir test setimiz var: 80'i geliştirme, 20'si ayrı tutulan kontrol. İlk sürüm 80/100 idi. İnceleme düzeltmeleriyle 94, Community Pass ile 96 oldu. Ayrı tutulan grupta 17, 19, 20. Hiçbir adımda yeni hata yok. Alttaki kartlar her adımın hangi hata türünü kapattığını gösteriyor."
 
 **Kip A ve resmî skor kaydı varsa:** "Üstte organizatörün `/dev/evaluate` sonucu, olduğu gibi gösteriliyor."
 **Yoksa:** "Resmî skor alanı bilerek boş. Ölçmediğimiz bir sayıyı göstermiyoruz."
 
 ### 3:25–3:45 · Kapanış (Present)
 
-> "Kalan altı vaka Founder dışındaki biletler. Community, Student ve Investor akışları henüz yok, bunu saklamıyoruz. Özetle: fiyat sunucudan, onay müşteriden, sipariş tek, izin her istekten önce. Teşekkürler."
+> "Founder ve Community biletleri uçtan uca çalışıyor. Kalan dört vaka Student ve Investor: bu biletler organizatörün uygunluk onayını istiyor ve o akış henüz yok, bunu saklamıyoruz. Özetle: fiyat sunucudan, onay müşteriden, sipariş tek, izin her istekten önce. Teşekkürler."
 
 ## 4. Bir şey ters giderse
 
@@ -134,7 +134,7 @@ Konuşmacı yandaki Duplicate events kartını gösterir:
 | İki ajan aynı anda çalışırsa? | Aynı SQLite dosyasını paylaşan iki süreç dosya kilidiyle engelleniyor. Her yazma deterministik bir anahtar taşıyor, sunucu aynı anahtarla aynı cevabı döndürüyor |
 | 1.000 personaya ölçeklenir mi? | İşçi kuyruğu, uyarlanır eşzamanlılık ve `Retry-After` uyumu var. Sayfalama 1.000 kayıtla yerelde test edildi. Canlı kapasite ölçülmedi |
 | Müşteri insan isterse? | Ajan satışı durduruyor, CRM'e süreli bir takip görevi açıyor ve tekrar temas etmiyor |
-| Neden diğer biletler yok? | Önce tek bileti uçtan uca doğrulanmış hâle getirdik. Kalan altı başarısız vakanın hepsi bu kapsamda |
+| Neden Student ve Investor yok? | Founder ve Community uçtan uca doğrulandı. Student ve Investor organizatörün uygunluk onayını istiyor. Ajan bu başvuruyu henüz yapmıyor ve söz vermiyor. Kalan dört başarısız vakanın hepsi bu |
 
 ## 6. Söylenmeyecekler
 

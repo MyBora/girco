@@ -82,3 +82,13 @@ async def test_fault_drills(tmp_path, fault, orders):
         assert result["confirm_requests"] == 2 and result["confirm_keys_distinct"] == 1
     if fault == "duplicate_events":
         assert result["events_served"] == 2 * result["events_stored"]
+
+
+async def test_community_journey_is_read_with_its_own_templates(tmp_path):
+    path = tmp_path / "run.sqlite"
+    await journey(path, lead="lead_003")
+    lead = snapshot(path, "lead_003")["lead"]
+    assert lead["proof"]["tier_id"] == "pass_community" and lead["proof"]["verified"]
+    agent_turns = [i for i in lead["journey"] if i["kind"] == "agent"]
+    assert agent_turns and all(i["act"] for i in agent_turns)
+    assert not any((c["rule"] or "").startswith("not applicable") for c in lead["decision"]["candidates"])

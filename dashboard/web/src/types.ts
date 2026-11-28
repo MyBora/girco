@@ -170,14 +170,15 @@ export interface Drill {
   events_stored: number;
 }
 
-export interface PersonaReport {
+export interface PersonaRound {
+  label: string;
   file: string;
-  modified_at: string;
   report: { total: number; passed: number; cases: { id: string; split: string; scenario: string; orders: number; failures: string[] }[] };
 }
 
 export interface Snapshot {
   meta: {
+    schema: number;
     mode: "live" | "replay";
     replay_reason?: string;
     generated_at: string;
@@ -220,6 +221,6 @@ export interface Snapshot {
   writes: { rowid: number; action: string; method: string; path: string; lead_id: string | null; dispatched: boolean; answered: boolean; key: string }[];
   audit: { lead_id: string; channel: string }[];
   scores: { round: string; file: string; modified_at?: string; reports?: unknown; error?: string }[];
-  persona_review: { baseline?: PersonaReport; reviewed?: PersonaReport } | null;
+  persona_rounds: PersonaRound[];
   drills: Drill[];
 }

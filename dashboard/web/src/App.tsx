@@ -4,6 +4,7 @@ import type { Snapshot } from "./types";
 import { CommandCenter } from "./CommandCenter";
 import { FaultLab, Ledger, Presentation, Scoreboard } from "./Views";
 import { Badge, Dot, FocusContext, Mono, ago, utcTime } from "./ui";
+import { ErrorBoundary } from "./ErrorBoundary";
 
 type Route = "command" | "present" | "faults" | "scores" | "ledger";
 const ROUTES: { id: Route; label: string }[] = [
@@ -164,16 +165,20 @@ export default function App() {
             <div className="py-20 text-center text-muted">
               {feed.mode === "loading" ? "Connecting to the read-only API…" : `No data: ${feed.error ?? "API unavailable"} and no cached snapshot.`}
             </div>
-          ) : route === "present" ? (
-            <Presentation s={s} />
-          ) : route === "faults" ? (
-            <FaultLab s={s} />
-          ) : route === "scores" ? (
-            <Scoreboard s={s} />
-          ) : route === "ledger" ? (
-            <Ledger s={s} />
           ) : (
-            <CommandCenter s={s} />
+            <ErrorBoundary resetKey={`${route}-${s.meta.generated_at}`}>
+              {route === "present" ? (
+                <Presentation s={s} />
+              ) : route === "faults" ? (
+                <FaultLab s={s} />
+              ) : route === "scores" ? (
+                <Scoreboard s={s} />
+              ) : route === "ledger" ? (
+                <Ledger s={s} />
+              ) : (
+                <CommandCenter s={s} />
+              )}
+            </ErrorBoundary>
           )}
         </main>
         {present && (

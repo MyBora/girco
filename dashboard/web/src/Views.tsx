@@ -167,28 +167,30 @@ export function FaultLab({ s }: { s: Snapshot }) {
 }
 
 // ================= Scoreboard =================
+type Round = Snapshot["persona_rounds"][number];
+const pass = (r: Round, split?: string) => {
+  const rows = r.report.cases.filter((c) => !split || c.split === split);
+  return { ok: rows.filter((c) => !c.failures.length).length, n: rows.length };
+};
+
+function stepDiff(prev: Round, next: Round) {
+  const before = new Map(prev.report.cases.map((c) => [c.id, c]));
+  const fixed: Record<string, string[]> = {};
+  const regressions: string[] = [];
+  for (const c of next.report.cases) {
+    const b = before.get(c.id);
+    if (!b) continue;
+    for (const f of b.failures) if (!c.failures.includes(f)) (fixed[f] ??= []).push(c.id);
+    if (c.failures.some((f) => !b.failures.includes(f))) regressions.push(c.id);
+  }
+  return { fixed, regressions };
+}
+
 export function Scoreboard({ s }: { s: Snapshot }) {
-  const pr = s.persona_review;
-  const base = pr?.baseline?.report;
-  const after = pr?.reviewed?.report;
-  const analysis = useMemo(() => {
-    if (!base || !after) return null;
-    const before = new Map(base.cases.map((c) => [c.id, c]));
-    const fixed: Record<string, string[]> = {};
-    const regressions: string[] = [];
-    for (const c of after.cases) {
-      const b = before.get(c.id);
-      if (!b) continue;
-      for (const f of b.failures) if (!c.failures.includes(f)) (fixed[f] ??= []).push(c.id);
-      if (c.failures.some((f) => !b.failures.includes(f))) regressions.push(c.id);
-    }
-    const split = (rep: typeof base, name: string) => {
-      const rows = rep.cases.filter((c) => c.split === name);
-      return `${rows.filter((c) => !c.failures.length).length}/${rows.length}`;
-    };
-    const still = after.cases.filter((c) => c.failures.length);
-    return { fixed, regressions, still, splits: { dev: [split(base, "dev"), split(after, "dev")], holdout: [split(base, "holdout"), split(after, "holdout")] } };
-  }, [base, after]);
+  const rounds = s.persona_rounds ?? [];
+  const steps = useMemo(() => rounds.slice(1).map((r, i) => ({ from: rounds[i], to: r, ...stepDiff(rounds[i], r) })), [rounds]);
+  const last = rounds.at(-1);
+  const still = last ? last.report.cases.filter((c) => c.failures.length) : [];
 
   return (
     <div className="space-y-4">
@@ -216,54 +218,63 @@ export function Scoreboard({ s }: { s: Snapshot }) {
         Below: the team's local 100-persona suite (mock sandbox, rules perception). Not an official score and not a conversion rate.
       </div>
 
-      {base && after && analysis ? (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_1.4fr]">
-          <Panel title="Persona suite · v1 → v2" aside={<Mono className="text-[11px] text-faint">n = {after.total} (80 dev / 20 holdout)</Mono>}>
-            <div className="flex items-end gap-6">
-              <div>
-                <div className="text-[11px] uppercase tracking-[0.08em] text-faint">v1 baseline</div>
-                <Mono className="text-3xl text-muted">{base.passed}/{base.total}</Mono>
-              </div>
-              <div className="pb-2 text-faint">→</div>
-              <div>
-                <div className="text-[11px] uppercase tracking-[0.08em] text-faint">v2 reviewed</div>
-                <Mono className={`text-3xl ${after.passed === after.total ? "text-ok" : "text-ink"}`}>{after.passed}/{after.total}</Mono>
-              </div>
+      {rounds.length ? (
+        <>
+          <Panel title={`Persona suite · v1 → v${rounds.length}`} aside={<Mono className="text-[11px] text-faint">n = {last?.report.total} (80 dev / 20 holdout)</Mono>}>
+            <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
+              {rounds.map((r, i) => {
+                const all = pass(r);
+                return (
+                  <div key={r.file} className="flex items-end gap-6">
+                    {i > 0 && <div className="pb-6 text-faint">→</div>}
+                    <div>
+                      <div className="text-[11px] uppercase tracking-[0.08em] text-faint">{r.label}</div>
+                      <Mono className={`text-3xl ${i === rounds.length - 1 ? "text-ink" : "text-muted"}`}>
+                        {all.ok}/{all.n}
+                      </Mono>
+                      <div className="num text-[11px] text-faint">
+                        dev {pass(r, "dev").ok}/{pass(r, "dev").n} · holdout {pass(r, "holdout").ok}/{pass(r, "holdout").n}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
             <div className="mt-3 space-y-1">
-              <Kv k="dev split" v={`${analysis.splits.dev[0]} → ${analysis.splits.dev[1]}`} />
-              <Kv k="holdout split" v={`${analysis.splits.holdout[0]} → ${analysis.splits.holdout[1]}`} />
-              <Kv k="cases with a new failed check" v={analysis.regressions.length} tone={analysis.regressions.length ? "bad" : "ok"} />
-              <Kv k="still failing" v={analysis.still.length} tone={analysis.still.length ? "warn" : "ok"} />
+              <Kv k="cases with a new failed check (all steps)" v={steps.reduce((n, st) => n + st.regressions.length, 0)} tone={steps.some((st) => st.regressions.length) ? "bad" : "ok"} />
+              <Kv k="still failing" v={still.length} tone={still.length ? "warn" : "ok"} />
             </div>
-            {analysis.still.length > 0 && (
+            {still.length > 0 && (
               <div className="mt-2 text-[11px] text-faint">
-                still failing: {analysis.still.map((c) => `${c.id} (${c.scenario}: ${c.failures.map((f) => PERSONA_CHECK[f] ?? f).join(", ")})`).join(" · ")}
+                still failing: {still.map((c) => `${c.id} (${c.scenario}: ${c.failures.map((f) => PERSONA_CHECK[f] ?? f).join(", ")})`).join(" · ")}
               </div>
             )}
-            <div className="mt-2 text-[10px] text-faint">
-              <Mono>{pr?.baseline?.file}</Mono> → <Mono>{pr?.reviewed?.file}</Mono>
-            </div>
+            <div className="mt-2 text-[10px] text-faint">{rounds.map((r) => r.file).join(" → ")}</div>
           </Panel>
-          <Panel title="What each fix repaired · failure category">
-            <div className="space-y-2">
-              {Object.entries(analysis.fixed)
-                .sort((a, b) => b[1].length - a[1].length)
-                .map(([check, ids]) => (
-                  <div key={check} className="flex flex-wrap items-baseline gap-2 text-[12px]">
-                    <Badge tone="ok">fixed ×{ids.length}</Badge>
-                    <span>{PERSONA_CHECK[check] ?? check}</span>
-                    <Mono className="text-[10px] text-faint">{check}</Mono>
-                    <span className="text-[10px] text-faint">{ids.join(" ")}</span>
-                  </div>
-                ))}
-              {!Object.keys(analysis.fixed).length && <Empty title="No fixed checks between the two reports" />}
-            </div>
-            <div className="mt-2 text-[10px] text-faint">Category = the persona-suite check that failed in v1 and passes in v2, per case.</div>
-          </Panel>
-        </div>
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            {steps.map((st) => (
+              <Panel key={st.to.file} title={`${st.from.label} → ${st.to.label} · what was fixed`}>
+                <div className="space-y-2">
+                  {Object.entries(st.fixed)
+                    .sort((a, b) => b[1].length - a[1].length)
+                    .map(([check, ids]) => (
+                      <div key={check} className="flex flex-wrap items-baseline gap-2 text-[12px]">
+                        <Badge tone="ok">fixed ×{ids.length}</Badge>
+                        <span>{PERSONA_CHECK[check] ?? check}</span>
+                        <Mono className="text-[10px] text-faint">{check}</Mono>
+                        <span className="text-[10px] text-faint">{ids.join(" ")}</span>
+                      </div>
+                    ))}
+                  {!Object.keys(st.fixed).length && <span className="text-[12px] text-faint">no check changed from failing to passing</span>}
+                  {st.regressions.length > 0 && <div className="text-[12px] text-bad">new failures: {st.regressions.join(", ")}</div>}
+                </div>
+                <div className="mt-2 text-[10px] text-faint">Category = the persona-suite check that failed before and passes after, per case.</div>
+              </Panel>
+            ))}
+          </div>
+        </>
       ) : (
-        <Empty title="Persona review reports not found">Expected eval/rounds/persona-review/baseline.json and reviewed.json</Empty>
+        <Empty title="Persona reports not found">Expected eval/rounds/persona-review/*.json</Empty>
       )}
     </div>
   );

@@ -3,7 +3,8 @@ import type { Snapshot } from "./types";
 
 const POLL_MS = 2000;
 const TIMEOUT_MS = 4000;
-const CACHE_KEY = "girco.dashboard.snapshot.v1";
+const CACHE_KEY = "girco.dashboard.snapshot";
+export const SCHEMA = 2; // must match dashboard/snapshot.py SCHEMA
 
 export interface Feed {
   snapshot: Snapshot | null;
@@ -18,7 +19,8 @@ export interface Feed {
 function readCache(): Snapshot | null {
   try {
     const raw = localStorage.getItem(CACHE_KEY);
-    return raw ? (JSON.parse(raw) as Snapshot) : null;
+    const snap = raw ? (JSON.parse(raw) as Snapshot) : null;
+    return snap?.meta?.schema === SCHEMA ? snap : null; // never render a snapshot from another app version
   } catch {
     return null;
   }

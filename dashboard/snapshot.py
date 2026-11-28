@@ -20,6 +20,7 @@ from agent.core.compliance import Blocked, Context, authorize, channel_allowed, 
 from agent.core.models import Lead, Quote
 from agent.runtime.event_loop import current_customer_answer, customer_inbound, inbound
 
+SCHEMA = 2  # bump when the snapshot shape changes; the web app ignores cached snapshots of another schema
 ACTS = ("open", "travel", "matching", "fit", "follow", "offer", "clarify")
 DISCUSSED = ((), ("travel",), ("matching",), ("matching", "travel"))
 STAGE_LABEL = {
@@ -61,14 +62,15 @@ def msg_id(event):
     return event.get("message_id") or (event.get("message") or {}).get("message_id") or (event.get("payload") or {}).get("message_id")
 
 
-def detect_act(text, quote):
+def detect_act(text, quote, tier):
     """Which approved template produced this agent text (matched with the agent's own renderer)."""
     for lang in ("tr", "en"):
         for version in (2, 1):
             for act in ACTS:
                 for discussed in DISCUSSED:
                     try:
-                        if message(act, lang, quote if act in {"offer", "clarify"} else None, discussed, version) == text:
+                        if message(act, lang, quote if act in {"offer", "clarify"} else None, discussed, version,
+                                   tier_id=tier) == text:
                             return act, list(discussed)
                     except (ValueError, KeyError, AttributeError):
                         continue
@@ -87,16 +89,22 @@ def latest_scores():
     return found
 
 
-def persona_review():
-    folder = ROOT / "eval" / "rounds" / "persona-review"
-    out = {}
-    for name in ("baseline", "reviewed"):
-        path = folder / f"{name}.json"
+# The team's 100-persona rounds, oldest first. Same corpus and format (eval/persona_suite.py).
+PERSONA_ROUNDS = (
+    ("v1 baseline", "persona-review/baseline.json"),
+    ("v2 review fixes", "persona-review/reviewed.json"),
+    ("v3 Community Pass", "community-mock/sonuclar.json"),
+)
+
+
+def persona_rounds():
+    out = []
+    for label, rel in PERSONA_ROUNDS:
+        path = ROOT / "eval" / "rounds" / rel
         if path.exists():
-            out[name] = {"file": str(path.relative_to(ROOT)),
-                         "modified_at": datetime.fromtimestamp(path.stat().st_mtime, timezone.utc).isoformat(),
-                         "report": json.loads(path.read_text(encoding="utf8"))}
-    return out or None
+            out.append({"label": label, "file": str(path.relative_to(ROOT)),
+                        "report": json.loads(path.read_text(encoding="utf8"))})
+    return out
 
 
 def drills(folder: Path):
@@ -166,6 +174,7 @@ class Builder:
         return rows
 
     def journey(self, lead, state, events, writes, quote):
+        tier = state.get("tier", "pass_founder")
         items = []
         by_sim_start = {w["response"]["simulation_id"]: w for w in writes
                         if w["action"] == "start" and w["response"] and w["response"].get("simulation_id")}
@@ -198,7 +207,7 @@ class Builder:
                 index = turn_events[sim].index(e)
                 w = (turns_by_sim.get(sim) or [None] * (index + 1))[index] if index < len(turns_by_sim.get(sim, [])) else None
                 if w:
-                    act, recap = detect_act(w["body"].get("text", ""), quote)
+                    act, recap = detect_act(w["body"].get("text", ""), quote, tier)
                     items.append({"seq": seq, "sub": 0, "kind": "agent", "channel": "voice", "at": at,
                                   "text": w["body"].get("text"), "act": act, "recap": recap, "ref": e.get("event_id")})
                     reply = ((w["response"] or {}).get("next") or {})
@@ -212,7 +221,7 @@ class Builder:
                 mid = msg_id(e)
                 w = sent.get(mid)
                 text = w["body"].get("text") if w else None
-                act, recap = detect_act(text or "", quote)
+                act, recap = detect_act(text or "", quote, tier)
                 items.append({"seq": seq, "sub": 0, "kind": "agent", "channel": e.get("channel"), "at": at,
                               "text": text, "act": act, "recap": recap, "ref": mid,
                               "status": status.get(mid, "queued"), "subject": (w or {}).get("body", {}).get("subject")})
@@ -258,7 +267,7 @@ class Builder:
 
         def text(act):
             try:
-                return message(act, lang, ctx.quote, discussed, cv)
+                return message(act, lang, ctx.quote, discussed, cv, tier_id=s.get("tier", "pass_founder"))
             except (ValueError, KeyError):
                 return None
 
@@ -277,7 +286,7 @@ class Builder:
             if channel == "email":
                 body["subject"] = "Your Istanbul event quote" if lang.startswith("en") else "İstanbul etkinliği teklifiniz"
             out.append({"id": channel, "label": label, **(check("message", body, act=act) if body["text"] else
-                                                       {"allowed": False, "rule": "No Founder quote to send yet"})})
+                                                       {"allowed": False, "rule": "No server quote to send yet"})})
         if ctx.quote:
             out.append({"id": "confirm", "label": "Confirm the order",
                         **check("confirm", {"quote_id": ctx.quote.quote_id, "hold_id": s.get("hold_id"),
@@ -569,7 +578,7 @@ class Builder:
         optout_report = self.optout_report()
         return {
             "meta": {
-                "mode": "live", "generated_at": now_iso(), "environment": self.view.environment,
+                "schema": SCHEMA, "mode": "live", "generated_at": now_iso(), "environment": self.view.environment,
                 "run_id": run, "run_kind": current.get("kind"), "sandbox_clock": current["clock"]["now"],
                 "clock_ticks": self.view.ticking_clock, "business_version": current.get("business_version"),
                 "db": str(self.db_path.relative_to(ROOT)) if self.db_path.is_relative_to(ROOT) else self.db_path.name,
@@ -600,6 +609,6 @@ class Builder:
             "writes": writes,
             "audit": audit[-200:],
             "scores": latest_scores(),
-            "persona_review": persona_review(),
+            "persona_rounds": persona_rounds(),
             "drills": drills(self.drills_dir),
         }
