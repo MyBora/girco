@@ -13,6 +13,10 @@
 - Karar: korundu / geri alındı
 -->
 
+## 28 Kasım 2026 · M2 kuyruk ve yeniden başlatma
+
+Üç kanallı Founder akışına müşteri başına seri yürütme, ortak olay imleci, kalıcı kanal engelleri ve run saatini kullanan bekleme kuyruğu eklendi. Kayıp confirm yanıtı, oturum kapatılmadan önce çökme ve yazma sırası beklerken gelen opt-out ayrı testlerle doğrulandı. Tek gerçek model denemesinde yedi çağrı tamamlandı. [M2 raporu](../eval/rounds/m2-mock/rapor.md)
+
 ## 28 Kasım 2026 · M0–M1 yerel doğrulama
 
 - Founder yolculuğu üç sesli tur, bir WhatsApp, bir e-posta ve 231,20 USD tutarında tek mock siparişle tamamlandı. Kaynak teklif ve onaylanan adet müşteri kaydına bağlandı.

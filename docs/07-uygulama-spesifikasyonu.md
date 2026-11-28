@@ -464,6 +464,8 @@ evidence: <turn_id|message_id>: "<müşterinin cümlesi, kısa>"
 
 ## 17. Bilinmeyenler: varsayılan davranış ve tespit
 
+**M2 yerel doğrulama, 28 Kasım.** Müşteri başına en fazla bir aktif aktör aynı SQLite dosyası ve süreç kilidiyle korunur. Tepki bekleyen yolculuk, gelen mesajla veya bir sanal dakika sonra yeniden kontrol edilir. Bu kontrol kendi başına yeni müşteri mesajı üretmez. `--lead` ile bir müşteri seçilebilir. Sürekli işçi şu aşamada Founder yolculuğunu ve dev türünü destekler. Organizatörün saatlik hakkının hangi işleme uygulandığı ve resmî sc_05/sc_07 sonuçları canlı doğrulamayı bekliyor. [M2 ölçümleri](../eval/rounds/m2-mock/rapor.md)
+
 **M0–M1 uygulama kararları (28 Kasım).** İlk yolculuk aynı SQLite dosyasını kullanan tek süreçle çalışır. Cursor, olay, müşteri ve yazma niyeti run'a göre ayrılır. TODO(canlı dev): gerçek müşteri onayının ve yanıt ilişkisinin alanlarını doğrula. Bu sürümde sunucu onay kaydı eksikse bekle. Dev yardımcısını yalnızca bu teklife kanıtlanmış evetten sonra kullan. HTTP zaman aşımında aynı anahtar yeniden kullanılır. Başarılı `202 queued` yanıtını oynatmak yeni teslim anlamına gelmez. E-posta cevabını `in_reply_to` veya aynı thread'deki sıralı gönderimle ilişkilendir. Belirsizse siparişi beklet. Sonraki ekip aynı kimliğe reset yapılan run için yeni yerel veritabanı kullanmalı.
 
 Ekip 21 gerçek saat / 21 sanal gün erişim penceresi bildirdi. Teklif kotası ve açılış dakikası doğrulanmış değil. M1'de tek uygun kampanyayla sunucudan teklif alınıyor. Ana track C. D için daha sonra karşılaştırmalı ölçüm gerekecek. Canlı erişim açıldığında ilk kontrol sc_02 ve sc_13. Yapılandırılmış dil algılama sağlayıcısı OpenAI ve başlangıç modeli `gpt-6-luna`. Anahtarsız yerel testte aynı arayüzün kurallı sürümü çalışır.

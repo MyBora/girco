@@ -455,6 +455,8 @@ student_verified, notes, details{role, startup, objections[], primary_goal} | nu
 
 > **Durum (28 Kasım):** Cevaplar bilinmiyor. Her biri için varsayılan davranış ve çalışırken tespit yöntemi `07-uygulama-spesifikasyonu.md` §17'de.
 
+M2 yerel denemesinde 24 seed kaydından yedisi Founder yolculuğuna uygundu. Yeniden başlatmada yeni sipariş oluşmadı ve mock audit boş kaldı. Tek bir sentetik yolculuk gerçek GPT-6 Luna ile de tamamlandı. Organizatörün dev run'ındaki kota, audit ve skor ölçümleri erişim açılınca yapılacak. [Deneme koşulları ve sonuçlar](../eval/rounds/m2-mock/rapor.md)
+
 1. **Gizli run'da müşteri onayı nasıl kaydediliyor?** Persona açık "evet" dediğinde sunucu mu kaydediyor? `approval_id` nereden geliyor: olaydan mı, oturum yanıtından mı, mesaj yanıtından mı? Bunu gösteren bir olay tipi var mı?
 2. **"Saatte 1 hak" neyi ifade ediyor?** API'de teklif kotası yok. Kastedilen sesli oturum mu, gizli değerlendirme çalıştırması mı, yoksa teklif mi?
 3. **Run saati hızı:** 1 gerçek saat = 1 run günü mü? Hold'un 15 dakikası run saatine mi, gerçek saate mi göre?

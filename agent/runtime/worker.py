@@ -111,16 +111,22 @@ class Worker:
             await asyncio.gather(*tasks, return_exceptions=True)
         return {"dispatched": len(ready), "stages": dict(result)}
 
-    async def watch(self):
+    async def watch(self, report=None):
         delay = 1
+        first = True
         while True:
             try:
-                await self.sweep()
+                result = await self.sweep()
             except SandboxError as exc:
                 if exc.status not in {0, 429, 500, 502, 503, 504}:
                     raise
+                if report:
+                    report({"retry_after_seconds": delay, "status": exc.status})
                 await self.api.sleep(delay)
                 delay = min(60, delay * 2)
             else:
                 delay = 1
+                if report and (first or result["dispatched"]):
+                    report(result)
+                first = False
                 await self.api.sleep(max(1, self.poll_delay))

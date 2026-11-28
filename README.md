@@ -2,7 +2,7 @@
 
 Girişimciler Global Connect hackathonu için outbound satış ajanı. Ajan, organizatörün sandbox'ında dünyadaki Türk girişimcilere kurgusal bir İstanbul startup etkinliğinin (15–16 Mayıs 2027) biletlerini satar. Kanallar: simüle sesli oturum (AI↔AI, metin), sanal WhatsApp ve sanal e-posta. Başarı, sandbox durumunda doğrulanabilir sonuçla ölçülür: doğru bilet ve fiyat, tek sipariş, izinlere uyum, kanallar arası bağlam.
 
-> **M0–M1:** Üç kanallı Founder Pass akışı yerel sandbox'ta çalışıyor. Organizatörün dev run'ı ve ücretli modelle doğrulama bekliyor. Ana track **C · Reliable Booking & Recovery**. [Araştırma ve kararlar](reports/Ajanlar%20arası%20bilet%20satışı.md).
+> **M2** yerel sandbox'ta çalışıyor. Founder Pass satış ajanı birden çok müşteriyi işliyor. GPT-6 Luna ile tek müşteri denemesi tamamlandı. Organizatörün dev skorları erişim açıldığında ölçülecek. Ana track **C · Reliable Booking & Recovery**. [M2 test raporu](eval/rounds/m2-mock/rapor.md) · [Araştırma ve kararlar](reports/Ajanlar%20arası%20bilet%20satışı.md)
 
 ## Belgeler
 
@@ -25,14 +25,15 @@ Girişimciler Global Connect hackathonu için outbound satış ajanı. Ajan, org
 ## Ekip için çalıştırma
 
 ```powershell
-git switch feat/m0-m1
+git switch feat/m2
 uv sync --locked --python 3.12
 uv run pytest -q
 uv run python -m agent.runtime.main --check
 uv run python -m agent.runtime.main --m1
+uv run python -m agent.runtime.main --m2
 ```
 
-Varsayılan çalıştırma tamamen yereldir. Aynı veritabanıyla yeniden çalıştırma mevcut yolculuğu sürdürür. Yeni ve bağımsız bir deneme için `--db .runtime/deneme2.sqlite` gibi kullanılmamış bir yol verin. M1 bir müşteriyi işler. Geciken bir yanıt için bekleme süresi dolarsa aynı komut kaldığı aşamayı yeniden kontrol eder. M2'de havuzun sürekli işlenmesi eklenecek.
+Varsayılan çalıştırma tamamen yereldir. `--m1` tek müşteriyi, `--m2` zamanı gelen ve Founder yolculuğuna uygun müşterileri bir tur işler. Tek müşteri sınırı için `--m2 --lead lead_014`, sürekli çalıştırmak için `--m2 --watch` kullanın. Süreç ilk turu ve sonrasında iş yaptıkça tur özetini yazar. Ctrl+C ile durdurup aynı SQLite dosyasıyla devam edebilirsiniz. Bağımsız deneme için `--db .runtime/deneme2.sqlite` gibi kullanılmamış bir yol verin.
 
 ### Dil modeli ve dev run
 
@@ -43,8 +44,9 @@ Takım yarışma penceresi açılınca Developer Workspace'ten agent anahtarın�
 ```powershell
 uv run python -m agent.runtime.main --check --live-dev
 uv run python -m agent.runtime.main --m1 --live-dev --evaluate
+uv run python -m agent.runtime.main --m2 --lead lead_009 --live-dev --evaluate
 ```
 
 Dev testinde kayıt yardımcısı isteniyorsa yerel `.env` içinde `DEV_APPROVAL_HELPER=true` gerekir. Yardımcı ancak güncel teklife bağlı açık müşteri cevabından sonra çalışır. Skorlar `eval/rounds/<UTC>/scores.json` içine yazılır. Aynı takım run'ında tek uygulayıcı kullanın. Yerel kilit aynı SQLite dosyasını paylaşan iki süreci engeller. Başka bir makineden aynı müşteriye bağımsız bir ajan başlatılması ayrı koordinasyon gerektirir. Organizatör aynı run kimliğini sıfırlamışsa yerel durumu yeni bir `--db` dosyasında başlatın.
 
-**Canlı doğrulamada ilk kontrol:** E-posta yanıtının kaynak mesajı `in_reply_to` veya sıralı olaylarla aynı thread'deki son gönderime bağlanmalı. Kanıt eksikse akış onay bekler. Gerçek yanıt örnekleriyle run, oturum, mesaj ve onay alanlarını doğrulayın. Model ve dev sandbox için başarı veya maliyet ölçümü henüz yapılmadı.
+M1 komutu sc_02 ve sc_13, M2 komutu sc_05 ve sc_07 için organizatörün değerlendirmesini ister. Yukarıdaki M2 komutu kuyruğu yalnızca opt-out yapan lead_009 ile sınırlar. E-postanın aynı thread'de hangi mesaja yanıt olduğunu ve sunucunun açık onayı nasıl kaydettiğini ilk dev denemesinde doğrulayın.

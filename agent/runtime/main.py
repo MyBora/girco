@@ -41,7 +41,13 @@ async def execute(args, db):
         if args.m2:
             worker = Worker(api, model, (run, leads, tickets, campaigns), helper, only_lead=args.lead)
             if args.watch:
-                await worker.watch()
+                def report(progress):
+                    entry = {"clock": worker.run["clock"]["now"], **progress}
+                    if use_model:
+                        entry["llm_usage"] = model.usage
+                        entry["llm_error"] = model.last_error
+                    print(json.dumps(entry), flush=True)
+                await worker.watch(report)
             result.update(await worker.sweep())
         else:
             j = Journey(api, model, run, leads[args.lead or "lead_014"], tickets, campaigns, helper)
@@ -96,6 +102,8 @@ def main():
             finally:
                 db.close()
         print(json.dumps(result, ensure_ascii=True, indent=2))
+    except KeyboardInterrupt:
+        parser.exit(0, "Worker stopped. Progress is saved.\n")
     except Timeout:
         parser.exit(1, "Another agent is using this state database.\n")
     except (ValueError, KeyError, SandboxError) as exc:
