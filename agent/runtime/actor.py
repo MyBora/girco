@@ -5,7 +5,8 @@ from datetime import datetime, timedelta, timezone
 from pydantic import ValidationError
 
 from agent.adapters.sandbox import SandboxError
-from agent.core.acceptance import asks_for_email, asks_for_time, asks_for_whatsapp, explicit_yes, opt_out, whatsapp_only
+from agent.core.acceptance import (SHORT_YES, asks_for_email, asks_for_time, asks_for_whatsapp, explicit_yes, normalize,
+                                   offers_program, opt_out, whatsapp_only)
 from agent.core.channels import closing_prompt, journey_message, offer_channel
 from agent.core.compliance import (Blocked, Context, EligibilityChanged, OverBudget, SupersededAnswer,
                                    TicketPreferenceChanged, can_start_journey, channel_allowed, check_budget, eligibility_state,
@@ -15,7 +16,7 @@ from agent.core.idempotency import key
 from agent.core.models import Lead, OrderReceipt, Quote, TicketHold
 from agent.core.offers import (REVIEW_TIERS, TICKET_NAMES, better_quoted_campaign, campaign_for_founder,
                                mentions_other_pass, requested_quantity, serves)
-from agent.runtime.event_loop import collect, current_customer_answer, customer_inbound
+from agent.runtime.event_loop import collect, current_customer_answer, customer_inbound, outbound_id, reply_on_other_channel
 from agent.runtime.crm import publish
 from agent.runtime import learning
 
@@ -169,7 +170,7 @@ class Journey:
             await publish(self.api, self.ctx, self.lead_id)
         return await self.api.write(action, body, self.ctx, intent, refresh=self.refresh)
 
-    async def poll_reply(self, channel, msg):
+    async def poll_reply(self, channel, msg, *, other_channels=False):
         until = asyncio.get_running_loop().time() + self.wait_seconds
         while True:
             await self.refresh()
@@ -178,7 +179,8 @@ class Journey:
             candidates = []
             active_message = None
             delivery = None
-            for e in self.history():
+            history = self.history()
+            for e in history:
                 if e.get("thread_id") != msg["thread_id"] or e.get("channel") != channel:
                     continue
                 # Some event versions omit in_reply_to. Use a sequenced, observed
@@ -192,7 +194,10 @@ class Journey:
                 referenced = m.get("in_reply_to") or e.get("in_reply_to") or (active_message if e.get("sequence") is not None else None)
                 if m and referenced == msg["message_id"]:
                     candidates.append((e, m))
+            alternate = reply_on_other_channel(history, msg) if other_channels else None
             if not channel_allowed(self.ctx, channel):
+                if alternate and channel_allowed(self.ctx, alternate[0]["channel"]):
+                    return alternate
                 other = "email" if channel == "whatsapp" else "whatsapp"
                 asked = asks_for_email if other == "email" else asks_for_whatsapp
                 if candidates and asked(candidates[-1][1]["text"]) and channel_allowed(self.ctx, other):
@@ -207,6 +212,8 @@ class Journey:
                     "Teklif için müşteri yanıtı bekleniyor", sequence=(delivery or candidates[0][0]).get("sequence", 0),
                     deal_stage="proposal_sent")
                 self.save(self.s["stage"], record=record, delivered_quote=quote_id)
+            if alternate and channel_allowed(self.ctx, alternate[0]["channel"]):
+                return alternate
             if candidates:
                 return candidates[-1]
             remaining = until - asyncio.get_running_loop().time()
@@ -444,6 +451,8 @@ class Journey:
         intent = f'{channel}-{s["round"]}-{act}'
         if act == "offer" and s.get("switch_source"):
             intent += "-" + s["switch_source"]
+        if act == "clarify" and body.get("in_reply_to") and s.get("cross_channel_source") == body["in_reply_to"]:
+            intent += "-" + body["in_reply_to"]
         result = await self.write("message", body, intent)
         require(result.get("lead_id") == self.lead_id and result.get("channel") == channel
                 and ("thread_id" not in body or result.get("thread_id") == body["thread_id"]), "Unexpected message receipt")
@@ -494,7 +503,76 @@ class Journey:
         channel = s.get("closing_channel", "email")
         prompt = await self.send(channel, act)
         key = "email" if channel == "email" else "wa_offer"
-        self.save("accept", asked_quote=self.ctx.quote.quote_id, reconfirmed=act == "clarify", **{key: prompt})
+        self.save("accept", asked_quote=self.ctx.quote.quote_id, reconfirmed=act == "clarify",
+                  **{key: {**prompt, "channel": channel, "quote_id": self.ctx.quote.quote_id}})
+
+    async def other_yes_purpose(self, history, event, msg):
+        """Identify the question before interpreting a short affirmative on the other channel."""
+        channel, thread = event["channel"], event["thread_id"]
+        conversation = [e for e in history if e.get("thread_id") == thread and e.get("channel") == channel]
+        last = next((e for e in reversed(conversation) if e.get("event_type") == "message.queued"), None)
+        referenced = msg.get("in_reply_to") or event.get("in_reply_to")
+        if last is None:
+            return None if referenced else "clarify"
+        parent = {"message_id": outbound_id(last), "channel": channel, "thread_id": thread}
+        if not current_customer_answer(history, msg["message_id"], parent):
+            return None
+        if not referenced and any(customer_inbound(e) and type(e.get("sequence")) is int
+                                  and last["sequence"] < e["sequence"] < event["sequence"] for e in conversation):
+            # The earlier question already received an answer. This new unthreaded yes needs its own context.
+            return "clarify"
+        try:
+            question = await self.api.read("messages/" + path_id(parent["message_id"]))
+        except SandboxError as exc:
+            if exc.status == 404:
+                return None
+            raise
+        if (question.get("lead_id") == self.lead_id and question.get("direction", "outbound") == "outbound"
+                and all(question.get(k) == v for k, v in parent.items())
+                and offers_program(question.get("text") or "") and normalize(msg["text"]) in SHORT_YES):
+            return "program"
+        return None
+
+    async def handle_other_channel(self, event, msg) -> bool:
+        """Return true only when this reply belongs to a known closing prompt for the current quote."""
+        s = self.s
+        channel, thread = event["channel"], path_id(event["thread_id"])
+        source = path_id(msg["message_id"])
+        history = self.history()
+        previous = s.get("wa_offer" if channel == "whatsapp" else "email") or {}
+        if (previous.get("quote_id") == self.ctx.quote.quote_id and previous.get("channel") == channel
+                and current_customer_answer(history, source, previous)):
+            self.save("accept", closing_channel=channel, offer_channel=channel)
+            return True
+
+        obs = await self.perception.observe(msg["text"], channel, s["language"], "")
+        request_here = asks_for_whatsapp if channel == "whatsapp" else asks_for_email
+        if obs.intent == "program":
+            purpose = "program"
+        elif ((obs.intent == "offer_requested" and obs.channel in {"none", channel}) or request_here(msg["text"])
+              or normalize(msg["text"]) in {"buradan devam edelim", "let's continue here", "let’s continue here"}):
+            purpose = "clarify"
+        elif explicit_yes(msg["text"]) or normalize(msg["text"]) in SHORT_YES:
+            purpose = await self.other_yes_purpose(history, event, msg)
+        else:
+            return False
+        if not purpose or s["touches"] >= 3:
+            return False
+        if purpose == "clarify" and s.get("channel_clarified_quote") == s["asked_quote"]:
+            return False
+        if obs.language != "mixed":
+            s["language"] = obs.language
+        s["threads"][channel] = thread
+        if purpose == "program":
+            self.request_program(msg, channel, obs.channel)
+            return False
+        if self.revise_quantity(msg, channel, channel):
+            return False
+        self.save("reconfirm", closing_channel=channel, offer_channel=channel, channel_clarified_quote=s["asked_quote"],
+                  cross_channel_source=source,
+                  reply_to=source, reply_channel=channel, accepted_label=False, accept_quote=None, evidence="")
+        await self.ask_order("clarify")
+        return False
 
     def waits_for_decision(self, msg):
         if not asks_for_time(msg["text"]):
@@ -543,12 +621,16 @@ class Journey:
         if s["stage"] == "accept":
             channel = s.get("closing_channel", "email")
             prompt = closing_prompt(s)
-            reply = await self.poll_reply(channel, prompt)
+            reply = await self.poll_reply(channel, prompt, other_channels=True)
             if not reply:
                 if s.get("terminal") or not channel_allowed(self.ctx, channel):
                     self.save("stopped", terminal=s.get("terminal") or channel + " suppressed")
                 return
             event, msg = reply
+            if event["channel"] != channel:
+                if not await self.handle_other_channel(event, msg):
+                    return
+                channel, prompt = s["closing_channel"], closing_prompt(s)
             if not current_customer_answer(self.history(), msg["message_id"], prompt):
                 return
             if self.waits_for_decision(msg):

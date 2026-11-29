@@ -139,7 +139,8 @@ class Store:
 
     def history(self, run, lead):
         rows = self.db.execute("SELECT data FROM events WHERE run=? AND lead=? ORDER BY rowid", (run, lead))
-        return sorted((json.loads(r[0]) for r in rows), key=lambda e: e.get("sequence", 0))
+        return sorted((json.loads(r[0]) for r in rows),
+                      key=lambda e: e["sequence"] if type(e.get("sequence")) is int else 0)
 
     def _suppress(self, run, lead, channels):
         self.db.executemany("INSERT OR IGNORE INTO dnc VALUES(?,?,?)",

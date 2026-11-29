@@ -7,7 +7,7 @@ from typing import Literal
 import httpx
 from pydantic import BaseModel, ConfigDict, ValidationError
 
-from agent.core.acceptance import asks_for_email, asks_for_time, asks_for_whatsapp, explicit_yes, normalize, opt_out
+from agent.core.acceptance import SHORT_YES, asks_for_email, asks_for_time, asks_for_whatsapp, explicit_yes, normalize, opt_out
 from agent.core.idempotency import key
 from agent.runtime.limiter import AdaptiveLimiter
 
@@ -18,9 +18,6 @@ class Observation(BaseModel):
     channel: Literal["voice", "email", "whatsapp", "none"]
     suppression: Literal["voice", "email", "whatsapp", "all", "none"]
     language: Literal["tr", "en", "mixed"]
-
-
-SHORT_YES = {"evet", "yes", "tamam", "olur", "ok", "okay", "sure"}
 
 
 def local(text, channel, language):

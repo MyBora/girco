@@ -356,6 +356,10 @@ Sipariş yolunu yalnızca hepsi doğru olduğunda aç:
 - Açık niyet yok
 - Sipariş yok
 
+Teklif e-postadayken müşteri WhatsApp’tan yazarsa ajan yanıtın hangi soruya ait olduğunu o konuşmada kontrol eder. “Programı göndereyim mi?” sorusuna gelen “evet” üzerine programı paylaşır. Önünde açık bir soru bulunmayan “evet” için izin ve takip hakkı varsa aynı konuşmada adet, bilet, toplam tutar, varsa kampanya ve güncel teklif numarasıyla bir kez sipariş onayı ister.
+
+Müşteri aynı güncel teklifin tam özetli sipariş sorusunu gördüğü kanallardan birine dönüp açıkça onay verirse kapanış orada ilerler. Adet değişip yeni teklif oluştuğunda eski soruya sonradan gelen onay yeni teklif için kullanılamaz.
+
 Ayrıntı: 01 §7.6.
 
 ### 12.2 Onay kaydı → hold → confirm (aynı adımda)

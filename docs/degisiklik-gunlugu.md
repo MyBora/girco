@@ -13,6 +13,10 @@
 - Karar: korundu / geri alındı
 -->
 
+## 29 Kasım 2026 · Track B kanal değişiminde sipariş onayı
+
+Ajan, yazılı teklif açıkken diğer izinli kanala gelen yanıtın hangi soruya ait olduğunu kontrol ediyor. Program isteyen müşteriye program gidiyor. Bağlamı belirsiz onay için güncel teklif bir kez soruluyor. Aynı teklife ait açık sipariş onayı, müşteri önceki konuşmaya dönse de işleniyor. [Yerel doğrulama](../eval/rounds/track-b-checkout-local/rapor.md)
+
 ## 29 Kasım 2026 · Track A kararları
 
 Kurumsal satın alma koşulları ekibe devrediliyor, süre isteyen müşterinin mevcut yazılı teklifi açık kalıyor ve eşleştirme sorusunda biletin doğrulanmış bir faydası açıklanıyor. Teklif teslimi ve müşteri yanıtı birlikte geldiğinde CRM kartının sonraki adımı son gözleme göre güncelleniyor. [Yerel doğrulama](../eval/rounds/track-a-decisions-local/rapor.md)

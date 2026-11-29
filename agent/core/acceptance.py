@@ -8,13 +8,23 @@ def normalize(text):
 
 
 # Match complete utterances. "Yes, send an email" is a channel request.
-ACCEPT = {"evet", "onaylıyorum", "siparişi onaylıyorum", "evet, onaylıyorum",
+ACCEPT = {"evet", "onaylıyorum", "siparişi onaylıyorum", "evet, onaylıyorum", "tamam, alıyorum", "evet, alıyorum",
           "evet, siparişi onaylıyorum", "yes", "i confirm", "yes, i confirm",
           "confirm this order", "i confirm this order", "yes, i confirm this order", "yes, confirm this order", "book it"}
+SHORT_YES = {"evet", "yes", "tamam", "olur", "ok", "okay", "sure"}
 
 
 def explicit_yes(text):
     return normalize(text) in ACCEPT
+
+
+def offers_program(text):
+    """Recognize a single, direct question offering to send the program in this conversation."""
+    return normalize(text).rstrip("?") in {
+        "programı göndereyim mi", "programı paylaşayım mı", "etkinlik programını göndereyim mi",
+        "shall i send the program", "shall i send you the program", "would you like me to send the agenda",
+        "would you like me to send you the program", "would you like the agenda", "shall i send you the agenda",
+    }
 
 
 def asks_for_time(text):
