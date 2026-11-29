@@ -2,7 +2,20 @@
 
 Girişimciler Global Connect hackathonu için outbound satış ajanı. Ajan, organizatörün sandbox'ında dünyadaki Türk girişimcilere kurgusal bir İstanbul startup etkinliğinin (15–16 Mayıs 2027) biletlerini satar. Kanallar: simüle sesli oturum (AI↔AI, metin), sanal WhatsApp ve sanal e-posta. Başarı, sandbox durumunda doğrulanabilir sonuçla ölçülür: doğru bilet ve fiyat, tek sipariş, izinlere uyum, kanallar arası bağlam.
 
-> **Durum:** Tasarım tamamlandı, kod yok. Kodlayacak ajan için talimatlar [AGENTS.md](AGENTS.md) dosyasında.
+## Çalışan ajan ve jüri panosu
+
+[Ajan ve Atlas panosu (`feat/dashboard`)](https://github.com/MyBora/girco/tree/feat/dashboard) · [Pano kurulum rehberi](https://github.com/MyBora/girco/blob/feat/dashboard/dashboard/README.md)
+
+Jürideki kayıtlı satışı kendi bilgisayarınızda açmak için depo kökünde çalıştırın:
+
+```sh
+git fetch origin
+git switch feat/dashboard
+git pull --ff-only
+uv run --frozen python -m dashboard.server --replay dashboard/replays/founder-sale.json --port 8129
+```
+
+[Olay 20’deki siparişi açın](http://127.0.0.1:8129/?lead=lead_014#/replay?seq=20). **Inspect order references** bölümünde sunucunun sipariş kaydıyla ajanın kaydı karşılaştırılır. Bu kayıtlı gösterim takım anahtarı gerektirmez.
 
 ## Belgeler
 
