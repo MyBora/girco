@@ -16,6 +16,15 @@ Four slides, including the demo. Rehearse to 4:45 and leave 15 seconds for switc
 3. If the run stalls or the session fails, switch to the saved fallback by 2:00. Say “This is a recording of an official dev run.” The organizer’s presentation criterion calls for a live API demo. [Scoring notes](../06-sandbox-bulgulari.md)
 4. Keep CRM, Fault Lab, Scoreboard, and the email path ready for questions. This recorded sale demonstrates voice and WhatsApp. Use the saved evidence for the exact price and order ID. [Verification record](../../eval/rounds/attribution-fc3f135c-ffb5-4dbd-8f53-316ba0da26c9/proof.json)
 
+## Four beats for the recorded replay
+
+| Moment | What the jury can inspect | Presenter cue |
+| --- | --- | --- |
+| The conversation | Eylül raises a price concern in English and later asks in Turkish for details on WhatsApp. | Read the concern aloud, then point to the channel she chose. |
+| The offer | The server quote identifies the Founder Pass, EARLY20 and the final price. | Show how the base price and discount produce the offer. |
+| The customer’s answer | The outgoing message asks for confirmation against a specific quote. The linked reply explicitly accepts. | Read the question and answer together. |
+| The checkout | The sandbox order links to the quote, approval and seat hold. The agent journal carries the same order ID. | Open one reference, then end on the receipt. Explain that the sandbox collected no payment. |
+
 ## Stage tabs
 
 - [Official dev presentation](http://127.0.0.1:8128/?lead=lead_014#/present)

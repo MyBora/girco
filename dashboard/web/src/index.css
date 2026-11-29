@@ -894,3 +894,13 @@ body {
   .playback-desk { grid-template-columns:minmax(0,1fr); gap:12px; }
   .replay-nav-items { max-height:240px; }
 }
+
+.scene-chapter { margin-top:clamp(24px,4vw,46px); }
+.scene-chapter small,.receipt-chain small { display:block; color:var(--color-muted); font-size:13px; }
+.scene-chapter h2 { margin-top:5px; font:500 clamp(34px,4.4vw,62px)/1.06 var(--font-serif); letter-spacing:-.045em; }
+.scene-context { padding-left:14px; border-left:2px solid var(--color-line); margin-bottom:18px; }
+.scene-context blockquote { color:var(--color-muted); font-size:clamp(15px,1.5vw,19px); }
+.scene-context figcaption a { margin-left:6px; color:var(--color-muted); }
+.receipt-chain,.offer-breakdown { display:flex; flex-wrap:wrap; gap:14px 28px; margin-top:22px; padding-block:15px; border-block:1px solid var(--color-line-soft); }
+.receipt-chain a,.offer-breakdown dd { color:#234e3d; font-weight:600; }
+.offer-breakdown dt { font-size:13px; color:var(--color-muted); }

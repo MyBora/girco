@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { JourneyItem, OrderEvidence, Snapshot } from "./types";
+import type { JourneyItem, OrderEvidence, Proof, Snapshot } from "./types";
 import { EVENT_LABEL, TIER_LABEL } from "./labels";
 import { ChannelIcon, Icon } from "./ui";
 
@@ -76,8 +76,25 @@ function highlights(frames: Frame[], approvalMessage: string | null | undefined)
   ].flatMap(({ frame, label }) => frame ? [{ frame, label }] : []);
 }
 
-function Playback({ frames, customer, approvalMessage }: { frames: Frame[]; customer: string; approvalMessage?: string | null }) {
-  const stops = highlights(frames, approvalMessage);
+function payload(frame: Frame) {
+  const raw = object(frame.event.data);
+  return { ...raw, ...object(raw.payload) };
+}
+
+function ConversationContext({ frames, current, customer }: { frames: Frame[]; current: Frame; customer: string }) {
+  const before = frames.slice(0, frames.indexOf(current));
+  const record = payload(current);
+  const context = current.event.type === "simulation.turn"
+    ? before.filter(f => f.event.type === "simulation.turn" && record.simulation_id && payload(f).simulation_id === record.simulation_id && f.lines.length).slice(-2)
+    : before.filter(f => f.event.type === "message.queued" && record.in_reply_to && payload(f).message_id === record.in_reply_to).slice(-1);
+  return <>{context.map(f => <div className="scene-context" key={f.event.event_id}>
+    {f.lines.map((line, i) => <figure key={i}><figcaption>{line.speaker === "Customer" ? customer : line.speaker} <a href={`#/ledger?seq=${f.event.seq}`}>#{f.event.seq}</a></figcaption>
+      <blockquote>{line.text}</blockquote></figure>)}
+  </div>)}</>;
+}
+
+function Playback({ frames, customer, proof }: { frames: Frame[]; customer: string; proof?: Proof | null }) {
+  const stops = highlights(frames, proof?.approval_message_id);
   const [showAll, setShowAll] = useState(false);
   const [selected, setSelected] = useState<string>();
   const [linkedSequence, setLinkedSequence] = useState(() => new URLSearchParams(location.hash.split("?")[1]).get("seq"));
@@ -99,6 +116,11 @@ function Playback({ frames, customer, approvalMessage }: { frames: Frame[]; cust
   const { event, lines, title, detail, ticket } = current;
   const evidence = orderTypes.includes(event.type) ? event.order_evidence : undefined;
   const amount = evidence?.ordered_usd;
+  const quoteMatches = event.type === "quote.created" && !!proof?.quote_id && payload(current).quote_id === proof.quote_id;
+  const chapter = event.type === "simulation.turn" ? "The conversation"
+    : event.type === "message.received" ? "The customer’s answer"
+    : event.type === "customer.approval_recorded" ? "The approval record"
+    : event.type === "quote.created" ? "The offer" : "The checkout";
   const list = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -126,16 +148,25 @@ function Playback({ frames, customer, approvalMessage }: { frames: Frame[]; cust
           </span>
           <a href={`#/ledger?seq=${event.seq}`}>Event #{event.seq} ↗</a>
         </header>
+        {!allEvents && <div className="scene-chapter"><small>{customer}</small><h2>{chapter}</h2></div>}
         {amount != null ? <div className="scene-order">
           <h2>{title}</h2>
           <p className="replay-amount">{dollars.format(Number(amount))}</p>
           {ticket && <p>{ticket}</p>}
+          {payload(current).payment_status === "not_charged" && <p>Sandbox transaction · No payment collected</p>}
+          {evidence && <div className="receipt-chain">{evidence.links.map(link => <div key={link.field}><small>{referenceNames[link.field]}</small>
+            {link.sequence != null ? <a href={`#/ledger?seq=${link.sequence}`}>{link.status === "matched" ? "Matched" : link.status} · #{link.sequence}</a> : <span>Unavailable</span>}</div>)}</div>}
           <p className="journal-status"><Icon.receipt size={17} />{evidence?.local_order_match ? "Order ID matches the agent journal" : "Order ID missing from the agent journal"}</p>
         </div> : event.type === "quote.created" && current.price ? <div className="scene-order">
           <h2>Server quote</h2>
           <p className="quote-amount">{current.price}</p>
           <p>{[ticket, current.campaign].filter(Boolean).join(" · ")}</p>
+          {quoteMatches && proof.base_price_usd != null && proof.discount_usd != null && <dl className="offer-breakdown">
+            <div><dt>Base price</dt><dd>{dollars.format(Number(proof.base_price_usd))}</dd></div>
+            <div><dt>Discount</dt><dd>{dollars.format(Number(proof.discount_usd))}</dd></div>
+          </dl>}
         </div> : <div className="scene-reading">
+          {!allEvents && lines.length > 0 && <ConversationContext frames={frames} current={current} customer={customer} />}
           {lines.length ? lines.map((line, i) => <figure key={i}>
             <figcaption>{line.speaker === "Customer" ? customer : line.speaker}</figcaption>
             <blockquote>{line.text}</blockquote>
@@ -184,7 +215,7 @@ export function CaseReplay({ s, requested, choose }: { s: Snapshot; requested: s
       {id && <label>Customer<select value={id} onChange={e => choose(e.target.value)}>
         {(ids.includes(id) ? ids : [id,...ids]).map(lid => <option key={lid} value={lid}>{names.get(lid) ?? lid} · {lid}</option>)}
       </select></label>}</header>
-    {frames.length ? <Playback key={s.meta.run_id + "/" + id} frames={frames} approvalMessage={s.lead?.lead_id === id ? s.lead.proof?.approval_message_id : null} customer={(id && names.get(id)) || "Customer"} /> :
+    {frames.length ? <Playback key={s.meta.run_id + "/" + id} frames={frames} proof={s.lead?.lead_id === id ? s.lead.proof : null} customer={(id && names.get(id)) || "Customer"} /> :
       <p className="scene-empty">No customer events in the current ledger for this selection.</p>}
   </section>;
 }
