@@ -13,6 +13,14 @@
 - Karar: korundu / geri alındı
 -->
 
+## 29 Kasım 2026 · Yatırımcı görüşmesi sorusu ve program doğrulaması
+
+Genel bir model etiketi geldiğinde açık bilet kapsamı sorusu yerelde tanınıyor. Yatırımcı görüşmesi sorusu sesli görüşmenin normal kapanış turuna denk geldiğinde de yanıtlanabiliyor. sc_01 ölçütü, kayıtlı yanıtı biletteki haklar ve yayımlanmış oturumların erişim koşullarıyla karşılaştırıyor. İlk iki konuşmadaki hata ve yakın örnekler için 13/13 kontrol geçti. [Önceki sonuçlar ve düzeltmenin doğrulaması](../eval/rounds/open-lab-local/rapor.md)
+
+## 29 Kasım 2026 · Testing Lab’deki on senaryonun yerel denemesi
+
+Satış ajanı gerçek OpenAI bağlantısıyla 27 çağrı tamamladı. Ticari işlemler bellek içi simülatörde yürütüldü. İlk otomatik sayım 7/10 çıktı. Avrupa’daki yatırımcıya verilen oturum önerisi programdan doğrulandığında yerel inceleme 8/10 oldu. Türkçe ve İngilizce iki görüşmede bire bir yatırımcı toplantısının koşulları sorulduğunda ajan teklif önermeye geçti. [Senaryo bazında sonuçlar ve konuşmalar](../eval/rounds/open-lab-local/rapor.md)
+
 ## 29 Kasım 2026 · Yazılı teklifte seyahat ve yatırımcı görüşmesi soruları
 
 E-posta ve WhatsApp tekliflerinde müşteri sorusuna doğru bilgiyle yanıt verme dört örnekte 0/4’ten 4/4’e çıktı. Bilgi mesajına gelen kısa onay sipariş açmadı. Doğrudan güncel fiyatlı teklife verilen açık onayla tek sipariş oluştu. Kanal izni, kesinti sonrası toparlanma ve eski mesajlara verilen yanıtlar dahil 12 yerel kontrol geçti. [Ölçüm ve örnek yolculuklar](../eval/rounds/written-quote-local/rapor.md)

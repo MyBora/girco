@@ -8,7 +8,8 @@ import httpx
 from pydantic import BaseModel, ConfigDict, ValidationError
 
 from agent.core.acceptance import (SHORT_YES, asks_for_email, asks_for_time, asks_for_whatsapp, explicit_yes,
-                                   normalize, opt_out, program_request)
+                                   mentions_matching, mentions_travel, normalize, opt_out, permanent_language, program_request,
+                                   ticket_question_topic)
 from agent.core.idempotency import key
 from agent.core.privacy import redact
 from agent.runtime.limiter import AdaptiveLimiter
@@ -40,11 +41,9 @@ def local(text, channel, language):
     elif t in {"hayır", "hayir", "hayır, teşekkürler", "no", "no, thanks"} or any(
             p in t for p in ("ilgilenmiyorum", "istemiyorum", "don't want", "not interested", "no thanks")):
         intent = "decline"
-    elif any(p in t for p in ("uçak", "uçuş", "otel", "travel", "flight", "hotel")):
+    elif mentions_travel(t):
         intent = "travel"
-    elif (re.search(r"\b(?:matchmaking|eşleş(?:me|tir)\w*)\b", t)
-          or (re.search(r"\b(?:yatırımcı\w*|investors?)\b", t)
-              and re.search(r"\b(?:görüş\w*|tanış\w*|buluş\w*|meet(?:ing)?s?|matching|introductions?)\b", t))):
+    elif mentions_matching(t):
         intent = "matching"
     elif any(p in t for p in ("teklifini istiyorum", "teklif istiyorum", "teklif alabilir", "send a quote", "like a quote")):
         intent = "offer_requested"
@@ -101,15 +100,27 @@ class Perception:
             elif channel == "whatsapp" and last_act == "follow":
                 base.intent, base.channel = "channel", "email"
             return base
-        if self.http is None or base.suppression != "none" or base.intent in {"decline", "program"} or base.language != language:
+        if base.suppression != "none" or base.intent in {"decline", "program"}:
             return base
+        topic = ticket_question_topic(text)
+        if self.http is None or base.language != language:
+            if topic:
+                base.intent = topic
+            return base
+        obs = await self._classify(text, channel, language, last_act)
+        if topic and obs.suppression == "none" and obs.intent in {"unclear", "question", "accept"}:
+            obs.intent = topic
+            obs.language = permanent_language(text) or obs.language
+        return obs
+
+    async def _classify(self, text, channel, language, last_act):
         fields = {"channel": channel, "language": language, "previous_action": last_act, "customer_message": text[:4000]}
         cache_key = key("nlu-v3", self.model, "extract", json.dumps(fields, sort_keys=True))
         cached = self.store.db.execute("SELECT data FROM llm_cache WHERE key=?", (cache_key,)).fetchone()
         if cached:
             self.usage["cache_hits"] += 1
             return Observation.model_validate_json(cached[0])
-        unclear = Observation(intent="unclear", channel="none", suppression=base.suppression, language=base.language)
+        unclear = Observation(intent="unclear", channel="none", suppression="none", language=language)
         if self.unavailable:
             return unclear
         try:

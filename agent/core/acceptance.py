@@ -98,8 +98,21 @@ def only_wants_information(text):
         r"only (?:want to know|asking|need to know)|no follow[- ]?up questions?)\b", reply))
 
 
+def mentions_matching(text):
+    if re.search(r"\b(?:matchmaking|eşleş(?:me|tir)\w*)\b", text):
+        return True
+    party = re.search(r"\b(?:yatırımcı\w*|investors?|vcs?|venture capitalists?)\b", text)
+    meeting = re.search(r"\b(?:görüş\w*|tanış\w*|buluş\w*|randevu\w*|meet(?:ing)?s?|matching|introductions?|"
+                        r"appointments?|one[- ]on[- ]one|1[:\-]1|bire ?bir)\b", text)
+    return bool(party and meeting)
+
+
+def mentions_travel(text):
+    return any(word in text for word in ("uçak", "uçuş", "otel", "konaklama", "travel", "flight", "hotel", "accommodation"))
+
+
 def asks_about_coverage(text, topic):
-    """Recognize a question about ticket inclusions or meeting access on a written quote."""
+    """Recognize a question about ticket inclusions or meeting access."""
     t = normalize(text)
     if topic == "travel":
         coverage = re.search(r"dahil|kapsa|masraf|ayrıca|ücret|include|cover|cost|pay for", t)
@@ -109,6 +122,17 @@ def asks_about_coverage(text, topic):
         return False
     return bool(coverage and ("?" in t or only_wants_information(t)
                 or re.search(r"\b(?:m[ıiuü](?:dır|dir|dur|dür)?|(?:is|are|does|can) (?:the|a|an|my|i|it))\b", t)))
+
+
+def ticket_question_topic(text):
+    """Use the subject and coverage question in the same clause to refine generic model labels."""
+    topics = set()
+    for clause in re.split(r"(?<=[.!?;])|\b(?:if|unless|eğer)\b", normalize(text)):
+        if mentions_matching(clause) and asks_about_coverage(clause, "matching"):
+            topics.add("matching")
+        if mentions_travel(clause) and asks_about_coverage(clause, "travel"):
+            topics.add("travel")
+    return topics.pop() if len(topics) == 1 else None
 
 
 def asks_for_email(text):

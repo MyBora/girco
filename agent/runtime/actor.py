@@ -334,6 +334,9 @@ class Journey:
             elif price_objection and not s.get("budget_question_asked") and obs.intent != "travel" and not asked:
                 information = "budget_question"
                 s["budget_question_asked"] = True
+            elif obs.intent not in s.get("discussed", ()) and asks_about_coverage(turn["text"], obs.intent):
+                # A new factual question can arrive on the usual final voice turn.
+                information = obs.intent
             if not information and (s["turns"] >= 3 or (asked and (s["turns"] >= 2 or obs.channel in {"email", "whatsapp"}))):
                 direct_wa = requested == "whatsapp" and (not channel_allowed(self.ctx, "email") or whatsapp_only(turn["text"]))
                 self.save("end_voice", after_voice="quote" if asked else "stopped",
