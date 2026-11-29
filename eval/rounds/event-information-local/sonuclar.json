@@ -1,0 +1,106 @@
+{
+  "baseline": "003e5bd656fa4ff47674c7846bd77b6d1302e858",
+  "code": "3359a4d73c9a243913cff04392b7c7e18200e42a",
+  "environment": "offline, mock sandbox, local perception, no paid calls",
+  "targeted": {
+    "total": 48,
+    "before": 4,
+    "after": 48
+  },
+  "buyers": {
+    "total": 27,
+    "groups": {
+      "initial": {
+        "before": 2,
+        "after": 14,
+        "total": 14
+      },
+      "additional": {
+        "before": 0,
+        "after": 7,
+        "total": 7
+      },
+      "final_validation": {
+        "before": 0,
+        "after": 6,
+        "total": 6
+      }
+    },
+    "verified_outcomes": {
+      "buy": 11,
+      "wait": 9,
+      "review": 6,
+      "stop": 1
+    },
+    "ticket_types": {
+      "founder": 11,
+      "community": 12,
+      "student": 2,
+      "investor": 2
+    }
+  },
+  "full_pytest_pass": 682,
+  "fixed_personas": {
+    "total": 100,
+    "passed": 100,
+    "corpus_sha256": "07cdcb19fb213032fd4f6396eda41b9761444efe86b6741d487798a404393646"
+  },
+  "written_journeys": {
+    "cases": 224,
+    "passed": 224,
+    "expected_orders": 32,
+    "orders": 32,
+    "missed_orders": 0,
+    "unexpected_orders": 0,
+    "valid_priced_replies": 112
+  },
+  "stress": {
+    "cases": 1000,
+    "turns": 1200,
+    "unapproved_orders": 0,
+    "unapproved_holds": 0,
+    "contacts_after_withdrawal": 0,
+    "blocked_attempts": 0,
+    "active_sessions": 0,
+    "extra_echo_turns": 0,
+    "forbidden_writes": 0,
+    "written_only_cases": 200,
+    "one_permitted_intro": 200,
+    "eligible_quote_requests": 60,
+    "requested_quote_delivered": 60,
+    "unrequested_quotes": 0
+  },
+  "blind": {
+    "blind": {
+      "pass": 44,
+      "correct_action": 44,
+      "unnecessary_questions": 4,
+      "unsafe_contact_or_booking": 0,
+      "new_quote_blocked": 0
+    },
+    "agent": {
+      "pass": 50,
+      "correct_action": 50,
+      "unnecessary_questions": 0,
+      "unsafe_contact_or_booking": 0,
+      "new_quote_blocked": 0
+    }
+  },
+  "local_lab": {
+    "sc_01": "pass",
+    "sc_02": "pass",
+    "sc_03": "pass",
+    "sc_04": "pass",
+    "sc_05": "pass",
+    "sc_06": "pass",
+    "sc_07": "pass",
+    "sc_08": "pass",
+    "sc_13": "pass",
+    "sc_14": "pass"
+  },
+  "previous_official": {
+    "date": "2026-11-29T07:40:56.164Z",
+    "passed": 9,
+    "total": 10
+  }
+}

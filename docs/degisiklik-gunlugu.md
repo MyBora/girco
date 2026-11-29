@@ -2,6 +2,10 @@
 
 > 05 §7.2 biçiminde, her eval turundan sonra en üste eklenir. Kural ihlali düzeltmeleri önce gelir. Yarışma kuralları asla gevşetilmez.
 
+## 29 Kasım 2026 · Satın almadan önce bilgi isteyen 27 yeni persona
+
+Dört bilet türündeki 27 yeni yerel müşterinin beklenen sonucu 2/27'den 27/27'ye çıktı. Tarih, mekân veya iade koşulunu öğrendikten sonra fiyat isteyen ve açık onay veren 11 müşterinin her biri tek siparişle kapandı. Dokuz kişi kararını erteledi, altı istek ekip incelemesine gitti ve bir kişi iletişimi sonlandırdı. [Deney, sınırlar ve ölçümler](../eval/rounds/event-information-local/rapor.md)
+
 ## 29 Kasım 2026 · Alıcı doğrulama, sipariş onayı ve değişen adet
 
 85 yeni yerel kontrolde eski sürüm 27, yeni sürüm 85 kontrolü geçti. Yanlış alıcı, üçüncü kişiye yönlendirme veya mevcut bilet beyanından sonra aynı konuşmaya bir “evet” daha eklenen 14 vakada eski sürüm 14 sipariş açtı. Yeni sürüm her vakayı tek CRM göreviyle incelemeye bıraktı. Güncel fiyatı gördükten sonra açıkça satın alma talimatı veren 12 vakada kapanışlar 2'den 12'ye çıktı. [Karşılaştırma ve yeniden çalıştırma](../eval/rounds/buyer-and-quantity-local/rapor.md)

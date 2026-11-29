@@ -244,6 +244,7 @@ PATCH kuralları:
 - **Gönder:** `POST /messages {lead_id, channel, text, subject?, thread_id?, in_reply_to?}` → `202 queued`.
   - **Aynı kanaldaki devamlar** mevcut `thread_id` ile gider. Müşteri mesajına cevapta `in_reply_to` kullanılır. E-postada konu 3–4 kelime.
 - **Müşteri cevabı:** `message.received` olayıyla asenkron gelir. NLU'dan geçer, aynı akışın devamıdır.
+- Müşteri etkinlik tarihini veya mekânı sorarsa aynı iş sürümündeki `/event` kaydını kullan. Biletin iade koşulunu sorarsa iki dilli metni yalnızca güncel `/faq` kaydı destekliyorsa gönder. Tarih ve mekân birlikte sorulabilir. Bilginin ardından gelen kısa “evet” satın alma onayı sayılmaz. Müşteri fiyat isterse izin verilen konuşmada geçerli teklifi göster.
 - **Teslim hatası:** HTTP yanıtı kayıpsa aynı istek anahtarıyla sonucu doğrula. Sunucu mesajı kuyruğa aldıktan sonra aynı anahtar mevcut makbuzu döndürür. Aynı konuşma ve mesaj için son durum `message.failed` ise, daha yeni bir teslim kanıtı veya ilişkili müşteri yanıtı yoksa ekip için bir doğrulama görevi aç. Yeni bir kanal için müşterinin tercihini koru.
 
 ### 9.3 Kanal seçimi ve kadans
