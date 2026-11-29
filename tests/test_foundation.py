@@ -30,9 +30,14 @@ def test_durable_intent_and_run_isolation(tmp_path):
 
 def test_env_origin_and_secret_repr(tmp_path, monkeypatch):
     monkeypatch.delenv("SANDBOX_API_BASE_URL", raising=False)
+    monkeypatch.delenv("SANDBOX_API_KEY", raising=False)
+    monkeypatch.delenv("ATLAS_SANDBOX_API_KEY", raising=False)
     p = tmp_path / "config"
     p.write_text("SANDBOX_API_KEY=test-secret")
+    assert Settings.load(p).sandbox_key.get_secret_value() == "test-secret"
     assert "test-secret" not in repr(Settings.load(p))
+    p.write_text("ATLAS_SANDBOX_API_KEY=atlas-example")
+    assert Settings.load(p).sandbox_key.get_secret_value() == "atlas-example"
     p.write_text("SANDBOX_API_BASE_URL=https://example.org/")
     with pytest.raises(ValueError):
         Settings.load(p)

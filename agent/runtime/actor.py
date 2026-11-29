@@ -7,7 +7,7 @@ from decimal import Decimal
 from pydantic import ValidationError
 
 from agent.adapters.sandbox import SandboxError
-from agent.core.acceptance import (SHORT_YES, asks_about_coverage, asks_for_email, asks_for_time, asks_for_whatsapp, content_language, explicit_quote_request, explicit_yes, normalize,
+from agent.core.acceptance import (SHORT_YES, asks_ticket_price, asks_about_coverage, asks_for_email, asks_for_time, asks_for_whatsapp, content_language, explicit_quote_request, explicit_yes, normalize,
                                    offers_program, only_wants_information, opt_out, permanent_language, program_request, quote_withheld, whatsapp_only)
 from agent.core.channels import closing_prompt, journey_message, offer_channel
 from agent.core.compliance import (Blocked, Context, EligibilityChanged, OverBudget, SupersededAnswer,
@@ -58,7 +58,7 @@ async def bootstrap(api, expected_run=None, only_lead=None):
 
 
 async def load_leads(api, only_lead=None):
-    rows = [await api.read("leads/" + path_id(only_lead))] if only_lead else await pages(api, "leads")
+    rows = [await api.read("leads/" + path_id(only_lead))] if only_lead else await pages(api, "leads", limit=200)
     leads = {v["id"]: Lead.model_validate(v) for v in rows}
     api.store.profiles(api.run, leads.values())
     for lid, lead in leads.items():
@@ -807,7 +807,7 @@ class Journey:
                 return
             if self.revise_quantity(msg, "whatsapp", obs.channel):
                 return
-            if asks_for_whatsapp(msg["text"]) and channel_allowed(self.ctx, "whatsapp"):
+            if (asks_for_whatsapp(msg["text"]) or asks_ticket_price(msg["text"])) and channel_allowed(self.ctx, "whatsapp"):
                 self.save("wa_close", closing_channel="whatsapp", reply_to=path_id(msg["message_id"]), reply_channel="whatsapp")
             elif obs.intent in {"channel", "offer_requested"} and obs.channel == "email" and channel_allowed(self.ctx, "email"):
                 record = self.record(path_id(msg["message_id"]), "touchpoint",

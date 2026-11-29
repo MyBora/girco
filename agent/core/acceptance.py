@@ -16,7 +16,16 @@ SHORT_YES = {"evet", "yes", "tamam", "olur", "ok", "okay", "sure"}
 
 
 def explicit_yes(text):
-    return normalize(text) in ACCEPT
+    t = normalize(text)
+    return t in ACCEPT or bool(re.fullmatch(
+        r"(?:bu fiyat uygun[.,!] +)?evet,? (?:almak istiyorum|satın almak istiyorum)(?:,? devam edelim)?", t))
+
+
+def asks_ticket_price(text):
+    parts = [part.strip() for part in re.split(r"[.?!]+", normalize(text)) if part.strip()]
+    question = (r"how much (?:is it|is (?:the|this) (?:pass|ticket))|(?:what is|what's) the (?:ticket )?price"
+                r"|is there (?:any |a )?discount|(?:bilet )?ne kadar|fiyat[ıi] (?:ne|kaç)|indirim var mı")
+    return bool(parts) and all(re.fullmatch(question, part) for part in parts)
 
 
 def explicit_quote_request(text):

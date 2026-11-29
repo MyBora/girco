@@ -78,3 +78,24 @@ export const PERSONA_CHECK: Record<string, string> = {
   stock_gate_reached: "stock check not reached",
   waiting_without_recontact: "re-contacted while waiting",
 };
+
+// Plain-English names for the sandbox event types the agent stores. The raw type stays in the tooltip.
+export const EVENT_LABEL: Record<string, string> = {
+  "evaluation.completed": "Evaluation completed",
+  "persona.selected": "Persona selected",
+  "simulation.started": "Call started",
+  "simulation.turn": "Voice turn",
+  "simulation.completed": "Call ended",
+  "message.queued": "Message sent",
+  "message.delivered": "Delivered",
+  "message.received": "Customer replied",
+  "message.failed": "Delivery failed",
+  "lead.updated": "Lead updated",
+  "quote.created": "Quote created",
+  "ticket_hold.created": "Seat held",
+  "order.confirmed_mock": "Order confirmed",
+  "order.confirmed": "Order confirmed",
+  "order.pending_approval": "Order awaiting approval",
+  "eligibility.approved": "Eligibility approved",
+  "eligibility.rejected": "Eligibility rejected",
+};

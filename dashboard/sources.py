@@ -15,6 +15,7 @@ import httpx
 
 from agent.adapters.mock_sandbox import MockSandbox
 from agent.config import ROOT, SANDBOX, Settings
+from agent.core.privacy import redact_fields
 
 
 def ro_connect(path: Path) -> sqlite3.Connection:
@@ -145,11 +146,32 @@ class LiveView:
         except (httpx.HTTPError, ValueError) as exc:
             # Never log bodies or headers: they can contain identifiers or credentials.
             self.errors.append(f"GET {path}: {type(exc).__name__}")
-            if hit:
-                return hit[1]
             raise
         self.cache[ident] = (time.monotonic(), data)
         return data
+
+    def events(self, run):
+        # The event feed uses an opaque "after" cursor, unlike CRM pagination.
+        if getattr(self, "_event_run", None) != run:
+            self._event_run, self._after, self._events = run, None, {}
+        cursor = self._after
+        visited = {cursor}
+        while True:
+            page = self.get("events", after=cursor, limit=200)
+            for event in page["data"]:
+                if event.get("run_id") != run:
+                    raise ValueError("Event belongs to another run")
+                self._events[event["event_id"]] = redact_fields(event)
+            cursor = page.get("next_cursor") or cursor
+            if not page["has_more"]:
+                break
+            if cursor in visited:
+                raise ValueError("Non-advancing event cursor")
+            visited.add(cursor)
+        self._after = cursor
+        records = sorted(self._events.values(), key=lambda e: e["sequence"])[-2000:]
+        self._events = {event["event_id"]: event for event in records}
+        return records
 
     def pages(self, path, **params):
         rows, cursor, seen = [], None, set()
@@ -159,7 +181,9 @@ class LiveView:
                 return page
             rows.extend(page["data"])
             nxt = page.get("next_cursor")
-            if not page.get("has_more") or not nxt or nxt in seen:
+            if not page.get("has_more", bool(nxt)):
                 return rows
+            if not nxt or nxt in seen:
+                raise ValueError(f"Incomplete pagination for {path}")
             seen.add(nxt)
             cursor = nxt

@@ -28,12 +28,41 @@ def evaluation_version(configured):
         return configured or "dev"
 
 
+async def record_evaluation(api, cfg, scenarios, metadata):
+    version = evaluation_version(cfg.version)
+    round_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+    reports = {}
+    for scenario in scenarios:
+        report = await api.evaluate(scenario, version, round_id)
+        require(report.get("run_id") == api.run, "Evaluation belongs to another run")
+        reports[scenario or "all"] = report
+    folder = ROOT / "eval" / "rounds" / round_id
+    folder.mkdir(parents=True)
+    run = {"source": "organizer_testing_lab", "run_id": api.run, "agent_version": version,
+           "round": round_id, "scenarios": list(reports), **metadata}
+    (folder / "run.json").write_text(json.dumps(run, indent=2), encoding="utf8")
+    path = folder / "scores.json"
+    path.write_text(json.dumps(reports, indent=2), encoding="utf8")
+    return str(path)
+
+
 async def execute(args, db):
     cfg = Settings.load()
     live = args.live_dev or args.live_hidden
     expected_kind = "hidden" if args.live_hidden else "dev"
     if live and not cfg.sandbox_key.get_secret_value():
         raise ValueError("Set SANDBOX_API_KEY locally for an authorized sandbox run.")
+    if args.score_only:
+        api = Sandbox(cfg.sandbox_key.get_secret_value(), db, expected_kind="dev")
+        try:
+            api.run = args.expect_run
+            identity = await api.read("me")
+            current = api.verify_run(await api.read("runs/current"))
+            require(identity.get("run_id") == current, "Credential and current run differ")
+            scores = await record_evaluation(api, cfg, (None,), {"mode": "score_only"})
+            return {"run_id": current, "scores": scores}
+        finally:
+            await api.close()
     world = None if live else MockSandbox(db.db)
     if args.with_llm and not cfg.llm_key.get_secret_value():
         raise ValueError("Set LLM_API_KEY locally for --with-llm.")
@@ -46,7 +75,8 @@ async def execute(args, db):
                   travel_pilot=args.travel_pilot)
     try:
         scenario = None
-        current = None
+        api.run = args.expect_run
+        current = args.expect_run
         if args.open_scenario:
             current = api.verify_run(await api.read("runs/current"))
             matches = [s for s in await pages(api, "scenarios")
@@ -82,21 +112,10 @@ async def execute(args, db):
         if args.evaluate:
             if not args.live_dev:
                 raise ValueError("The organizer evaluator requires --live-dev.")
-            reports = {}
-            version = evaluation_version(cfg.version)
-            round_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
             scenarios = ("sc_05", "sc_07") if args.m2 else ("sc_02", "sc_13")
             if args.evaluate != "milestone":
                 scenarios = (None if args.evaluate == "all" else args.evaluate,)
-            for scenario in scenarios:
-                reports[scenario or "all"] = await api.evaluate(scenario, version, round_id)
-            folder = ROOT / "eval" / "rounds" / round_id
-            folder.mkdir(parents=True)
-            (folder / "scores.json").write_text(json.dumps(reports, indent=2), encoding="utf8")
-            metadata = {"source": "organizer_testing_lab", "run_id": api.run, "agent_version": version,
-                        "round": round_id, "scenarios": list(reports), "perception": result["perception"]}
-            (folder / "run.json").write_text(json.dumps(metadata, indent=2), encoding="utf8")
-            result["scores"] = str(folder / "scores.json")
+            result["scores"] = await record_evaluation(api, cfg, scenarios, {"perception": result["perception"]})
         if use_model:
             result["llm_usage"] = model.usage
             result["llm_error"] = model.last_error
@@ -109,6 +128,7 @@ async def execute(args, db):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--score-only", action="store_true", help="Grade the named dev run without dispatching customers.")
     mode.add_argument("--check", action="store_true")
     mode.add_argument("--m1", action="store_true")
     mode.add_argument("--m2", action="store_true", help="Dispatch a sweep of eligible customers across all four ticket tiers.")
@@ -125,7 +145,12 @@ def main():
                         help="Enable the approved hotel-answer comparison for new journeys in an authorized dev run. Mock enables it by default.")
     parser.add_argument("--evaluate", nargs="?", const="milestone", choices=("milestone", "all", *OPEN_SCENARIOS),
                         help="Score the milestone, one named open scenario, or all open scenarios in an authorized dev run.")
+    parser.add_argument("--expect-run", help="Require the official dev run to match this ID before dispatch or evaluation.")
     args = parser.parse_args()
+    if args.expect_run and not args.live_dev:
+        parser.error("--expect-run requires --live-dev")
+    if args.score_only and (not args.live_dev or not args.expect_run or args.evaluate or args.with_llm or args.lead or args.travel_pilot):
+        parser.error("--score-only requires --live-dev --expect-run RUN_ID and takes no journey options")
     if args.open_scenario and not (args.live_dev and args.m1 and args.lead):
         parser.error("--open-scenario requires --live-dev --m1 and --lead")
     if args.travel_pilot and (args.live_hidden or args.check):

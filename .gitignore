@@ -23,6 +23,8 @@ node_modules/
 
 # Çalışma zamanı verisi
 .runtime/
+artifacts/live-schemas/
+dashboard/cache/snapshot-*.json
 *.sqlite-wal
 *.sqlite-shm
 *.sqlite

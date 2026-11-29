@@ -2,6 +2,62 @@
 
 > 05 §7.2 biçiminde, her eval turundan sonra en üste eklenir. Kural ihlali düzeltmeleri önce gelir. Yarışma kuralları asla gevşetilmez.
 
+## 29 Kasım 2026 · Sipariş kaynağının doğrulanması
+
+Oynatıcı sipariş karesinde GET /orders kaydındaki teklif, onay ve hold kimliklerini aynı koşu ve müşterinin önceki olaylarıyla karşılaştırır. Kanıt açıldığında teklif ve sipariş tutarları, kaynak olay bağlantıları ve yerel ajanda aynı sipariş kimliğinin bulunup bulunmadığı gösterilir. Eksik referanslar başarılı kontrol olarak sayılmaz.
+
+## 29 Kasım 2026 · Müşteri olaylarını yeniden izleme
+
+Müşteri dosyasından açılan olay oynatıcısı, konuşmaları ve kayıtları sandbox sıra numarasıyla gösterir. Seçili ana kadar görülen teklif, onay, hold ve sipariş kayıtları kendi defter satırlarına bağlanır. Yerel ajan transkripti bulunmayan resmî koşularda da organizatörün olayları incelenebilir.
+
+## 29 Kasım 2026 · Bağımsız kabul testi ve skor kaynağı
+
+`--score-only --live-dev --expect-run RUN_ID` ajanı çalıştırmadan organizatörün mevcut koşu için verdiği JSON raporunu saklar. Pano resmî dev ölçümü ile yerel eğitim turlarını ayrı görünümlerde sunar. Resmî rapordaki onay kaynağı, fiyat doğruluğu ve olay sayıları incelenebilir, rapor JSON olarak indirilebilir.
+
+## 29 Kasım 2026 · CRM dizini ve senaryo sonuçları
+
+Müşteri dizininde şehir ve aşama sayıları filtreye bağlandı. Dar ekranlarda müşteri ve durum birlikte okunuyor, diğer sütunlar istek üzerine açılıyor. Skor ekranında başarısız kontroller önce görünüyor. Aynı koşuya ait müşteri dosyası değerlendirmeden açılabiliyor.
+
+## 29 Kasım 2026 · CRM aşamaları ve bağlantı kesintileri
+
+Yerel görüşme geçmişi olmayan müşterilerde resmî CRM aşaması korunuyor. Temas sayacı yalnızca bu koşunun olaylarından hesaplanıyor. Canlı okuma başarısız olursa veya liste imleci ilerlemezse pano son tam kaydı tekrar oynatma olarak sunuyor.
+
+## 29 Kasım 2026 · Jüri sunumu ve kurulum
+
+Tek komutla yerel ajanın ve panonun aynı dosyada başlatılması sağlandı. Resmî dev bağlantı kontrolü ayrı port kullanır. Müşteri dosyası adı, şehri ve sonucuyla aranabilir. Sunumda kanal geçişleri, mesaj sayıları ve kaynak olaylar aynı dosyada incelenebilir.
+
+## 29 Kasım 2026 · Ajan ve pano bağlantısı
+
+Ajanın standart CLI komutu ile panonun HTTP uç noktası aynı SQLite dosyasında uçtan uca sınandı. Seçilmiş müşterinin yolculuğu boşsa başka bir müşterinin kaydı gösterilmiyor. Sunucudaki tekrar oynatma önbelleği dosya, koşu ve müşteri seçimine göre ayrılıyor. Sandbox koşu kimliği yerel ajan kaydıyla uyuşmazsa pano verileri birleştirmiyor.
+
+## 29 Kasım 2026 · Kanal bazlı dosya incelemesi
+
+Müşteri dosyasında ses, WhatsApp ve e-posta konuşmaları ayrı okunabiliyor. Kanıt bağlantıları ilgili kanalı ve mesajı açıyor. Sipariş dökümü fiyatı, indirimi ve onay kaynağını gösteriyor. Etkinlik görseli için Galata Köprüsü fotoğrafının arşiv baskısı kullanıldı. [Library of Congress, ppmsc.06062](https://www.loc.gov/pictures/item/2001699427/)
+
+## 29 Kasım 2026 · Müşteri kararından sipariş kanıtına
+
+Müşterinin kayıtlı onayı veya iletişimden çıkma talebi, dosya başlığından konuşmadaki ilgili mesaja bağlanıyor. Sipariş kanıtında teklif, onay, koltuk tutma ve sipariş olayları adlarıyla gösteriliyor. Bekleyen ve başarısız kontroller önce geliyor. Müşteri seçimi sayfa adresine yazılıyor. [Pano](../dashboard/README.md)
+
+## 29 Kasım 2026 · Açık zemin ve yeni tipografi
+
+Panoda kâğıt tonları, koyu mürekkep ve kiremit rengi bağlantılar kullanılıyor. Müşteri adları ve tutarlar Newsreader, konuşmalar ve kontroller Public Sans ile gösteriliyor. Yazı tipleri yerel paketlerden yükleniyor. Satış kanıtındaki sipariş ve onay kimlikleri açılır ayrıntıda, olay bağlantıları doğrudan görünür durumda. [Pano](../dashboard/README.md)
+
+## 29 Kasım 2026 · Komuta merkezinde müşteri dosyası
+
+Konuşma ve bilinen bilgiler aynı alanda, karar, yürütme ve satış kanıtı yan sütunda gösteriliyor. Koşu metrikleri müşteri dosyasının altına taşındı. Satış adımları ve kanıt numaraları ilgili konuşma satırına veya olay defterindeki kayda doğrudan gidiyor. [Pano](../dashboard/README.md)
+
+## 29 Kasım 2026 · Sunum görünümü ve pano gezintisi
+
+Sunumda müşteri, tutar ve satış adımları ayrı bir başlık alanında gösteriliyor. Konuşmada ses, WhatsApp ve e-posta kayıtlarına doğrudan gidilebiliyor. Kanıt kaydındaki onay mesajı konuşmada işaretleniyor. Sipariş kanıtı ve kontroller tek bir panelde. Pano sayfaları sol menüye taşındı. [Pano](../dashboard/README.md)
+
+## 29 Kasım 2026 · Jüri sunumu için pano düzeni
+
+Komuta merkezinde müşteri, tutar ve satış hattı öne alındı. Konuşma genişletildi, karar, yürütme ve kanıt sekmelere taşındı. Sunumda konuşma ve satış kanıtı yan yana. CRM kartları sadeleşti, müşteri ayrıntıları kartın yan paneline taşındı. Arıza tatbikatlarında doğrulanan koşullar öne çıkarıldı. Skor ekranında organizatörün kaydedilmiş sonucu ile yerel persona testleri ayrı gösteriliyor. Olay tablosu klavyeyle açılabiliyor. Üç demo müşteriyle altı ekran 1440×900 ve 1920×1080 boyutlarında doğrulandı. [Pano](../dashboard/README.md)
+
+## 29 Kasım 2026 · Pano: satış hattı, canlı olay şeridi, CRM dağılımı
+
+Komuta merkezinin üstüne seçili müşterinin satış hattı eklendi: sesli arama, WhatsApp, uygunluk (Student/Investor), sunucu teklifi, açık onay, koltuk tutma, sipariş ve CRM adımları, her biri kanıt olay numarasıyla. Durdurulan yolculukta hattın hangi adımda neden durduğu görünüyor. Üst çubuk en son sandbox olayını (ör. "Seat held · müşteri") gösteriyor. CRM ekranına 24 müşterinin sütunlara dağılımını gösteren çubuk, her sütunun teklif/sipariş toplamı (Won sütununda yalnızca onaylı siparişler) ve kartlarda dört adımlı ilerleme işareti eklendi. Arka uç değişmedi. Standart pakette 252, persona paketinde 100 test geçti. [Pano](../dashboard/README.md)
+
 ## 29 Kasım 2026 · Panoda CRM ekranı ve görsel yenileme
 
 Panoya CRM ekranı eklendi: 24 müşterinin hepsi takımın `crm_view.status()` etiketleriyle aşama panosunda, görev listesi, huni ve müşteri kartı (CRM etkinlik geçmişiyle) görünüyor. Arayüz Geist yazı tipiyle yeniden düzenlendi: sohbet balonları, kural kapısının engellediği adımların kurala göre gruplanması, bağlantılı yürütme adımları ve yalnızca anlam taşıyan renkler. Sunum modu yeni mesajları ve sipariş kanıtını kendisi takip ediyor. Standart pakette 252, persona paketinde 100 test geçti. [Pano](../dashboard/README.md)
@@ -133,3 +189,17 @@ Yerel müşteri senaryosunda gerçek GPT-6 Luna ile iki sesli tur, iki yazılı 
 - Kayıp confirm yanıtı ve yerel kayıt öncesi süreç çökmesi ayrı testlerde denendi. İkisinde de aynı anahtarla devam edilerek tek sipariş doğrulandı. Genel opt-out müşterisi için başlangıç verisi yüklendikten sonra sıfır istek çıktı.
 - Koşullu kabul, iletişimi durdurma, yanlış bağlamda evet, bayat teklif, dolu bilet, çift olay, 429 sonrası değişen izin ve reddedilen onay için testler eklendi.
 - Ölçüm yerel mock'a aittir. Gerçek model karşılaştırması ve organizatörün sc_02/sc_13 sonuçları bekliyor.
+
+### Resmî dev bağlantısı ve dizin
+
+Charger dev ortamında kimlik ve aktif run doğrulandı. Canlı API, lead listesinde sürüm, izinler ve satış aşamasını döndürmüyor. Liste satırları ilgili run state kaydındaki sürüm, aşama ve izinlerle tamamlanıyor. Tekil kartların sürüm eşitliği kontrol ediliyor. Canlı örnekler yerelde `artifacts/live-schemas/` altında saklanıyor. Yeni dev veritabanında görüşme kaydı oluşana kadar pano CRM dizinini açıyor. Sipariş toplamının altında bu agent ile ilişkilendirilen sipariş sayısı ayrıca gösteriliyor.
+
+### 29 Kasım 2026 · Skor ve olay kaynağı
+
+Pano, gösterilen dev run ile eşleşen API değerlendirmesini öne alıyor. Önceki run’ın elle kaydedilen 2/10 sonucu arşivde. Charger dev run’ındaki mevcut kanıtlar yeniden skorlandığında sonuç 9/10 oldu. sc_07 için lead_010 adına beklenen sipariş 1, gerçekleşen 0. Tam API yanıtı eval/rounds/20261129T081453980993Z/scores.json içinde. Bu işlem yeni bir satış yolculuğu başlatmadı.
+
+Dev olay günlüğü sunucu imlecini izliyor ve zamanları UTC olarak gösteriyor. Mock kayıtlarının hepsi aynı anda oluştuysa o zaman başlıkta bir kez gösteriliyor. Olay sırası sequence alanından geliyor.
+
+### CRM görünümü ve müşteri zaman çizelgesi
+
+Resmî dev CRM'de yerel yolculuğu bulunmayan lead_014 için satış eksikti. Pano artık müşteriyi, güncel kanal izinlerini, teklifleri, uygunluk kararlarını ve siparişleri run kimliğiyle doğrulanmış sandbox kayıtlarından birleştiriyor. İletişim sayısı defterdeki temas olaylarından geliyor. Müşteri kartı seçildiğinde o lead'in çağrı, yazışma, teklif, hold, sipariş ve aktiviteleri salt okunur zaman çizelgesinden alınıyor. Listeye sayfalama, izin ve aşama filtreleri ile Türkçe karakterleri destekleyen arama eklendi.

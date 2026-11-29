@@ -3,7 +3,7 @@ from agent.core.acceptance import opt_out
 KNOWN = {"simulation.started", "simulation.turn", "simulation.completed", "message.queued",
          "message.delivered", "message.received", "message.failed", "quote.created", "ticket_hold.created",
          "ticket_hold.expired", "order.confirmed_mock", "order.cancelled", "lead.updated", "persona.selected",
-         "eligibility.approved", "eligibility.rejected", "matchmaking.approved", "matchmaking.rejected"}
+         "customer.approval_recorded", "eligibility.approved", "eligibility.rejected", "matchmaking.approved", "matchmaking.rejected"}
 
 
 async def collect(api):
@@ -25,6 +25,18 @@ async def _drain(api):
             return max(0.005, page.get("poll_after_ms", 1000) / 1000)
         visited.add(next_cursor)
         cursor = next_cursor
+
+
+def message_event(event):
+    """Expose hosted message routing fields while preserving the original event envelope."""
+    payload = event.get("payload")
+    if not event["event_type"].startswith("message.") or not isinstance(payload, dict):
+        return event
+    fields = {k: payload[k] for k in ("channel", "thread_id", "message_id", "in_reply_to", "status", "sender")
+              if k in payload}
+    if "message" not in event and "message" not in payload and "direction" in payload:
+        fields["message"] = payload
+    return {**fields, **event}
 
 
 def inbound(event):

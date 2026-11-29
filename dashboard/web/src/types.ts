@@ -199,6 +199,10 @@ export interface CrmRow {
   deal_stage: string | null;
   deal_stage_tr: string | null;
   segment: string | null;
+  source: string | null;
+  consent_source: string | null;
+  also_speaks: string[];
+  contacted: boolean;
   tier: string | null;
   budget_usd: string | null;
   language: string | null;
@@ -227,6 +231,8 @@ export interface Crm {
   kpis: {
     customers: number;
     worked: number;
+    contacted: number;
+    won_customers: number;
     quotes: number;
     won: number;
     revenue_usd: string;
@@ -236,8 +242,18 @@ export interface Crm {
     do_not_contact: number;
     pending_crm: number;
   };
+  quotes_truncated: boolean;
   columns: { id: CrmRow["column"]; label: string }[];
   source: string;
+}
+
+export interface OrderEvidence {
+  local_order_match: boolean;
+  order_id: string;
+  links: { field: "quote_id" | "approval_id" | "hold_id"; id: string | null; sequence: number | null; status: "matched" | "unavailable" | "conflict" }[];
+  quoted_usd: string | null;
+  ordered_usd: string | null;
+  price_matches: boolean | null;
 }
 
 export interface Snapshot {
@@ -281,7 +297,7 @@ export interface Snapshot {
   leads: { lead_id: string; name: string | null; stage: string; terminal: string | null; order_id: string | null; last_seq: number }[];
   focus_lead_id: string | null;
   lead: LeadView | null;
-  ledger: { seq: number | null; type: string; lead_id: string | null; channel: Channel | null; at: string | null; summary: string; event_id: string; data: unknown }[];
+  ledger: { seq: number | null; type: string; lead_id: string | null; channel: Channel | null; at: string | null; summary: string; event_id: string; data: unknown; order_evidence?: OrderEvidence }[];
   writes: { rowid: number; action: string; method: string; path: string; lead_id: string | null; dispatched: boolean; answered: boolean; key: string }[];
   audit: { lead_id: string; channel: string }[];
   scores: { round: string; file: string; modified_at?: string; reports?: unknown; error?: string }[];

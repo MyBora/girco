@@ -1,13 +1,16 @@
+import { EVENT_LABEL } from "./labels";
 import { useCallback, useEffect, useState } from "react";
 import { useNow, useSnapshot, type Feed } from "./data";
-import type { Snapshot } from "./types";
+import type { JourneyItem, Snapshot } from "./types";
 import { CommandCenter } from "./CommandCenter";
 import { FaultLab, Ledger, Presentation, Scoreboard } from "./Views";
+import { CaseIndex } from "./CaseIndex";
+import { CaseReplay } from "./CaseReplay";
 import { CrmScreen } from "./Crm";
-import { Badge, Dot, FocusContext, Mono, ago, short, utcTime } from "./ui";
+import { Badge, Dot, FocusContext, Icon, Mono, ago, short, utcTime } from "./ui";
 import { ErrorBoundary } from "./ErrorBoundary";
 
-type Route = "command" | "crm" | "present" | "faults" | "scores" | "ledger";
+type Route = "command" | "crm" | "present" | "faults" | "scores" | "ledger" | "replay";
 const ROUTES: { id: Route; label: string }[] = [
   { id: "command", label: "Command Center" },
   { id: "crm", label: "CRM" },
@@ -18,7 +21,8 @@ const ROUTES: { id: Route; label: string }[] = [
 ];
 
 function readRoute(): Route {
-  const r = window.location.hash.replace(/^#\/?/, "") as Route;
+  const r = window.location.hash.replace(/^#\/?/, "").split("?", 1)[0] as Route;
+  if (r === "replay") return r;
   return ROUTES.some((x) => x.id === r) ? r : "command";
 }
 
@@ -38,24 +42,40 @@ function ModePill({ feed, large }: { feed: Feed; large?: boolean }) {
   const size = large ? "px-3 py-1.5 text-[13px]" : "px-2.5 py-1 text-[11px]";
   if (feed.mode === "live")
     return (
-      <span className={`num inline-flex items-center gap-2 rounded-full bg-ok/10 font-medium tracking-[0.06em] text-ok ring-1 ring-inset ring-ok/25 ${size}`}>
-        <Dot tone="ok" pulse /> LIVE
+      <span className={`inline-flex items-center gap-2 rounded-md border border-line bg-inset font-semibold text-ink ${size}`}>
+        <Dot tone="ok" /> Live
       </span>
     );
   if (feed.mode === "replay")
-    return <span className={`num inline-flex items-center gap-2 rounded-full bg-warn font-semibold tracking-[0.06em] text-bg ${size}`}>REPLAY</span>;
+    return <span className={`inline-flex items-center gap-2 rounded-md bg-warn font-semibold text-bg ${size}`}>REPLAY</span>;
   return (
-    <span className={`num inline-flex items-center gap-2 rounded-full font-medium tracking-[0.06em] text-muted ring-1 ring-inset ring-line ${size}`}>
-      {feed.mode === "loading" ? "CONNECTING" : "NO DATA"}
+    <span className={`inline-flex items-center gap-2 rounded-md border border-line font-medium text-muted ${size}`}>
+      {feed.mode === "loading" ? "Connecting" : "No data"}
     </span>
   );
 }
 
-function Mark() {
+function Brand({ presentation = false }: { presentation?: boolean }) {
   return (
-    <span className="inline-flex h-6 w-6 items-center justify-center rounded-[7px] bg-accent-strong" aria-hidden>
-      <span className="h-2.5 w-2.5 rotate-45 rounded-[2px] bg-bg" />
-    </span>
+    <a href="#/" aria-label="ATLAS" className="brand rounded-md">
+      <span className="brand-name">Atlas<span aria-hidden="true">.</span></span>
+      {presentation && <span className="stage-brand-label">Presentation</span>}
+    </a>
+  );
+}
+
+function WorkspaceNavigation({ route }: { route: Route }) {
+  return (
+    <aside className="workspace-nav">
+      <div className="workspace-brand"><Brand /></div>
+      <nav aria-label="Dashboard">
+        {ROUTES.map(({ id, label }) => (
+          <a key={id} href={`#/${id === "command" ? "" : id}`} aria-current={route === id ? "page" : undefined}>
+            {label}{id === "present" && <Icon.arrow size={15} />}
+          </a>
+        ))}
+      </nav>
+    </aside>
   );
 }
 
@@ -66,69 +86,54 @@ function Status({ feed, s }: { feed: Feed; s: Snapshot | null }) {
   const env = s.meta.environment;
   const failing = s.meta.sandbox_errors.length > 0;
   return (
-    <div className="hidden items-center gap-3 text-[12px] text-faint lg:flex">
+    <div className="feed-environment flex min-w-0 items-center gap-3 text-xs text-faint">
       {env === "mock" ? (
-        <Badge tone="warn">Mock sandbox</Badge>
+        <span className="whitespace-nowrap text-muted">Mock sandbox</span>
       ) : (
         <Badge tone={failing ? "warn" : "accent"}>Official · {env}</Badge>
       )}
-      <span title={`run ${s.meta.run_id}`}>
+      <span title={`run ${s.meta.run_id}`} className="hidden whitespace-nowrap min-[1640px]:inline">
         run <Mono className="text-muted">{short(s.meta.run_id, 14)}</Mono>
       </span>
-      <span className="h-3 w-px bg-line" />
-      <span title="Sandbox clock (UTC)">
-        <Mono className="text-muted">{utcTime(s.meta.sandbox_clock)}</Mono> sandbox
+      <span title="Sandbox clock (UTC)" className="hidden whitespace-nowrap min-[1640px]:inline">
+        <span className="text-muted">{utcTime(s.meta.sandbox_clock)}</span> UTC
       </span>
-      <span className="h-3 w-px bg-line" />
-      <span className="flex items-center gap-1.5" title={`last poll ${ago(feed.lastOkAt, now)}`}>
-        <Dot tone={fresh ? "ok" : feed.mode === "replay" ? "warn" : "neutral"} />
-        <Mono className="text-muted">#{s.meta.max_sequence}</Mono> events
-      </span>
+      <span className="hidden h-3 w-px bg-line lg:inline" />
+      <span className="hidden lg:inline-flex"><Ticker s={s} fresh={fresh} title={`last poll ${ago(feed.lastOkAt, now)}`} replay={feed.mode === "replay"} /></span>
     </div>
+  );
+}
+
+// The newest sandbox event, so the screen visibly moves while the agent works.
+function Ticker({ s, fresh, title, replay }: { s: Snapshot; fresh: boolean; title: string; replay: boolean }) {
+  const last = s.ledger.reduce<Snapshot["ledger"][number] | null>((m, r) => (r.seq != null && (m?.seq == null || r.seq > m.seq) ? r : m), null);
+  const name = last?.lead_id ? (s.crm?.rows.find((r) => r.lead_id === last.lead_id)?.name ?? last.lead_id) : null;
+  const win = last?.type?.startsWith("order.confirmed");
+  return (
+    <span className="flex min-w-0 items-center gap-2" title={`${title}${last ? ` · ${last.type}` : ""}`}>
+      <Dot tone={fresh ? "accent" : replay ? "warn" : "neutral"} pulse={fresh} />
+      <Mono className="text-muted">#{s.meta.max_sequence}</Mono>
+      {last ? (
+        <span key={last.seq ?? last.event_id} className="rise flex min-w-0 max-w-[300px] items-center gap-1.5">
+          <span className={`whitespace-nowrap ${win ? "text-ok" : "text-ink"}`}>{EVENT_LABEL[last.type] ?? last.type}</span>
+          {name && <span className="truncate text-faint">· {name}</span>}
+        </span>
+      ) : (
+        <span>no events yet</span>
+      )}
+    </span>
   );
 }
 
 function Header({ feed, s, lead, setLead, route, large }: { feed: Feed; s: Snapshot | null; lead: string | null; setLead: (l: string | null) => void; route: Route; large?: boolean }) {
   return (
-    <header className="sticky top-0 z-30 border-b border-line bg-bg/95 backdrop-blur-0">
-      <div className="flex h-14 items-center gap-6 px-6">
-        <a href="#/" className="flex items-center gap-2.5">
-          <Mark />
-          <span className={`font-semibold tracking-[0.18em] text-ink ${large ? "text-[17px]" : "text-[14px]"}`}>ATLAS</span>
-          {large && <span className="text-[13px] text-faint">Proof of Sale</span>}
-        </a>
-        {!large && (
-          <nav className="flex items-center gap-0.5 overflow-x-auto">
-            {ROUTES.map((r) => (
-              <a
-                key={r.id}
-                href={`#/${r.id === "command" ? "" : r.id}`}
-                className={`whitespace-nowrap rounded-md px-2.5 py-1.5 text-[13px] transition-colors ${
-                  route === r.id ? "bg-raised text-ink ring-1 ring-inset ring-line" : "text-faint hover:text-ink"
-                }`}
-              >
-                {r.label}
-              </a>
-            ))}
-          </nav>
-        )}
-        <div className="ml-auto flex items-center gap-4">
-          <Status feed={feed} s={s} />
-          {s && s.leads.length > 1 && (route === "command" || route === "present") && (
-            <select
-              value={lead ?? ""}
-              onChange={(e) => setLead(e.target.value || null)}
-              className="max-w-[240px] rounded-md bg-raised px-2 py-1.5 text-[12px] text-ink ring-1 ring-inset ring-line focus:outline-none"
-              title="Customer shown"
-            >
-              <option value="">Latest active · {s.leads.find((l) => l.lead_id === s.focus_lead_id)?.name ?? s.focus_lead_id}</option>
-              {s.leads.map((l) => (
-                <option key={l.lead_id} value={l.lead_id}>
-                  {l.name ?? l.lead_id} · {l.stage}
-                </option>
-              ))}
-            </select>
-          )}
+    <header className="workspace-header">
+      <div className="workspace-toolbar">
+        {large ? <Brand presentation /> : <Status feed={feed} s={s} />}
+        <div className="ml-auto flex shrink-0 items-center gap-3">
+          {large && <Status feed={feed} s={s} />}
+          {s && s.leads.length > 0 && (route === "command" || route === "present") &&
+            <CaseIndex s={s} selected={lead} onSelect={setLead} />}
           <ModePill feed={feed} large={large} />
         </div>
       </div>
@@ -136,7 +141,7 @@ function Header({ feed, s, lead, setLead, route, large }: { feed: Feed; s: Snaps
         <div className="flex items-center gap-2 border-t border-warn/30 bg-warn/[0.08] px-6 py-2 text-[12px] text-warn">
           <span className="font-semibold tracking-[0.06em]">REPLAY</span>
           <span className="text-warn/90">
-            Not live data. {feed.replayReason}. Snapshot taken <Mono>{utcTime(s?.meta.generated_at)} UTC</Mono>.
+            Not live data. {feed.replayReason}. Snapshot taken {utcTime(s?.meta.generated_at)} UTC.
           </span>
         </div>
       )}
@@ -147,19 +152,24 @@ function Header({ feed, s, lead, setLead, route, large }: { feed: Feed; s: Snaps
 export default function App() {
   const [route, setRoute] = useState<Route>(readRoute);
   const [lead, setLeadState] = useState<string | null>(readLead);
-  const [focused, setFocused] = useState<number | null>(null);
+  const [focused, setFocused] = useState<{ seq: number; kind?: JourneyItem["kind"] } | null>(null);
   const feed = useSnapshot(lead);
   const s = feed.snapshot;
 
   useEffect(() => {
     const onHash = () => setRoute(readRoute());
+    const onHistory = () => { setLeadState(readLead()); setFocused(null); };
     window.addEventListener("hashchange", onHash);
-    return () => window.removeEventListener("hashchange", onHash);
+    window.addEventListener("popstate", onHistory);
+    return () => {
+      window.removeEventListener("hashchange", onHash);
+      window.removeEventListener("popstate", onHistory);
+    };
   }, []);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && route === "present" && !document.fullscreenElement) window.location.hash = "#/";
+      if (e.key === "Escape" && !document.querySelector("dialog[open]") && route === "present" && !document.fullscreenElement) window.location.hash = "#/";
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -167,6 +177,11 @@ export default function App() {
 
   const setLead = (l: string | null) => {
     setLeadState(l);
+    setFocused(null);
+    const url = new URL(window.location.href);
+    if (l) url.searchParams.set("lead", l);
+    else url.searchParams.delete("lead");
+    window.history.replaceState(window.history.state, "", url);
     try {
       if (l) localStorage.setItem(LEAD_KEY, l);
       else localStorage.removeItem(LEAD_KEY);
@@ -175,58 +190,66 @@ export default function App() {
     }
   };
 
-  const focus = useCallback((seq: number) => {
-    setFocused(seq);
-    window.setTimeout(() => setFocused((cur) => (cur === seq ? null : cur)), 2500);
-  }, []);
+  const focus = useCallback((seq: number, kind?: JourneyItem["kind"]) => setFocused({ seq, kind }), []);
+  useEffect(() => {
+    if (!focused) return;
+    const timer = window.setTimeout(() => setFocused(null), 2500);
+    return () => window.clearTimeout(timer);
+  }, [focused]);
 
   const present = route === "present";
   return (
-    <FocusContext.Provider value={{ focus, focused }}>
-      <div className={`flex min-h-screen flex-col bg-bg ${present ? "h-screen" : ""}`}>
-        <Header feed={feed} s={s} lead={lead} setLead={setLead} route={route} large={present} />
-        <main className={`mx-auto w-full max-w-[1760px] flex-1 px-6 py-6 ${present ? "min-h-0" : ""}`}>
-          {!s ? (
-            <div className="py-24 text-center text-[13px] text-faint">
-              {feed.mode === "loading" ? "Connecting to the read-only API…" : `No data: ${feed.error ?? "API unavailable"} and no cached snapshot.`}
+    <FocusContext.Provider value={{ focus, focused: focused?.seq ?? null, focusedKind: focused?.kind }}>
+      <div className={present ? "atlas-presentation" : "atlas-app"}>
+        {!present && <WorkspaceNavigation route={route} />}
+        <div className="atlas-content">
+          <Header feed={feed} s={s} lead={lead} setLead={setLead} route={route} large={present} />
+          <main className={present ? "atlas-stage" : route === "command" ? "atlas-workspace atlas-case" : "atlas-workspace"}>
+            {!s ? (
+              <div className="py-24 text-center text-[13px] text-faint">
+                {feed.mode === "loading" ? "Connecting to the read-only API…" : `No data: ${feed.error ?? "API unavailable"} and no cached snapshot.`}
+              </div>
+            ) : (
+              <ErrorBoundary resetKey={`${route}-${s.meta.generated_at}`}>
+                {route === "present" ? (
+                  <Presentation s={s} />
+                ) : route === "replay" ? (
+                  <CaseReplay s={s} requested={lead} choose={setLead} />
+                ) : route === "crm" ? (
+                  <CrmScreen
+                    s={s}
+                    replay={feed.mode === "replay"}
+                    openLead={(id, presentMode) => {
+                      setLead(id);
+                      window.location.hash = presentMode ? "#/present" : "#/";
+                    }}
+                  />
+                ) : route === "faults" ? (
+                  <FaultLab s={s} />
+                ) : route === "scores" ? (
+                  <Scoreboard s={s} />
+                ) : route === "ledger" ? (
+                  <Ledger s={s} />
+                ) : (
+                  <CommandCenter s={s} />
+                )}
+              </ErrorBoundary>
+            )}
+          </main>
+          {present && (
+            <div className="stage-footer flex items-center justify-between text-[12px] text-muted">
+              <span>Esc to exit</span>
+              <div className="flex gap-3">
+                <button type="button" className="hover:text-ink" onClick={() => document.documentElement.requestFullscreen?.()}>
+                  Full screen
+                </button>
+                <a href="#/" className="hover:text-ink">
+                  Exit
+                </a>
+              </div>
             </div>
-          ) : (
-            <ErrorBoundary resetKey={`${route}-${s.meta.generated_at}`}>
-              {route === "present" ? (
-                <Presentation s={s} />
-              ) : route === "crm" ? (
-                <CrmScreen
-                  s={s}
-                  openLead={(id, presentMode) => {
-                    setLead(id);
-                    window.location.hash = presentMode ? "#/present" : "#/";
-                  }}
-                />
-              ) : route === "faults" ? (
-                <FaultLab s={s} />
-              ) : route === "scores" ? (
-                <Scoreboard s={s} />
-              ) : route === "ledger" ? (
-                <Ledger s={s} />
-              ) : (
-                <CommandCenter s={s} />
-              )}
-            </ErrorBoundary>
           )}
-        </main>
-        {present && (
-          <div className="flex items-center justify-between border-t border-line px-6 py-2.5 text-[12px] text-faint">
-            <span>Same data as the Command Center · Esc to exit</span>
-            <div className="flex gap-3">
-              <button type="button" className="hover:text-ink" onClick={() => document.documentElement.requestFullscreen?.()}>
-                Full screen
-              </button>
-              <a href="#/" className="hover:text-ink">
-                Exit
-              </a>
-            </div>
-          </div>
-        )}
+        </div>
       </div>
     </FocusContext.Provider>
   );

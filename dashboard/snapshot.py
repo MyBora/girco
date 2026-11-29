@@ -24,7 +24,7 @@ from agent.core.offers import REVIEW_TIERS
 from agent.runtime.crm_view import STAGES as CRM_STAGE_TR, followup as team_followup, status as team_status
 from agent.runtime.event_loop import current_customer_answer, customer_inbound, inbound
 
-SCHEMA = 5  # bump when the snapshot shape changes; the web app ignores cached snapshots of another schema
+SCHEMA = 7  # bump when the snapshot shape changes; the web app ignores cached snapshots of another schema
 STAGE_LABEL = {
     "start": "Not contacted yet",
     "voice": "Voice call in progress",
@@ -50,6 +50,10 @@ STAGE_LABEL = {
     "done": "Sale verified",
     "stopped": "Stopped",
 }
+
+
+CRM_ACTIVE_STAGES = {"contacted": "Contacted", "interested": "Interested", "qualified": "Qualified",
+                     "proposal_sent": "Proposal sent"}
 
 
 TEAM_STATUS = {
@@ -196,6 +200,47 @@ def drills(folder: Path):
     return out
 
 
+def attach_order_evidence(ledger, orders, run, states):
+    """Match the order returned by GET /orders to earlier events for that same customer and run."""
+    by_order = {(o["lead_id"], o["order_id"]): o for o in orders}
+    kinds = {"quote.created": "quote_id", "customer.approval_recorded": "approval_id",
+             "ticket_hold.created": "hold_id"}
+    prior = {}
+    for entry in sorted((e for e in ledger if e["seq"] is not None), key=lambda e: e["seq"]):
+        raw = entry["data"]
+        if raw.get("run_id") != run or not entry["lead_id"]:
+            continue
+        fields = {**raw, **(raw.get("payload") or {})}
+        lead = entry["lead_id"]
+        key = kinds.get(entry["type"])
+        if key and fields.get(key):
+            prior[(lead, key, fields[key])] = (entry["seq"], fields)
+        if entry["type"] not in {"order.confirmed_mock", "order.confirmed", "order.pending_approval"}:
+            continue
+        order = by_order.get((lead, fields.get("order_id")))
+        if not order:
+            continue
+        links = []
+        quoted_amount = None
+        for key in kinds.values():
+            ref = order.get(key)
+            seq, source = prior.get((lead, key, ref), (None, {}))
+            matched = seq is not None and seq < entry["seq"]
+            status = "matched" if matched else "unavailable"
+            if (matched and key != "quote_id" and order.get("quote_id") and source.get("quote_id")
+                    and order["quote_id"] != source["quote_id"]):
+                status = "conflict"
+            if matched and key == "quote_id":
+                quoted_amount = source.get("final_price_usd")
+            links.append({"field": key, "id": ref, "sequence": seq if matched else None, "status": status})
+        ordered_amount = order.get("amount_usd")
+        entry["order_evidence"] = {"order_id": order["order_id"], "links": links,
+                                   "local_order_match": states.get(lead, {}).get("order_id") == order["order_id"],
+                                   "quoted_usd": dec(quoted_amount), "ordered_usd": dec(ordered_amount),
+                                   "price_matches": None if quoted_amount is None or ordered_amount is None else
+                                   Decimal(str(quoted_amount)) == Decimal(str(ordered_amount))}
+
+
 class Builder:
     def __init__(self, raw: dict, view, db_path: Path, drills_dir: Path):
         self.raw = raw
@@ -209,6 +254,8 @@ class Builder:
     def sandbox(self):
         v = self.view
         current = v.get("runs/current")
+        if (current.get("run_id") or current.get("id")) != self.run:
+            raise LookupError("Active sandbox run differs from the agent database run")
         audit = v.pages(f"runs/{self.run}/audit")
         orders = v.pages("orders")
         return current, audit, orders
@@ -558,11 +605,15 @@ class Builder:
         }
         proof = None
         if order:
-            amount_ok = quote is not None and Decimal(str(order.get("amount_usd"))) == quote.final_price_usd
+            quote_matches = None
+            if quote and order.get("quote_id") and order.get("amount_usd") is not None:
+                quote_matches = (order["quote_id"] == quote.quote_id and order.get("tier_id") == quote.tier_id
+                                 and order.get("quantity") == quote.quantity
+                                 and Decimal(str(order["amount_usd"])) == quote.final_price_usd)
             checks = {
-                "order_matches_quote": bool(quote and amount_ok and order.get("quote_id") in {None, quote.quote_id}
-                                            and order.get("tier_id") == quote.tier_id and order.get("quantity") == quote.quantity),
-                "order_matches_hold": order.get("hold_id") in {None, state.get("hold_id")},
+                "order_matches_quote": quote_matches,
+                "order_matches_hold": (order["hold_id"] == state["hold_id"]
+                                       if order.get("hold_id") and state.get("hold_id") else None),
                 "one_order_for_customer": len(lead_orders) == 1,
                 "within_crm_budget": over is False,
                 "explicit_unconditional_yes": explicit_yes(state.get("answer") or ""),
@@ -589,11 +640,13 @@ class Builder:
                                                   approval_seq, execution["hold"]["seq"] if execution["hold"] else None,
                                                   execution["order"]["seq"]} if s),
                 "checks": checks, "verified": all(v is True for v in checks.values()),
-                "pending": any(v is None for v in checks.values()) and not any(v is False for v in checks.values()),
+                "pending": bool(pending_reasons) and not any(v is False for v in checks.values()),
                 "pending_reasons": pending_reasons,
             }
 
         stage_label = STAGE_LABEL.get(state.get("stage"), state.get("stage"))
+        if proof and not proof["verified"] and state.get("stage") == "done":
+            stage_label = "Order recorded · review required"
         if order and order.get("state") == "pending_approval" and state.get("stage") in {"done", "crm"}:
             # A Student/Investor order is placed but not yet confirmed by the organizer: do not call it verified.
             stage_label = reason = "Order placed; awaiting the organizer's approval"
@@ -608,19 +661,32 @@ class Builder:
             "execution": execution, "proof": proof,
         }
 
-    def crm(self, orders):
+    def crm(self, orders, feed):
         """One CRM row per customer, with the team's own status labels (agent/runtime/crm_view)."""
         raw = self.raw
-        try:
-            records = {r["id"]: r for r in self.view.pages("leads")}
-        except Exception:
-            records = {}
+        records = {r["id"]: r for r in self.view.pages("leads")}
+        current = self.view.get(f"runs/{self.run}/state")
+        if (current["run"].get("run_id") or current["run"].get("id")) != self.run:
+            raise LookupError("CRM state belongs to another run")
+        live = {r["lead_id"]: r for r in current["leads"]}
+        # State lists the most recent quotes first. Match the order's exact quote when available.
+        quote_rows = current["quotes"]["items"]
+        quotes = {q["lead_id"]: q for q in reversed(quote_rows)}
+        quote_by_id = {q["quote_id"]: q for q in quote_rows}
+        eligible = {}
+        for request in sorted(self.view.pages("eligibility-requests"), key=lambda r: r.get("created_at") or ""):
+            if request.get("kind") == "eligibility":
+                eligible[(request["lead_id"], request.get("tier_id"))] = request["state"]
+        active_orders = [o for o in orders if o.get("state") in {"confirmed_mock", "pending_approval"}]
+        by_customer = {}
+        for order in sorted(active_orders, key=lambda o: (o["state"] == "confirmed_mock", o.get("created_at") or "")):
+            by_customer[order["lead_id"]] = order
+        contact = {e.get("lead_id") for e in feed if e.get("event_type") in {"simulation.started", "message.queued"}}
         suppressed = {}
         for r in raw["dnc"]:
             suppressed.setdefault(r["lead"], set()).add(r["channel"])
-        by_order = {o.get("order_id"): o for o in orders}
         last_seq = {}
-        for e in raw["events"]:
+        for e in feed:
             if e.get("lead_id"):
                 last_seq[e["lead_id"]] = max(last_seq.get(e["lead_id"], 0), e.get("sequence") or 0)
         activity = {}
@@ -629,12 +695,18 @@ class Builder:
                 {"type": rec.get("type"), "summary": rec.get("summary"), "at": rec.get("at"), "due_at": rec.get("due_at"),
                  "synced": rec["synced"], "sequence": rec.get("sequence"), "source": rec.get("source")})
         rows, tasks = [], []
-        for lid, profile in sorted(raw["profiles"].items()):
+        for lid, rec in sorted(records.items()):
+            profile = {**raw["profiles"].get(lid, {}), **rec, **live.get(lid, {})}
+            # Only current run-state permissions authorize the displayed channels.
+            profile["permissions"] = live.get(lid, {}).get("permissions") or {}
+
             state = raw["states"].get(lid, {})
-            order = by_order.get(state.get("order_id"))
+            order = by_customer.get(lid)
             st = dict(state)
             if order:
-                st["order_state"] = order.get("state")
+                st.update(order_id=order["order_id"], order_state=order["state"])
+            else:
+                st.pop("order_id", None)
             perms = profile.get("permissions") or {}
             blocked = suppressed.get(lid, set()) | set(state.get("dnc", []))
             try:
@@ -643,8 +715,21 @@ class Builder:
             except (KeyError, TypeError):
                 label_tr, next_step = "Henüz işlenmedi", profile.get("next_action") or ""
             label, column = TEAM_STATUS.get(label_tr, (label_tr, "active"))
-            rec = records.get(lid, {})
-            quote = state.get("quote") or {}
+            if not order and column == "won":
+                label, column = "Booked in CRM", "closed"
+            crm_stage = profile.get("deal_stage")
+            if column == "new" and crm_stage in CRM_ACTIVE_STAGES:
+                label_tr = CRM_STAGE_TR[crm_stage]
+                label, column = CRM_ACTIVE_STAGES[crm_stage], "active"
+            elif lid in contact and column == "new":
+                label_tr = "Akış sürüyor"
+                label, column = TEAM_STATUS[label_tr]
+            quote = (quote_by_id.get(order.get("quote_id")) if order else None) or quotes.get(lid) or state.get("quote") or {}
+            tier = (order or quote).get("tier_id") or state.get("tier") or rec.get("interested_tier")
+            eligibility = eligible.get((lid, tier)) or (state.get("eligibility") or {}).get("state")
+            if eligibility == "pending" and not order and column in {"active", "new"}:
+                label_tr = "Uygunluk kararı bekleniyor"
+                label, column = TEAM_STATUS[label_tr]
             acts = activity.get(lid, [])
             due = min((a["due_at"] for a in acts if a.get("due_at")), default=None)
             allowed = [c for c in ("voice", "whatsapp", "email")
@@ -653,7 +738,8 @@ class Builder:
                 "lead_id": lid, "name": profile.get("name") or rec.get("name"), "status": label, "status_tr": label_tr,
                 "column": column, "next": next_step, "due_at": due,
                 "deal_stage": profile.get("deal_stage"), "deal_stage_tr": CRM_STAGE_TR.get(profile.get("deal_stage")),
-                "segment": rec.get("segment"), "tier": state.get("tier") or rec.get("interested_tier"),
+                "segment": rec.get("segment"), "tier": tier, "source": rec.get("source"), "consent_source": rec.get("consent_source"),
+                "also_speaks": rec.get("also_speaks") or [],
                 "budget_usd": dec(rec.get("budget_usd")), "language": rec.get("preferred_language"),
                 "city": (rec.get("location") or {}).get("city"), "country": (rec.get("location") or {}).get("country"),
                 "intent": rec.get("intent_score"), "key_objection": profile.get("key_objection"),
@@ -662,7 +748,7 @@ class Builder:
                 "quote_usd": dec(quote.get("final_price_usd")), "campaign": quote.get("campaign_code"),
                 "order": ({"order_id": order.get("order_id"), "state": order.get("state"), "amount_usd": dec(order.get("amount_usd"))}
                           if order else None),
-                "eligibility": (state.get("eligibility") or {}).get("state") if state.get("eligibility_id") else None,
+                "eligibility": eligibility, "contacted": lid in contact,
                 "last_seq": last_seq.get(lid, 0), "worked": bool(state),
                 "activities": acts[-12:], "pending_crm": sum(1 for a in acts if not a["synced"]),
             }
@@ -674,25 +760,27 @@ class Builder:
                 tasks.append({"lead_id": lid, "name": row["name"], "kind": "waiting",
                               "text": label, "due_at": due, "status": label})
         tasks.sort(key=lambda t: (t["kind"] != "handoff", t["due_at"] or "~", t["lead_id"]))
-        worked = [r for r in rows if r["worked"]]
-        won = [r for r in rows if r["column"] == "won" and r["order"] and r["order"]["state"] == "confirmed_mock"]
+        confirmed = [o for o in active_orders if o["state"] == "confirmed_mock"]
         kpis = {
             "customers": len(rows),
-            "worked": len(worked),
-            "quotes": sum(1 for r in rows if r["quote_usd"]),
-            "won": len(won),
-            "revenue_usd": dec(sum((Decimal(r["order"]["amount_usd"]) for r in won), Decimal("0"))),
-            "awaiting_approval": sum(1 for r in rows if r["order"] and r["order"]["state"] == "pending_approval"),
+            "worked": sum(r["worked"] for r in rows),
+            "contacted": sum(r["contacted"] for r in rows),
+            "quotes": sum(r["quote_usd"] is not None for r in rows),
+            "won": len(confirmed),
+            "won_customers": len({o["lead_id"] for o in confirmed}),
+            "revenue_usd": dec(sum((Decimal(str(o["amount_usd"])) for o in confirmed), Decimal("0"))),
+            "awaiting_approval": len(active_orders) - len(confirmed),
             "eligibility_review": sum(1 for r in rows if r["status_tr"] == "Uygunluk kararı bekleniyor"),
             "handoffs": sum(1 for r in rows if r["column"] == "handoff"),
-            "do_not_contact": sum(1 for r in rows if r["status_tr"] == "İletişim kapalı"),
+            "do_not_contact": sum(1 for r in rows if r["opted_out"]),
             "pending_crm": sum(r["pending_crm"] for r in rows),
         }
         return {"rows": rows, "tasks": tasks, "kpis": kpis,
-                "columns": [{"id": "new", "label": "Not contacted"}, {"id": "active", "label": "In conversation"},
+                "columns": [{"id": "new", "label": "Not contacted"}, {"id": "active", "label": "Active pipeline"},
                             {"id": "waiting", "label": "Waiting"}, {"id": "won", "label": "Won"},
                             {"id": "handoff", "label": "Human handoff"}, {"id": "closed", "label": "Closed"}],
-                "source": "Statuses from the team's agent/runtime/crm_view.status(); records from the agent's CRM copy and GET /leads."}
+                "source": "Orders and permissions come from the sandbox run. Contact counts use the events visible in the ledger.",
+                "quotes_truncated": current["quotes"].get("truncated", False)}
 
     def optout_report(self):
         """Contacts the sandbox recorded AFTER a customer opted out, on the opted-out scope.
@@ -761,28 +849,38 @@ class Builder:
              for lid, s in states.items()),
             key=lambda r: (-r["last_seq"], r["lead_id"]),
         )
-        focus = focus if focus in states else (leads[0]["lead_id"] if leads else None)
+        if focus is None and leads:
+            focus = leads[0]["lead_id"]
+        elif focus not in states:
+            focus = None
         confirmed = [o for o in orders if o.get("state") == "confirmed_mock"]
         per_lead = Counter(o["lead_id"] for o in orders if o.get("state") != "cancelled")
         agent_orders = {s["order_id"] for s in states.values() if s.get("order_id")}
-        queued = {msg_id(e): e for e in raw["events"] if e.get("event_type") == "message.queued"}
+        feed = self.view.events(run) if self.view.environment == "dev" else raw["events"]
+        feed = sorted(feed, key=lambda event: event.get("sequence") or 0)
+        queued = {msg_id(e): e for e in feed if e.get("event_type") == "message.queued"}
         sent_text = {w["response"]["message_id"]: w["request"][2].get("text") for w in raw["outbox"]
                      if w["request"][1] == "messages" and w["response"] and w["response"].get("message_id")}
 
         def summary(e):
             kind = e.get("event_type")
+            payload = e.get("payload") or {}
+            if kind in {"simulation.turn", "message.received"} and payload.get("text"):
+                return payload["text"]
             if kind == "message.received":
                 return (inbound(e) or {}).get("text") or kind
             if kind == "message.queued":
                 return sent_text.get(msg_id(e)) or msg_id(e) or kind
             for field in ("order_id", "hold_id", "quote_id", "simulation_id", "message_id"):
-                if e.get(field):
-                    return f"{field} {e[field]}"
+                value = e.get(field) or payload.get(field)
+                if value:
+                    return f"{field} {value}"
             return kind
 
         ledger = [{"seq": e.get("sequence"), "type": e.get("event_type"), "lead_id": e.get("lead_id"),
-                   "channel": e.get("channel") or (queued.get(msg_id(e)) or {}).get("channel"), "at": e.get("occurred_at"),
-                   "summary": summary(e), "event_id": e.get("event_id"), "data": e} for e in raw["events"][-2000:]]
+                   "channel": e.get("channel") or (e.get("payload") or {}).get("channel") or ("voice" if e.get("event_type", "").startswith("simulation.") else None) or (queued.get(msg_id(e)) or {}).get("channel"), "at": e.get("occurred_at"),
+                   "summary": summary(e), "event_id": e.get("event_id"), "data": e} for e in feed[-2000:]]
+        attach_order_evidence(ledger, orders, run, states)
         writes = [{"rowid": w["rowid"], "action": write_action(w["request"][1], w["request"][0]), "method": w["request"][0],
                    "path": w["request"][1], "lead_id": (w["request"][2] or {}).get("lead_id"),
                    "dispatched": w["key"] in raw["dispatched"], "answered": w["response"] is not None, "key": w["key"]}
@@ -795,8 +893,8 @@ class Builder:
                 "run_id": run, "run_kind": current.get("kind"), "sandbox_clock": current["clock"]["now"],
                 "clock_ticks": self.view.ticking_clock, "business_version": current.get("business_version"),
                 "db": str(self.db_path.relative_to(ROOT)) if self.db_path.is_relative_to(ROOT) else self.db_path.name,
-                "runs_in_db": len(raw["runs"]), "events": len(raw["events"]),
-                "max_sequence": max((e.get("sequence") or 0 for e in raw["events"]), default=0),
+                "runs_in_db": len(raw["runs"]), "events": len(feed),
+                "max_sequence": max((e.get("sequence") or 0 for e in feed), default=0),
                 "cursor": raw["cursor"], "unknown_event_types": raw["unknown_events"],
                 "sandbox_errors": list(self.view.errors[-5:]),
             },
@@ -816,7 +914,7 @@ class Builder:
                 "contacts_after_optout": len(optout_report["contacts_after_optout"]),
             },
             "optouts": optout_report,
-            "crm": self.crm(orders),
+            "crm": self.crm(orders, feed),
             "leads": leads,
             "focus_lead_id": focus,
             "lead": self.lead_view(focus, states[focus], current, audit, orders) if focus else None,

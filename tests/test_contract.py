@@ -57,6 +57,30 @@ async def test_partial_hosted_lead_requires_same_version_run_state(mismatch):
         db.close()
 
 
+async def test_unversioned_hosted_directory_uses_state_permissions():
+    world, db = MockSandbox(), Store(":memory:")
+
+    def directory(request):
+        response = world.handle(request)
+        if request.url.path.endswith("/leads"):
+            page = response.json()
+            for row in page["data"]:
+                for field in ("version", "permissions", "deal_stage"):
+                    row.pop(field, None)
+            return httpx.Response(200, json=page)
+        return response
+
+    api = Sandbox("mock", db, transport=httpx.MockTransport(directory))
+    try:
+        _, leads, _, _ = await bootstrap(api)
+        assert leads["lead_009"].partial_crm
+        assert leads["lead_009"].permissions.opted_out_all
+        assert all(method == "GET" for method, *_ in world.calls)
+    finally:
+        await api.close()
+        db.close()
+
+
 async def test_published_examples_on_founder_journey():
     examples = json.loads((ROOT / "data/site/openapi-examples.json").read_text(encoding="utf8"))
     quote_example = examples["POST /quotes 200"]

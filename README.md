@@ -28,6 +28,9 @@ Projeyi devralan ekip üyesi [güncel durum ve devir belgesinden](docs/devir/DEV
 
 ## Ekip için çalıştırma
 
+Ajan ve jüri panosunu aynı kayıt dosyasında başlatmak için `uv run --frozen python -m dashboard.launch` komutunu kullanın. [Yerel ve resmî dev ortamı için pano kurulumu](dashboard/README.md)
+
+
 ```powershell
 git switch feat/m2
 uv sync --locked --python 3.12

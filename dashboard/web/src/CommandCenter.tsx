@@ -1,8 +1,9 @@
 import { useContext, useEffect, useMemo, useRef, useState } from "react";
-import type { Blocker, Candidate, Execution, Facts, JourneyItem, LeadView, Proof, Snapshot } from "./types";
+import type { Blocker, Candidate, Channel, Execution, Facts, LeadView, Snapshot } from "./types";
 import { ACT_LABEL, CHECK_LABEL, TIER_LABEL } from "./labels";
-import { Avatar, Badge, ChannelIcon, ChannelTag, Empty, FocusContext, Icon, Mono, Panel, SeqLink, Stat, StepIcon, short, utcTime, type StepState } from "./ui";
+import { Badge, ChannelIcon, ChannelTag, Dot, Empty, FocusContext, Icon, Mono, SeqLink, Stat, StepIcon, short, utcTime, type StepState } from "./ui";
 import { useNow } from "./data";
+import galata from "./assets/galata.jpg";
 
 export function usd(v: string | number | null | undefined) {
   if (v === null || v === undefined || v === "") return "—";
@@ -13,23 +14,19 @@ export function usd(v: string | number | null | undefined) {
 // ================= Run summary =================
 export function Metrics({ s }: { s: Snapshot }) {
   const m = s.metrics;
-  const score = s.scores.filter((x) => !x.error).at(-1);
-  const lab = (s.hosted_lab ?? []).at(-1);
   return (
-    <section className="rise grid grid-cols-2 gap-y-5 rounded-xl border border-line bg-surface px-5 py-4 md:grid-cols-5 md:divide-x md:divide-line-soft">
+    <section aria-label="Run summary" className="case-metrics grid grid-cols-2 gap-y-5 md:grid-cols-5 md:divide-x md:divide-line">
       <div className="md:pr-5">
         <Stat
           label="Confirmed orders"
           value={m.confirmed_orders}
           sub={
-            <>
-              GET /orders · agent {m.agent_matches_sandbox ? <span className="text-ok">matches</span> : <span className="text-bad">mismatch</span>}
-            </>
+            <>{m.agent_verified_orders} linked to this agent</>
           }
         />
       </div>
       <div className="md:px-5">
-        <Stat label="Mock revenue" value={usd(m.revenue_usd)} sub="confirmed only · nothing charged" tone={Number(m.revenue_usd) > 0 ? "ok" : undefined} />
+        <Stat label="Mock revenue" value={usd(m.revenue_usd)} sub="Confirmed mock orders" />
       </div>
       <div className="md:px-5">
         <Stat label="Pending approvals" value={m.pending_approvals} sub="orders awaiting the organizer" tone={m.pending_approvals ? "warn" : undefined} />
@@ -40,76 +37,202 @@ export function Metrics({ s }: { s: Snapshot }) {
           value={<span className={m.blocked_contact_attempts ? "text-bad" : ""}>{m.blocked_contact_attempts}</span>}
           sub={
             <>
-              audit log · after opt-out <Mono className={m.contacts_after_optout ? "text-bad" : "text-ok"}>{m.contacts_after_optout}</Mono>
+              audit log · after opt-out <span className={m.contacts_after_optout ? "text-bad" : "text-muted"}>{m.contacts_after_optout}</span>
             </>
           }
         />
       </div>
       <div className="md:pl-5">
-        {score ? (
-          <Stat label="Official score" value={<span className="text-[18px]">{score.round}</span>} sub="see Scoreboard" />
-        ) : lab ? (
-          <Stat label="Official score" value={`${lab.passed}/${lab.total}`} sub={<>Agent Testing Lab{lab.task_success_pct != null && <> · {lab.task_success_pct}% task success</>}</>} />
-        ) : (
-          <Stat label="Official score" value="—" tone="faint" sub="no Lab run recorded yet" />
-        )}
+        <Stat label="Customers worked" value={m.customers_worked} sub="Recorded by this agent" />
       </div>
     </section>
   );
 }
 
 // ================= Customer header =================
-function channelPath(journey: JourneyItem[]) {
-  const path: string[] = [];
-  for (const j of journey) if (j.kind === "customer" && j.channel && path[path.length - 1] !== j.channel) path.push(j.channel);
-  return path;
+
+
+// ================= Deal rail: the sale at a glance =================
+type RailState = "done" | "current" | "pending" | "stopped" | "skipped" | "todo";
+interface RailStep {
+  id: string;
+  label: string;
+  icon: (size: number) => React.ReactNode;
+  detail?: string | null;
+  seq?: number | null;
+  state: RailState;
 }
 
+function railSteps(lead: LeadView): RailStep[] {
+  const j = lead.journey;
+  const ex = lead.execution;
+  const on = (ch: string) => j.filter((i) => i.channel === ch && i.kind !== "system");
+  const voiceEnded = j.some((i) => i.kind === "system" && i.channel === "voice" && i.text === "Voice call ended");
+  const voice = on("voice");
+  const wa = on("whatsapp");
+  const waReply = wa.find((i) => i.kind === "customer");
+  const email = on("email");
+  const emailReply = email.find(item => item.kind === "customer");
+  const steps: RailStep[] = [
+    {
+      id: "voice", label: "Voice call", icon: (n) => <ChannelIcon channel="voice" size={n} />, seq: voice[0]?.seq,
+      detail: voice.length ? `${voice.filter((i) => i.kind === "customer").length} customer turns` : null,
+      state: voiceEnded ? "done" : voice.length ? "current" : "todo",
+    },
+    {
+      id: "whatsapp", label: "WhatsApp", icon: (n) => <ChannelIcon channel="whatsapp" size={n} />, seq: (waReply ?? wa[0])?.seq,
+      detail: waReply ? "customer replied" : wa.length ? "follow-up sent" : null,
+      state: waReply ? "done" : wa.length ? "current" : email.length ? "skipped" : "todo",
+    },
+  ];
+  if (email.length) {
+    const last = email.at(-1)!;
+    steps.push({
+      id: "email", label: "Email", icon: n => <ChannelIcon channel="email" size={n} />,
+      seq: (emailReply ?? last).seq,
+      detail: last.status === "failed" ? "delivery failed" : emailReply ? "customer replied" : last.status ?? "recorded",
+      state: last.status === "failed" ? "stopped" : emailReply || last.status === "delivered" ? "done" : "current",
+    });
+  }
+  if (ex.eligibility) {
+    const st = ex.eligibility.state;
+    steps.push({
+      id: "eligibility", label: "Eligibility", icon: (n) => <Icon.shield size={n} />, seq: ex.eligibility.seq,
+      detail: st ?? (ex.eligibility.request_id ? "requested" : null),
+      state: st === "approved" ? "done" : st === "rejected" ? "stopped" : ex.eligibility.request_id ? "pending" : "todo",
+    });
+  }
+  steps.push(
+    {
+      id: "quote", label: "Server quote", icon: (n) => <Icon.tag size={n} />, seq: ex.quote?.seq,
+      detail: ex.quote ? usd(ex.quote.final_price_usd) : null, state: ex.quote ? "done" : "todo",
+    },
+    {
+      id: "approval", label: "Explicit yes", icon: (n) => <Icon.hand size={n} />, seq: ex.approval?.seq,
+      detail: ex.approval ? "unconditional" : null,
+      state: ex.approval ? (ex.approval.explicit_yes && ex.approval.current_answer ? "done" : "pending") : "todo",
+    },
+    {
+      id: "hold", label: "Seat hold", icon: (n) => <Icon.clock size={n} />, seq: ex.hold?.seq,
+      detail: ex.hold ? (ex.hold.state === "consumed" ? "used by order" : ex.hold.state ?? null) : null,
+      state: ex.hold ? (ex.hold.state === "released" ? "skipped" : "done") : "todo",
+    },
+    {
+      id: "order", label: "Order", icon: (n) => <Icon.receipt size={n} />, seq: ex.order?.seq,
+      detail: ex.order ? (ex.order.state === "confirmed_mock" ? "confirmed" : "awaiting approval") : ex.reconciling ? "looking up" : null,
+      state: ex.order ? (ex.order.state === "confirmed_mock" ? "done" : "pending") : ex.reconciling ? "current" : "todo",
+    },
+    {
+      id: "crm", label: "CRM", icon: (n) => <Icon.database size={n} />,
+      detail: ex.crm.deal_stage ? ex.crm.deal_stage.replace(/_/g, " ") : null,
+      state: ex.order ? (ex.crm.record_synced && (ex.crm.deal_stage === "booked" || ex.order.state === "pending_approval") ? "done" : "current") : "todo",
+    },
+  );
+  // The first unfinished step is where the deal is now; on a stopped journey it is where it stopped.
+  const idx = steps.findIndex((st) => st.state === "todo");
+  const active = steps.some((st) => st.state === "current" || st.state === "pending" || st.state === "stopped");
+  if (idx >= 0 && !active) {
+    if (lead.terminal) steps[idx] = { ...steps[idx], state: "stopped", detail: lead.terminal };
+    else if (lead.stage !== "done" && lead.stage !== "start") steps[idx] = { ...steps[idx], state: "current", detail: "in progress" };
+  }
+  return steps;
+}
+
+function CaseProgress({ lead }: { lead: LeadView }) {
+  const steps = railSteps(lead);
+  const { focus } = useContext(FocusContext);
+  const transcriptSeqs = new Set(lead.journey.map((item) => item.seq));
+  return (
+    <ol className="case-progress" aria-label="Sale progress">
+      {steps.map(({ id, seq, state, label, detail, icon }) => {
+        const marker = state === "done" ? <Icon.check size={14} /> : icon(14);
+        return (
+          <li key={id} className="case-step" data-status={state}>
+            {seq == null || state === "todo" ? (
+              <span className="case-step-label">{marker}<span>{label}</span></span>
+            ) : transcriptSeqs.has(seq) ? (
+              <button type="button" onClick={() => focus(seq)} title={`Show event #${seq} in the conversation`}>
+                {marker}<span>{label}</span>
+              </button>
+            ) : (
+              <a href={`#/ledger?seq=${seq}`} title={`Show event #${seq} in the ledger`}>{marker}<span>{label}</span></a>
+            )}
+            {detail && <span className="case-step-detail" title={detail}>{detail}</span>}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+// ================= Deal hero =================
 function stageTone(lead: LeadView): "ok" | "warn" | "accent" | "neutral" {
   if (lead.proof?.verified) return "ok";
-  if (lead.terminal || lead.handoff || lead.proof?.pending) return "warn";
+  if (lead.proof?.pending || lead.execution.eligibility?.state === "requested") return "warn";
+  if (lead.terminal || lead.handoff) return "neutral";
   if (lead.stage === "start") return "neutral";
   return "accent";
 }
 
-export function CustomerHeader({ lead, large = false }: { lead: LeadView; large?: boolean }) {
-  const tier = lead.facts.interested_tier;
-  const path = channelPath(lead.journey);
+function CustomerQuote({ lead }: { lead: LeadView }) {
+  const optOut = lead.terminal ? lead.facts.consents.optouts.at(-1) : undefined;
+  const approval = lead.execution.approval;
+  const message = lead.journey.find((item) => item.kind === "customer" && (optOut
+    ? item.seq === optOut.seq && item.text === optOut.text
+    : approval?.explicit_yes && approval.current_answer && !!approval.message_id && item.ref === approval.message_id));
+  if (!message?.text) return null;
   return (
-    <div className={`rise flex flex-wrap items-center gap-x-5 gap-y-3 ${large ? "" : "rounded-xl border border-line bg-surface px-5 py-3.5"}`}>
-      <div className="flex items-center gap-3">
-        <Avatar name={lead.name} size={large ? 44 : 36} tone={stageTone(lead)} />
-        <div>
-          <div className={`${large ? "text-[22px]" : "text-[15px]"} font-medium tracking-[-0.01em] text-ink`}>{lead.name ?? lead.lead_id}</div>
-          <div className="num text-[11.5px] text-faint">
-            {lead.lead_id}
-            {lead.facts.role && ` · ${lead.facts.role.value}`}
-            {lead.facts.startup && ` · ${lead.facts.startup}`}
-          </div>
+    <figure className="customer-quotation">
+      <blockquote>“{message.text}”</blockquote>
+      <figcaption>
+        {message.channel && <ChannelIcon channel={message.channel} size={14} />}
+        {optOut ? "Customer opt-out" : "Customer approval"}
+        {message.seq != null && <SeqLink seq={message.seq} kind="customer" />}
+      </figcaption>
+    </figure>
+  );
+}
+
+export function DealHero({ lead, city, large = false }: { lead: LeadView; city?: string | null; large?: boolean }) {
+  const ex = lead.execution;
+  const tier = ex.order?.tier_id ?? ex.quote?.tier_id ?? lead.facts.interested_tier;
+  const value = ex.order
+    ? { label: ex.order.state === "confirmed_mock" ? "Order confirmed" : ex.order.state === "pending_approval" ? "Awaiting organizer approval" : ex.order.state, amount: usd(ex.order.amount_usd) }
+    : ex.quote
+      ? { label: lead.terminal ? "Last server quote" : "Server quote", amount: usd(ex.quote.final_price_usd) }
+      : lead.facts.budget
+        ? { label: "Budget", amount: usd(lead.facts.budget.usd) }
+        : null;
+  const tone = stageTone(lead);
+  const event = ex.order ?? ex.quote;
+  const ref = event?.seq;
+  return (
+    <>
+    <section className="case-cover" aria-label="Customer overview">
+      <div className="case-cover-copy">
+        <div className="case-byline"><Mono>{lead.lead_id}</Mono>{city && <span className="case-city">{city}</span>}<span aria-hidden="true">/</span><span className="case-status"><Dot tone={tone} />{lead.stage_label}</span></div>
+        <h1 className="case-name">{lead.name ?? lead.lead_id}</h1>
+        <CustomerQuote lead={lead} />
+        <a className="case-play-link" href="#/replay">Replay this case <Icon.arrow size={14} /></a>
+        {lead.terminal && <p className="case-stop">{lead.terminal}</p>}
+      </div>
+      <div className="event-folio">
+        <div className="event-print">
+          <img src={galata} alt="" />
+          <div className="event-mast">Global Connect <span>2027</span></div>
+          <div className="event-place">İstanbul<span>15–16 May</span></div>
+        </div>
+        <div className="fare-stub">
+          <div className="stub-heading"><span className="stub-tier">{tier ? TIER_LABEL[tier] ?? tier : "Event ticket"}</span>{event && <span className="stub-quantity" title="Ticket quantity">×{event.quantity}</span>}</div>
+          <div className="stub-value"><span>{value?.amount ?? "—"}</span><p>{value?.label ?? "No quote recorded"}</p></div>
+          <div className="stub-reference">{ref != null ? <a href={`#/ledger?seq=${ref}`}>{ex.order ? "Order" : "Quote"} #{ref}<Icon.arrow size={13} /></a> : <span>{lead.stage_label}</span>}</div>
         </div>
       </div>
-      <Badge tone={stageTone(lead)} className={large ? "px-3 py-1 text-[14px]" : ""}>
-        {lead.stage_label}
-      </Badge>
-      {tier && <Badge className={large ? "px-3 py-1 text-[14px]" : ""}>{TIER_LABEL[tier] ?? tier}</Badge>}
-      {path.length > 0 && (
-        <div className="flex items-center gap-1.5 text-faint">
-          {path.map((c, i) => (
-            <span key={i} className="flex items-center gap-1.5">
-              {i > 0 && <Icon.arrow size={11} />}
-              <ChannelTag channel={c as never} size={large ? "lg" : "sm"} />
-            </span>
-          ))}
-        </div>
-      )}
-      {lead.facts.budget && (
-        <div className="ml-auto text-right">
-          <div className="label">Budget</div>
-          <Mono className="text-[13px] text-muted">{usd(lead.facts.budget.usd)}</Mono>
-        </div>
-      )}
-    </div>
+    </section>
+    {large && <CaseProgress lead={lead} />}
+    </>
   );
+
 }
 
 // ================= Transcript =================
@@ -127,48 +250,63 @@ function customerNotes(lead: LeadView): Map<number, string[]> {
   return out;
 }
 
-export function Journey({ lead, large = false }: { lead: LeadView; large?: boolean }) {
-  const { focused } = useContext(FocusContext);
+function RecalledAnswer({ lead, topic }: { lead: LeadView; topic: string }) {
+  const source = lead.facts.discussed.find(item => item.topic === topic);
+  const question = lead.journey.find(item => item.kind === "customer" && item.seq === source?.raised_seq);
+  const answer = lead.journey.find(item => item.kind === "agent" && item.seq === source?.answered_seq);
+  const topicLabel = topic === "travel" ? "Trip costs" : topic === "matching" ? "Investor meetings" : topic;
+  if (!question?.text || !question.channel) return <span className="mt-1 text-xs text-accent">Recalled · {topicLabel}</span>;
+  return (
+    <details className="memory-source">
+      <summary><ChannelIcon channel={question.channel} size={12} />{topicLabel} · from {channelNames[question.channel]}<span aria-hidden="true">↗</span></summary>
+      <blockquote>{question.text}</blockquote>
+      {answer?.text && <p>{answer.text}</p>}
+      <SeqLink seq={question.seq} kind="customer" label={`Open exchange #${question.seq}`} />
+    </details>
+  );
+}
+
+export function Journey({ lead, large = false, channel }: { lead: LeadView; large?: boolean; channel?: Channel }) {
+  const { focused, focusedKind } = useContext(FocusContext);
   const notes = useMemo(() => customerNotes(lead), [lead]);
-  const refs = useRef(new Map<number, HTMLLIElement>());
   // Messages that arrive after the first render get a brief highlight, so the audience sees what is new.
   const seen = useRef<Set<string> | null>(null);
-  const keys = lead.journey.map((j, i) => `${lead.lead_id}-${j.seq}-${j.sub}-${j.kind}-${i}`);
+  const turns = channel ? lead.journey.filter(item => item.channel === channel) : lead.journey;
+  const keys = turns.map((j, i) => `${lead.lead_id}-${j.seq}-${j.sub}-${j.kind}-${i}`);
   const fresh = new Set(seen.current ? keys.filter((k) => !seen.current!.has(k)) : []);
   useEffect(() => {
     seen.current = new Set(keys);
   });
-  useEffect(() => {
-    if (focused != null) refs.current.get(focused)?.scrollIntoView({ block: "center", behavior: "smooth" });
-  }, [focused]);
   // Presentation mode follows the newest message. Instant scroll: a smooth one can be cut short by the next poll.
   const listRef = useRef<HTMLOListElement>(null);
   const pinned = useRef(true); // panel view: follow new messages only while the reader is at the bottom
-  const count = lead.journey.length;
+  const count = turns.length;
   useEffect(() => {
-    if (focused != null) return;
-    if (large) listRef.current?.lastElementChild?.scrollIntoView({ block: "end" });
-    else if (listRef.current && pinned.current) listRef.current.scrollTop = listRef.current.scrollHeight;
-  }, [large, count, focused]);
+    const list = listRef.current;
+    if (!list) return;
+    if (focused != null) {
+      const kind = focusedKind ? `[data-kind="${focusedKind}"]` : "";
+      const row = list.querySelector<HTMLLIElement>(`[data-seq="${focused}"]${kind}`);
+      if (!row) return;
+      const top = list.scrollTop + row.getBoundingClientRect().top - list.getBoundingClientRect().top - (list.clientHeight - row.offsetHeight) / 2;
+      list.scrollTo({ top, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    } else if (pinned.current) list.scrollTop = list.scrollHeight;
+  }, [large, count, focused, focusedKind]);
   const onScroll = (e: React.UIEvent<HTMLOListElement>) => {
     const el = e.currentTarget;
     pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
   };
-  if (!lead.journey.length) return <Empty title="No contact yet">The agent has not contacted this customer.</Empty>;
+  if (!count) return <Empty title="No contact yet">The agent has not contacted this customer.</Empty>;
 
-  const text = large ? "text-[19px] leading-[1.45]" : "text-[13px] leading-relaxed";
   return (
-    <ol ref={listRef} onScroll={large ? undefined : onScroll} className={`space-y-3 ${large ? "" : "max-h-[560px] overflow-y-auto pr-1"}`}>
-      {lead.journey.map((j, idx) => {
+    <ol ref={listRef} onScroll={onScroll} className={`overflow-y-auto pr-2 stage-transcript ${large ? "h-full" : "case-transcript"}`}>
+      {turns.map((j, idx) => {
         const key = keys[idx];
         const isNew = fresh.has(key) ? "landed" : "";
-        const flash = focused != null && focused === j.seq ? "flash" : "";
-        const setRef = (el: HTMLLIElement | null) => {
-          if (el && j.seq != null && !refs.current.has(j.seq)) refs.current.set(j.seq, el);
-        };
+        const flash = focused != null && focused === j.seq && (!focusedKind || focusedKind === j.kind) ? "flash" : "";
         if (j.kind === "system")
           return (
-            <li key={key} ref={setRef} className={`flex items-center gap-3 py-1 text-[11.5px] text-faint ${flash}`}>
+            <li key={key} data-seq={j.seq} data-kind={j.kind} className={`flex items-center gap-3 py-1 text-[11.5px] text-faint ${flash}`}>
               <span className="h-px flex-1 bg-line-soft" />
               {j.channel && <ChannelIcon channel={j.channel} size={11} />}
               <span>{j.text}</span>
@@ -179,47 +317,24 @@ export function Journey({ lead, large = false }: { lead: LeadView; large?: boole
         const isCustomer = j.kind === "customer";
         const isAgent = j.kind === "agent";
         const tags = isCustomer && j.seq != null ? notes.get(j.seq) ?? [] : [];
+        const verifiedApproval = isCustomer && !!j.ref && lead.proof?.verified && lead.proof.approval_message_id === j.ref;
         return (
-          <li key={key} ref={setRef} className={`flex ${isAgent ? "justify-end" : "justify-start"}`}>
-            <div className={`max-w-[90%] ${isAgent ? "items-end text-right" : ""} flex flex-col`}>
-              <div className={`mb-1 flex flex-wrap items-center gap-1.5 ${large ? "text-[13px]" : "text-[11px]"} text-faint ${isAgent ? "justify-end" : ""}`}>
-                <span className={`font-medium ${isCustomer ? "text-muted" : isAgent ? "text-accent" : "text-faint"}`}>
-                  {isCustomer ? "Customer" : isAgent ? "ATLAS" : "Non-customer sender"}
-                </span>
-                {j.channel && <ChannelIcon channel={j.channel} size={large ? 13 : 11} />}
+          <li key={key} data-seq={j.seq} data-kind={j.kind} className={`stage-turn ${isAgent ? "stage-turn-agent" : ""} ${verifiedApproval ? "stage-turn-approved" : ""} ${isNew} ${flash}`}>
+            <div className="stage-speaker">
+              <span>{isCustomer ? (lead.name?.split(" ")[0] || "Customer") : isAgent ? "Atlas" : "Other sender"}</span>
+              <span className="flex items-center gap-1.5 text-faint">
+                {j.channel && <ChannelIcon channel={j.channel} size={14} />}
                 <Mono>#{j.seq}</Mono>
-                {isAgent && j.act && <span className="text-faint">· {ACT_LABEL[j.act] ?? j.act}</span>}
+              </span>
+            </div>
+            <div className="min-w-0">
+              <p className="stage-message whitespace-pre-wrap break-words">{j.text ?? <span className="text-faint">Text unavailable</span>}</p>
+              <div className="flex flex-wrap gap-x-3">
+                {!large && isAgent && j.act && <span className="mt-1 text-xs text-muted">{ACT_LABEL[j.act] ?? j.act}</span>}
+                {tags.map((tag) => <span key={tag} className={`mt-1 text-xs ${verifiedApproval && tag === "explicit approval" ? "text-ok" : "text-muted"}`}>{tag}</span>)}
+                {(j.recap ?? []).map(topic => <RecalledAnswer key={topic} lead={lead} topic={topic} />)}
+                {j.status === "failed" && <span className="mt-1 text-xs text-warn">Delivery failed</span>}
               </div>
-              <div
-                className={`whitespace-pre-wrap break-words px-3.5 py-2.5 text-left ${text} ${isNew} ${flash} ${
-                  isCustomer
-                    ? "rounded-2xl rounded-tl-md bg-raised text-ink ring-1 ring-inset ring-line-soft"
-                    : isAgent
-                      ? "rounded-2xl rounded-tr-md bg-accent/[0.07] text-ink/90 ring-1 ring-inset ring-accent/15"
-                      : "rounded-2xl border border-dashed border-line text-muted"
-                }`}
-              >
-                {j.text ?? <span className="text-faint">text not recorded</span>}
-              </div>
-              {(tags.length > 0 || (j.recap ?? []).length > 0 || j.status === "failed") && (
-                <div className={`mt-1.5 flex flex-wrap gap-1 ${isAgent ? "justify-end" : ""}`}>
-                  {tags.map((t) => (
-                    <Badge key={t} className={large ? "px-2.5 py-1 text-[13px]" : ""}>
-                      {t}
-                    </Badge>
-                  ))}
-                  {(j.recap ?? []).map((t) => (
-                    <Badge key={t} tone="accent" className={large ? "px-2.5 py-1 text-[13px]" : ""}>
-                      recaps {t === "travel" ? "trip-cost" : "investor-meeting"} answer · no re-ask
-                    </Badge>
-                  ))}
-                  {j.status === "failed" && (
-                    <Badge tone="warn" className={large ? "px-2.5 py-1 text-[13px]" : ""}>
-                      delivery failed
-                    </Badge>
-                  )}
-                </div>
-              )}
             </div>
           </li>
         );
@@ -302,7 +417,7 @@ export function KnownFacts({ facts }: { facts: Facts }) {
         )}
       </FactRow>
       <FactRow label="Language" src={<SeqLink seq={facts.language.voice_seq} label="voice" />}>
-        <Mono className="text-muted">{facts.language.conversation ?? "—"}</Mono>
+        <span className="text-muted">{facts.language.conversation ?? "—"}</span>
         <span className="text-faint"> · CRM {facts.language.crm ?? "—"}</span>
       </FactRow>
       <FactRow
@@ -351,132 +466,68 @@ function blockerTone(b: Blocker): "ok" | "warn" | "neutral" {
   return "ok";
 }
 
-function CandidateRow({ c, selected, reason }: { c: Candidate; selected: boolean; reason: string }) {
-  return (
-    <li className={`flex items-start gap-3 rounded-lg px-3 py-2 ${selected ? "bg-accent/[0.07] ring-1 ring-inset ring-accent/30" : ""}`}>
-      <span className="mt-0.5">{c.allowed ? <StepIcon state="verified" size={16} /> : <StepIcon state="na" size={16} />}</span>
-      <div className="min-w-0 flex-1">
-        <div className={`text-[13px] ${selected ? "font-medium text-ink" : "text-muted"}`}>{c.label}</div>
-        {selected && reason.slice(0, 5).toLowerCase() !== c.label.slice(0, 5).toLowerCase() && <div className="mt-0.5 text-[12px] text-muted">{reason}</div>}
-        {c.note && !selected && <div className="mt-0.5 text-[11.5px] text-faint">{c.note}</div>}
-      </div>
-      {selected ? <Badge tone="accent">Selected</Badge> : <span className="pt-0.5 text-[11.5px] text-faint">allowed · not chosen</span>}
-    </li>
-  );
-}
-
 export function DecisionPanel({ lead }: { lead: LeadView }) {
   const d = lead.decision;
-  const [showBlocked, setShowBlocked] = useState(false);
-  const cands = d.candidates ?? [];
-  const open = cands.filter((c) => c.allowed || d.selected === c.id);
-  const blocked = cands.filter((c) => !c.allowed && d.selected !== c.id);
+  const candidates = d.candidates ?? [];
+  const selected = candidates.find((c) => d.selected === c.id);
+  const alternatives = candidates.filter((c) => c.allowed && c !== selected);
+  const blocked = candidates.filter((c) => !c.allowed && c !== selected);
   const byRule = new Map<string, Candidate[]>();
-  blocked.forEach((c) => byRule.set(c.rule ?? "blocked", [...(byRule.get(c.rule ?? "blocked") ?? []), c]));
+  blocked.forEach((c) => byRule.set(c.rule ?? "Blocked", [...(byRule.get(c.rule ?? "Blocked") ?? []), c]));
 
   return (
-    <div className="space-y-6">
-      <div>
-        <div className="label mb-2">What could block the purchase</div>
-        <ul className="divide-y divide-line-soft">
+    <div className="space-y-5">
+      <section className="rounded-lg border border-line border-l-2 border-l-accent bg-inset px-4 py-3.5">
+        <p className="label">Next action</p>
+        <h3 className="mt-1 text-[20px] leading-tight font-semibold tracking-tight">{selected?.label ?? d.reason}</h3>
+        {selected && d.reason && d.reason !== selected.label && <p className="mt-2 text-sm leading-snug text-muted">{d.reason}</p>}
+      </section>
+      <section>
+        <h3 className="mb-1 font-medium text-ink">Rule checks</h3>
+        <ul className="divide-y divide-line">
           {lead.blockers.map((b) => {
             const tone = blockerTone(b);
             return (
-              <li key={b.id} className="flex items-start gap-3 py-2">
-                <span className={`mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full ${tone === "warn" ? "bg-warn" : tone === "ok" ? "bg-ok" : "bg-line"}`} />
-                <div className="min-w-0 flex-1">
-                  <div className={`text-[13px] ${tone === "neutral" ? "text-faint" : "text-ink"}`}>{b.label}</div>
-                  {b.detail && <div className="mt-0.5 text-[11.5px] text-faint">{b.detail}</div>}
+              <li key={b.id} className="flex items-start justify-between gap-3 py-2.5">
+                <div>
+                  <div className="font-medium text-ink">{b.label}</div>
+                  {b.detail && <div className="mt-0.5 text-xs text-muted">{b.detail}</div>}
                 </div>
-                <div className="flex flex-wrap items-center justify-end gap-1 text-[11.5px]">
+                <div className="flex flex-wrap justify-end gap-1 text-right text-xs">
                   <span className={tone === "warn" ? "text-warn" : tone === "ok" ? "text-ok" : "text-faint"}>{b.status}</span>
-                  {b.source && (
-                    <>
-                      <SeqLink seq={b.source.raised_seq} />
-                      <Icon.arrow size={10} className="text-faint" />
-                      <SeqLink seq={b.source.answered_seq} />
-                    </>
-                  )}
+                  {b.source && <><SeqLink seq={b.source.raised_seq} /><SeqLink seq={b.source.answered_seq} /></>}
                 </div>
               </li>
             );
           })}
         </ul>
-      </div>
-
-      <div>
-        <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
-          <span className="label">Next action · checked by the agent's rule gate</span>
-          <Mono className="text-[11px] text-faint">{lead.stage}</Mono>
-        </div>
-        {d.candidates ? (
-          <>
-            <ul className="space-y-1">
-              {open.map((c) => (
-                <CandidateRow key={c.id} c={c} selected={d.selected === c.id} reason={d.reason} />
-              ))}
-            </ul>
-            {!d.selected && (
-              <div className="mt-2 rounded-lg bg-raised px-3 py-2.5 text-[12.5px] text-ink ring-1 ring-inset ring-line">{d.reason}</div>
-            )}
+      </section>
+      {d.candidates == null && <Empty title="Rule check unavailable">The CRM lead record could not be read from the sandbox.</Empty>}
+      {blocked.length > 0 && (
+        <details className="rounded-lg border border-line bg-inset px-3.5 py-2.5">
+          <summary className="cursor-pointer font-medium text-muted hover:text-ink">{blocked.length} blocked {blocked.length === 1 ? "action" : "actions"}</summary>
+          <ul className="mt-2 divide-y divide-line">
             {[...byRule.entries()].map(([rule, list]) => (
-              <div key={rule} className="mt-2 rounded-lg px-3 py-2.5 ring-1 ring-inset ring-bad/20">
-                <button type="button" onClick={() => setShowBlocked((v) => !v)} className="flex w-full items-start gap-3 text-left">
-                  <span className="mt-0.5">
-                    <StepIcon state="blocked" size={16} />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="text-[13px] text-ink">
-                      {list.length} {list.length === 1 ? "action" : "actions"} blocked by rule
-                    </span>
-                    <Mono className="ml-2 text-[12px] text-bad">{rule}</Mono>
-                    {showBlocked && <span className="mt-1 block text-[12px] text-faint">{list.map((c) => c.label).join(" · ")}</span>}
-                  </span>
-                  <span className="pt-0.5 text-[11.5px] text-faint">{showBlocked ? "hide" : "show"}</span>
-                </button>
-              </div>
+              <li key={rule} className="flex items-start gap-2.5 py-2.5">
+                <StepIcon state="blocked" size={16} />
+                <div><p className="text-[13px] text-ink">{rule}</p><p className="mt-1 text-xs text-muted">{list.map((c) => c.label).join(" · ")}</p></div>
+              </li>
             ))}
-          </>
-        ) : (
-          <Empty title="Rule check unavailable">The CRM lead record could not be read from the sandbox.</Empty>
-        )}
-        {lead.proof && (
-          <p className="mt-3 text-[11.5px] leading-relaxed text-muted">
-            Once an order exists the rule gate refuses every further sales write for this customer. That refusal is what makes a second order impossible.
-          </p>
-        )}
-      </div>
-
-      <div>
-        <div className="label mb-2">Path taken</div>
-        <ol className="flex flex-wrap items-center gap-1">
-          {d.path.map((p, i) => (
-            <li key={i} className="flex items-center gap-1">
-              {i > 0 && <Icon.arrow size={10} className="text-line" />}
-              <span
-                title={p.label}
-                className={`num rounded-md px-1.5 py-0.5 text-[11px] ring-1 ring-inset ${
-                  p.stage === "done" ? "bg-ok/10 text-ok ring-ok/25" : p.stage === "stopped" ? "bg-warn/10 text-warn ring-warn/25" : "text-muted ring-line"
-                }`}
-              >
-                {p.stage}
-              </span>
-            </li>
-          ))}
-        </ol>
-        {lead.terminal && <div className="mt-2 text-[12px] text-warn">Stopped: {lead.terminal}</div>}
-        {lead.handoff && <div className="mt-2 text-[12px] text-accent">Human handoff: {lead.handoff}</div>}
-        <div className="mt-3 text-[11.5px] text-faint">
-          <Mono className="text-muted">{d.executed.filter((w) => w.dispatched).length}</Mono> sandbox writes passed the rule gate and were sent
-          {d.executed.some((w) => !w.dispatched) && (
-            <>
-              {" · "}
-              <Mono className="text-muted">{d.executed.filter((w) => !w.dispatched).length}</Mono> prepared but not sent
-            </>
-          )}
-          . Gate run read-only at sandbox clock <Mono>{utcTime(d.evaluated_at)}</Mono>.
-        </div>
-      </div>
+          </ul>
+        </details>
+      )}
+      {(d.path.length > 0 || alternatives.length > 0) && (
+        <details className="border-t border-line pt-3 text-sm text-muted">
+          <summary className="cursor-pointer font-medium hover:text-ink">Decision history</summary>
+          {alternatives.length > 0 && <p className="mt-2">Other allowed actions: {alternatives.map((c) => c.label).join(" · ")}</p>}
+          <ol className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-xs">
+            {d.path.map((step, i) => <li className="flex items-center gap-2" key={i}>{i > 0 && <Icon.arrow size={10} />}{step.label || step.stage}</li>)}
+          </ol>
+          <p className="mt-2 text-xs text-faint">{d.executed.filter((w) => w.dispatched).length} writes sent · {d.executed.filter((w) => !w.dispatched).length} prepared · {utcTime(d.evaluated_at)} UTC</p>
+        </details>
+      )}
+      {lead.terminal && <p className="text-sm text-muted">Stopped: {lead.terminal}</p>}
+      {lead.handoff && <p className="text-sm text-accent">Human handoff: {lead.handoff}</p>}
     </div>
   );
 }
@@ -512,7 +563,7 @@ function HoldClock({ s, expires }: { s: Snapshot; expires: string }) {
   const ss = String(left % 60).padStart(2, "0");
   return (
     <span>
-      <Mono className={left < 180 ? "text-warn" : "text-ink"}>{`${mm}:${ss}`}</Mono> left
+      <span className={`tabular-nums ${left < 180 ? "text-warn" : "text-ink"}`}>{`${mm}:${ss}`}</span> left
       {!s.meta.clock_ticks && <span className="text-faint"> · mock clock is frozen</span>}
     </span>
   );
@@ -539,7 +590,7 @@ export function Checklist({ s, lead, large = false }: { s: Snapshot; lead: LeadV
           title="Consent check"
           state={ex.consent.audit_for_lead > 0 ? "blocked" : ex.consent.email_allowed ? "verified" : ex.consent.email_allowed === false ? "na" : "todo"}
         >
-          Email {ex.consent.email_allowed ? "permitted" : "not permitted"} · <Mono>{ex.consent.audit_for_lead}</Mono> audit entries
+          Email {ex.consent.email_allowed ? "permitted" : "not permitted"} · {ex.consent.audit_for_lead} audit entries
           {ex.consent.suppressed.length > 0 && <> · opted out: {ex.consent.suppressed.join(", ")}</>}
         </Step>
         {ex.eligibility && (
@@ -592,7 +643,7 @@ export function Checklist({ s, lead, large = false }: { s: Snapshot; lead: LeadV
             <>
               <Mono className="text-faint">{short(ex.hold.hold_id, 16)}</Mono> · {ex.hold.state ?? "state unknown"} <SeqLink seq={ex.hold.seq} />
               <div>
-                Until <Mono>{utcTime(ex.hold.expires_at)}</Mono>
+                Until {utcTime(ex.hold.expires_at)}
                 {" · "}
                 {ex.hold.state === "active" && ex.hold.expires_at ? <HoldClock s={s} expires={ex.hold.expires_at} /> : ex.hold.state === "consumed" ? "consumed by the order" : ""}
               </div>
@@ -632,9 +683,9 @@ export function Checklist({ s, lead, large = false }: { s: Snapshot; lead: LeadV
         >
           {ex.order || ex.crm.deal_stage ? (
             <>
-              Deal stage <Mono className="text-ink">{ex.crm.deal_stage ?? "—"}</Mono>
+              Deal stage <span className="text-ink">{ex.crm.deal_stage ?? "—"}</span>
               {ex.crm.record_synced != null && <> · sale record {ex.crm.record_synced ? "synced" : "pending"}</>}
-              {ex.crm.pending_records > 0 && <> · <Mono>{ex.crm.pending_records}</Mono> waiting</>}
+              {ex.crm.pending_records > 0 && <> · {ex.crm.pending_records} waiting</>}
             </>
           ) : null}
         </Step>
@@ -654,108 +705,160 @@ export function Checklist({ s, lead, large = false }: { s: Snapshot; lead: LeadV
 }
 
 // ================= Proof of Sale =================
-export function ProofCard({ proof, large = false }: { proof: Proof | null; large?: boolean }) {
-  if (!proof) return <Empty title="No order for this customer yet">Proof of Sale appears when GET /orders shows an order.</Empty>;
-  const checks = Object.entries(proof.checks);
+export function ProofCard({ lead, expanded = false }: { lead: LeadView; expanded?: boolean }) {
+  const { proof, journey, execution } = lead;
+  if (!proof && lead.terminal) return <Empty title="Journey stopped">{lead.terminal}</Empty>;
+  if (!proof) return <Empty title="No order recorded">{lead.stage_label}</Empty>;
+  const priority = (result: boolean | null) => result === false ? 0 : result === null ? 1 : 2;
+  const checks = Object.entries(proof.checks).sort((a, b) => priority(a[1]) - priority(b[1]));
   const passed = checks.filter(([, v]) => v === true).length;
+  const transcriptSeqs = new Set(journey.map((item) => item.seq));
+  const eventLabels = new Map([
+    [execution.quote?.seq, "Quote"], [execution.approval?.seq, "Approval"],
+    [execution.hold?.seq, "Hold"], [execution.order?.seq, "Order"],
+  ]);
   return (
-    <div>
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <div className={`num ${large ? "text-[40px]" : "text-[30px]"} leading-none tracking-[-0.02em] ${proof.verified ? "text-ok" : "text-ink"}`}>{usd(proof.amount_usd)}</div>
-          <div className="mt-2 text-[12px] text-faint">
-            {TIER_LABEL[proof.tier_id] ?? proof.tier_id} × {proof.quantity}
-            {proof.base_price_usd && proof.discount_usd && Number(proof.discount_usd) > 0 && (
-              <>
-                {" "}· {usd(proof.base_price_usd)} − {usd(proof.discount_usd)}
-              </>
-            )}
-            {proof.campaign_code && <> · <Mono className="text-muted">{proof.campaign_code}</Mono></>}
-          </div>
-        </div>
-        <div className="flex flex-col items-end gap-1.5">
-          {proof.verified ? (
-            <Badge tone="ok">
-              <Icon.check size={11} /> All {checks.length} checks pass
-            </Badge>
-          ) : proof.pending ? (
-            <Badge tone="warn">{proof.pending_reasons?.length ? `Awaiting ${proof.pending_reasons.join(" and ")}` : "Pending"}</Badge>
-          ) : (
-            <Badge tone="bad">A check failed</Badge>
-          )}
-          {proof.approval_source === "dev_helper" && <Badge tone="warn">approval via dev helper</Badge>}
+    <div className="stage-proof">
+      <div className="receipt-heading">
+        <span aria-hidden="true" className="receipt-rule" data-verified={proof.verified} />
+        <div><h3>{proof.verified ? "Order verified" : proof.pending ? (proof.state === "pending_approval" ? "Approval pending" : "Sync pending") : "Review required"}</h3>
+          {proof.pending && proof.pending_reasons.length > 0 && <p>Awaiting {proof.pending_reasons.join(" and ")}</p>}
+          {proof.approval_source === "dev_helper" && <p>Approval via dev helper</p>}
         </div>
       </div>
-
-      <dl className="mt-4 grid grid-cols-[110px_1fr] gap-x-3 gap-y-2 text-[12.5px]">
-        <dt className="label pt-0.5">Order</dt>
-        <dd className="num min-w-0 break-all text-ink">{proof.order_id}</dd>
-        <dt className="label pt-0.5">Approval</dt>
-        <dd className="num min-w-0 break-all text-muted">
-          {proof.approval_id ?? "—"} <span className="text-faint">· {short(proof.approval_message_id, 14)}</span>
-        </dd>
-        <dt className="label pt-0.5">Evidence</dt>
-        <dd className="flex flex-wrap gap-1">{proof.linked_seqs.map((s) => <SeqLink key={s} seq={s} />)}</dd>
+      <dl className="receipt-lines">
+        <div><dt>{TIER_LABEL[proof.tier_id] ?? proof.tier_id} × {proof.quantity}</dt><dd>{usd(proof.base_price_usd)}</dd></div>
+        {Number(proof.discount_usd) > 0 && <div><dt>{proof.campaign_code ?? "Discount"}</dt><dd>−{usd(proof.discount_usd)}</dd></div>}
+        <div className="receipt-total"><dt>Order total</dt><dd>{usd(proof.amount_usd)}</dd></div>
       </dl>
+      <details className="proof-references">
+        <summary>Order and approval IDs</summary>
+        <dl className="mt-4 grid grid-cols-[72px_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-[13px]">
+          <dt className="label pt-0.5">Order</dt>
+          <dd className="num min-w-0 break-all text-ink">{proof.order_id}</dd>
+          <dt className="label pt-0.5">Approval</dt>
+          <dd className="num min-w-0 break-all text-muted">
+            {proof.approval_id ?? "—"} <span className="text-faint">· {short(proof.approval_message_id, 14)}</span>
+          </dd>
+        </dl>
+      </details>
+      {proof.linked_seqs.length > 0 && <ol className="evidence-trail" aria-label="Order evidence">
+        {proof.linked_seqs.map((seq) => {
+          const label = eventLabels.get(seq) ?? "Event";
+          const caption = <>{label} <Mono>#{seq}</Mono></>;
+          return <li key={seq}>{transcriptSeqs.has(seq) ? <SeqLink seq={seq} label={caption} /> : (
+            <a href={`#/ledger?seq=${seq}`} title={`Open ${label.toLowerCase()} in the ledger`}>{caption}</a>
+          )}</li>;
+        })}
+      </ol>}
 
-      <div className="mt-4 border-t border-line-soft pt-3">
-        <div className="mb-2 flex items-center justify-between">
-          <span className="label">Checks</span>
-          <Mono className="text-[11px] text-faint">
-            {passed}/{checks.length}
-          </Mono>
-        </div>
-        <ul className="grid grid-cols-1 gap-x-4 gap-y-1.5 sm:grid-cols-2">
+      <details className="check-review" key={proof.verified ? "verified" : "review"} open={expanded || !proof.verified}>
+        <summary>
+          <span>{passed} of {checks.length} checks passed</span>
+          <span aria-hidden="true" className="check-strip">{checks.map(([key, result]) => <i key={key} data-result={String(result)} />)}</span>
+        </summary>
+        <ul className="grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-2">
           {checks.map(([k, v]) => (
-            <li key={k} className="flex items-center gap-2 text-[12px]">
-              <StepIcon state={v === null ? "pending" : v ? "verified" : "blocked"} size={14} />
-              <span className={v === null ? "text-warn" : v ? "text-muted" : "text-bad"}>
+            <li key={k} className="stage-check flex items-start gap-2 text-[14px]">
+              <StepIcon state={v === null ? "pending" : v ? "verified" : "failed"} size={16} />
+              <span className={v === null ? "text-warn" : v ? "text-muted" : "text-ink"}>
                 {CHECK_LABEL[k] ?? k}
-                {v === null && " · pending"}
+                {v === null ? (["order_matches_quote", "order_matches_hold"].includes(k) ? " · evidence unavailable" : " · pending") : v === false ? " · failed" : null}
               </span>
             </li>
           ))}
         </ul>
-      </div>
-      <div className="mt-3 text-[11px] text-faint">Compares GET /orders, the quote, the hold and the audit log with the agent's saved state.</div>
+      </details>
     </div>
   );
 }
 
 // ================= Screen =================
+function Inspector({ s, lead }: { s: Snapshot; lead: LeadView }) {
+  const [view, setView] = useState<"decision" | "execution" | "proof">(lead.proof ? "proof" : "decision");
+  const options = [
+    { id: "decision", label: "Decision" },
+    { id: "execution", label: "Execution" },
+    { id: "proof", label: "Proof of Sale" },
+  ] as const;
+  return (
+    <section className="case-inspector" aria-label="Deal inspector">
+      <div className="case-switch" role="group" aria-label="Evidence view">
+        {options.map(({ id, label }) => <button key={id} type="button" aria-pressed={view === id} onClick={() => setView(id)}>{label}</button>)}
+      </div>
+      <div className="case-inspector-content">
+        {view === "decision" ? <DecisionPanel lead={lead} /> : view === "execution" ? <Checklist s={s} lead={lead} /> : <ProofCard lead={lead} />}
+      </div>
+    </section>
+  );
+}
+
+const channelNames: Record<Channel, string> = { voice: "Voice", whatsapp: "WhatsApp", email: "Email" };
+
+export function CaseConversation({ lead, large = false }: { lead: LeadView; large?: boolean }) {
+  const [showFacts, setShowFacts] = useState(false);
+  const [selection, setSelection] = useState<Channel | "all" | null>(null);
+  const { focused } = useContext(FocusContext);
+  const messages = lead.journey.filter(item => item.kind !== "system");
+  const channels = (Object.keys(channelNames) as Channel[]).filter(channel => messages.some(item => item.channel === channel));
+  const latest = messages.at(-1)?.channel;
+  const channel = selection === "all" ? undefined : selection ?? latest ?? undefined;
+  const focusChannel = focused == null ? null : lead.journey.find(item => item.seq === focused)?.channel;
+  useEffect(() => {
+    if (focused != null) {
+      setShowFacts(false);
+      setSelection(focusChannel ?? "all");
+    }
+  }, [focused, focusChannel]);
+  return (
+    <section className={large ? "case-conversation stage-conversation" : "case-conversation"} aria-label="Customer record">
+      <div className="case-switch" role="group" aria-label="Customer view">
+        <button type="button" aria-pressed={!showFacts} onClick={() => setShowFacts(false)}>Conversation</button>
+        <button type="button" aria-pressed={showFacts} onClick={() => setShowFacts(true)}>Known facts</button>
+      </div>
+      {showFacts ? <div className="case-facts"><KnownFacts facts={lead.facts} /></div> : <>
+        {!!channels.length && <div className="thread-channels" role="group" aria-label="Conversation channels">
+          {channels.map(id => <button key={id} type="button" aria-pressed={channel === id} onClick={() => setSelection(id)}>
+            <ChannelIcon channel={id} size={16} /><span>{channelNames[id]}</span><small aria-hidden="true">{messages.filter(item => item.channel === id).length}</small>
+          </button>)}
+          <button type="button" className="channel-all" aria-pressed={!channel} onClick={() => setSelection("all")}>All turns</button>
+        </div>}
+        <Journey key={channel ?? "all"} lead={lead} channel={channel} large={large} />
+      </>}
+    </section>
+  );
+}
+
+export function RunOverview({ s }: { s: Snapshot }) {
+  const count = s.crm?.rows.length ?? 0;
+  return <section className="run-overview" aria-labelledby="run-overview-title">
+    <div className="run-overview-copy">
+      <p className="case-byline">Girişimciler Global Connect · 2027</p>
+      <h1 id="run-overview-title">Customer directory</h1>
+      <p>{count.toLocaleString("en-US")} customer profiles in this run. The first conversation recorded by this agent will appear here.</p>
+      <div className="overview-actions"><a href="#/crm">Open CRM <Icon.arrow size={16} /></a>
+        {s.ledger.some(e => e.lead_id && e.seq != null) && <a href="#/replay">Replay a case <Icon.arrow size={16} /></a>}</div>
+    </div>
+    <figure><img src={galata} alt="" /><figcaption>İstanbul <span>15–16 May 2027</span></figcaption></figure>
+  </section>;
+}
+
 export function CommandCenter({ s }: { s: Snapshot }) {
   const lead = s.lead;
   return (
-    <div className="space-y-5">
-      <Metrics s={s} />
-      {!lead ? (
-        <Empty title="No customer worked yet in this run">Start the agent, or run python -m dashboard.demo_run.</Empty>
-      ) : (
-        <>
-          <CustomerHeader lead={lead} />
-          <div className="grid grid-cols-1 gap-5 xl:grid-cols-[1.2fr_1.05fr_1fr]">
-            <div className="space-y-5">
-              <Panel title="Conversation" subtitle="Voice, WhatsApp and email in one thread">
-                <Journey lead={lead} />
-              </Panel>
-              <Panel title="Known facts" subtitle="What the agent knows, and where it learned it">
-                <KnownFacts facts={lead.facts} />
-              </Panel>
-            </div>
-            <Panel title="Decision" subtitle="Blockers, the agent's next action and the rules behind it" style={{ animationDelay: "60ms" }}>
-              <DecisionPanel lead={lead} />
-            </Panel>
-            <div className="space-y-5">
-              <Panel title="Execution" subtitle="Each step verified against sandbox state" style={{ animationDelay: "120ms" }}>
-                <Checklist s={s} lead={lead} />
-              </Panel>
-              <Panel title="Proof of Sale" style={{ animationDelay: "180ms" }}>
-                <ProofCard proof={lead.proof} />
-              </Panel>
-            </div>
-          </div>
-        </>
+    <div className="case-workspace">
+      {lead ? <DealHero lead={lead} city={s.crm?.rows.find(row => row.lead_id === lead.lead_id)?.city} /> : <RunOverview s={s} />}
+      {lead && (
+        <div key={lead.lead_id} className="case-record">
+          <CaseConversation lead={lead} />
+          <Inspector s={s} lead={lead} />
+        </div>
       )}
+      {lead && <details className="transaction-trace">
+        <summary><span>Transaction timeline</span><span className="trace-count">{railSteps(lead).length} stages</span></summary>
+        <CaseProgress lead={lead} />
+      </details>}
+      <Metrics s={s} />
     </div>
   );
 }

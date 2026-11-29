@@ -219,3 +219,192 @@ async def test_pending_order_is_never_called_verified(tmp_path):
     await review_journey(path, "lead_005", "approved")
     view = snapshot(path, "lead_005")["lead"]
     assert "verified" not in view["stage_label"].lower() and "awaiting" in view["decision"]["reason"]
+
+
+def test_agent_cli_to_dashboard_http(tmp_path):
+    """Drive the real CLI in another process and read its output through the UI's endpoint."""
+    import json
+    import subprocess
+    import sys
+    from http.server import ThreadingHTTPServer
+    from threading import Thread
+    from urllib.request import urlopen
+
+    from dashboard.server import Dashboard, make_handler
+
+    db = tmp_path / "agent.sqlite"
+    app = Dashboard(db, None, tmp_path / "cache", tmp_path / "drills", 10)
+    cli = [sys.executable, "-m", "agent.runtime.main", "--db", str(db)]
+
+    def worker(*args):
+        return json.loads(subprocess.check_output([*cli, *args], text=True, timeout=60))
+
+    with ThreadingHTTPServer(("127.0.0.1", 0), make_handler(app, None)) as server:
+        thread = Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+
+        def fetch(lead):
+            url = f"http://127.0.0.1:{server.server_port}/api/snapshot?lead={lead}"
+            with urlopen(url, timeout=5) as response:
+                return json.load(response)
+
+        try:
+            run = worker("--check")["run_id"]
+            assert fetch("lead_014")["lead"] is None
+            result = worker("--m1", "--lead", "lead_014")
+            data = fetch("lead_014")
+            lead = data["lead"]
+            assert data["meta"]["mode"] == "live" and data["meta"]["environment"] == "mock"
+            assert result["run_id"] == data["meta"]["run_id"] == run
+            assert result["order_id"] and result["order_id"] == lead["proof"]["order_id"]
+            assert {item["channel"] for item in lead["journey"]} == {"voice", "whatsapp", "email"}
+            assert lead["proof"]["verified"] and lead["execution"]["crm"]["record_synced"]
+            assert fetch("lead_009")["lead"] is None
+            assert app.cached("lead_014")["lead"]["lead_id"] == "lead_014"
+            assert app.cached("lead_009")["lead"] is None
+            assert app.cached("lead_022") is None
+            assert worker("--m1", "--lead", "lead_014")["order_id"] == result["order_id"]
+            assert fetch("lead_014")["metrics"]["confirmed_orders"] == 1
+        finally:
+            server.shutdown()
+            thread.join()
+
+
+async def test_snapshot_refuses_a_different_sandbox_run(tmp_path):
+    path = tmp_path / "run.sqlite"
+    await journey(path)
+    raw = read_agent_db(path)
+    raw["mock_world"]["run_id"] = "another-run"
+    with pytest.raises(LookupError, match="differs"):
+        Builder(raw, MockView(raw["mock_world"]), path, tmp_path).build(None)
+
+
+def test_official_event_feed_resumes_and_orders_duplicate_delivery():
+    from dashboard.sources import LiveView
+
+    view = LiveView.__new__(LiveView)
+    event = {"run_id": "run-a", "event_id": "two", "sequence": 2}
+    first = dict(event, event_id="one", sequence=1)
+    pages = iter([
+        (None, {"data": [event], "has_more": True, "next_cursor": "A"}),
+        ("A", {"data": [event, first], "has_more": False, "next_cursor": "B"}),
+        ("B", {"data": [], "has_more": False, "next_cursor": None}),
+        (None, {"data": [], "has_more": False, "next_cursor": None}),
+    ])
+
+    def get(path, *, after, limit):
+        cursor, page = next(pages)
+        assert path == "events" and after == cursor and limit == 200
+        return page
+
+    view.get = get
+    assert view.events("run-a") == [first, event]
+    assert view.events("run-a") == [first, event]
+    assert view.events("run-b") == []
+
+
+async def test_crm_uses_run_evidence_without_a_local_journey(tmp_path):
+    path = tmp_path / "run.sqlite"
+    await journey(path)
+    raw = read_agent_db(path)
+    raw["states"].clear()
+    raw["profiles"].pop("lead_014")
+    view = MockView(raw["mock_world"])
+    crm = Builder(raw, view, path, tmp_path).build(None)["crm"]
+    row = next(r for r in crm["rows"] if r["lead_id"] == "lead_014")
+    assert row["contacted"] and not row["worked"]
+    assert row["column"] == "won" and row["quote_usd"] == "231.2"
+    assert crm["kpis"]["won"] == 1 and crm["kpis"]["worked"] == 0
+    assert row["order"]["amount_usd"] == crm["kpis"]["revenue_usd"]
+
+
+async def test_existing_crm_stages_do_not_imply_contact_this_run(tmp_path):
+    path = tmp_path / "run.sqlite"
+    await journey(path)
+    rows = snapshot(path)["crm"]["rows"]
+    stages = {"contacted": "Contacted", "qualified": "Qualified",
+              "interested": "Interested", "proposal_sent": "Proposal sent"}
+    baseline = [r for r in rows if r["deal_stage"] in stages and not r["contacted"]
+                and not r["opted_out"] and not r["worked"]]
+    assert {r["deal_stage"] for r in baseline} == set(stages)
+    for row in baseline:
+        assert row["status"] == stages[row["deal_stage"]]
+        assert row["column"] == "active"
+
+
+def test_live_read_never_relabels_expired_consent_as_current():
+    import httpx
+    from dashboard.sources import LiveView
+
+    view = LiveView.__new__(LiveView)
+    view.ttl, view.cache, view.errors = 0, {}, []
+    responses = iter([(200, {"email": True}), (503, {}), (200, {"email": False})])
+
+    def respond(request):
+        status, body = next(responses)
+        return httpx.Response(status, json=body)
+
+    with httpx.Client(base_url="https://sandbox.test/", transport=httpx.MockTransport(respond)) as view.http:
+        assert view.get("state") == {"email": True}
+        with pytest.raises(httpx.HTTPStatusError):
+            view.get("state")
+        assert view.get("state") == {"email": False}
+
+
+@pytest.mark.parametrize("cursor", [None, "repeated"])
+def test_incomplete_official_directory_is_rejected(cursor):
+    from dashboard.sources import LiveView
+
+    view = LiveView.__new__(LiveView)
+    view.get = lambda *a, **kw: {"data": [], "has_more": True, "next_cursor": cursor}
+    with pytest.raises(ValueError, match="Incomplete pagination"):
+        view.pages("leads")
+
+
+
+def test_unpaginated_eligibility_collection():
+    from dashboard.sources import LiveView
+
+    view = LiveView.__new__(LiveView)
+    view.get = lambda *a, **kw: {"data": [{"state": "approved"}]}
+    assert view.pages("eligibility-requests") == [{"state": "approved"}]
+
+
+def test_replay_matches_order_references_not_adjacent_events():
+    from dashboard.snapshot import attach_order_evidence
+
+    def entry(seq, kind, lead="buyer", run="r", **payload):
+        return {"seq": seq, "type": kind, "lead_id": lead, "data": {"run_id": run, "payload": payload}}
+
+    order = dict(order_id="o", lead_id="buyer", quote_id="q", approval_id="a", hold_id="h", amount_usd="19.00")
+    ledger = [entry(1, "quote.created", quote_id="q", final_price_usd=19),
+              entry(2, "quote.created", quote_id="other", final_price_usd=77),
+              entry(3, "customer.approval_recorded", approval_id="a", quote_id="other"),
+              entry(4, "ticket_hold.created", lead="someone-else", hold_id="h"),
+              entry(5, "ticket_hold.created", run="other-run", hold_id="h"),
+              entry(6, "order.confirmed_mock", order_id="o"),
+              entry(7, "ticket_hold.created", hold_id="h")]
+    attach_order_evidence(ledger, [order], "r", {"someone-else": {"order_id": "o"}})
+    evidence = ledger[5]["order_evidence"]
+    assert [(r["sequence"], r["status"]) for r in evidence["links"]] == [
+        (1, "matched"), (3, "conflict"), (None, "unavailable")]
+    assert evidence["price_matches"] is True
+    assert not evidence["local_order_match"]
+    attach_order_evidence(ledger, [dict(order, quote_id=None)], "r", {})
+    assert ledger[5]["order_evidence"]["price_matches"] is None
+    attach_order_evidence(ledger, [dict(order, amount_usd=18)], "r", {})
+    assert ledger[5]["order_evidence"]["price_matches"] is False
+
+
+async def test_absent_order_references_never_verify_a_sale(tmp_path):
+    path = tmp_path / "run.sqlite"
+    await journey(path)
+    raw = read_agent_db(path)
+    order = next(iter(raw["mock_world"]["orders"].values()))
+    order.pop("hold_id")
+    order.pop("quote_id")
+    lead = Builder(raw, MockView(raw["mock_world"]), path, tmp_path).build("lead_014")["lead"]
+    assert not lead["proof"]["verified"]
+    assert lead["proof"]["checks"]["order_matches_quote"] is None
+    assert lead["proof"]["checks"]["order_matches_hold"] is None
+    assert lead["stage_label"] != "Sale verified"

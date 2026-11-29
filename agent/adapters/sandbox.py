@@ -139,6 +139,10 @@ class Sandbox:
                 require(len(by_id) == len(snapshot["leads"]), "Ambiguous lead state")
                 for row in partial:
                     state = by_id.get(row["id"])
+                    # The hosted directory omits revisions. Its run-state row is the source
+                    # for all mutable fields. Individual cards must still match their own revision.
+                    if path == "leads" and "version" not in row and state:
+                        row["version"] = state.get("version")
                     require(state and row.get("version") is not None and row["version"] == state.get("version"),
                             "No matching current lead state")
                     for field in ("deal_stage", "permissions"):

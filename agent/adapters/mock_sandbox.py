@@ -174,7 +174,7 @@ class MockSandbox:
         if path in {"event", "policies"}:
             return self.seed[path]
         if path == "eligibility-requests":
-            return {"data": [r for r in d[path].values()
+            return {"data": [r for r in d.get(path, {}).values()
                              if all(r.get(k) == v for k, v in params.items() if k in {"state", "lead_id"})]}
         if path in {"leads", "orders", "messages"}:
             rows = [v for v in d[path].values() if not params.get("lead_id") or v.get("lead_id") == params["lead_id"]]

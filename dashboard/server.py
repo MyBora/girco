@@ -12,6 +12,7 @@ Routes
 """
 
 import argparse
+import hashlib
 import json
 import mimetypes
 import re
@@ -24,6 +25,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 from agent.config import ROOT
+from agent.core.privacy import redact_fields
 from dashboard.snapshot import SCHEMA, Builder, now_iso
 from dashboard.sources import LiveView, MockView, read_agent_db
 
@@ -54,33 +56,66 @@ class Dashboard:
             return self.live
         raise LookupError(f"Run {raw['run']} has no readable sandbox (environment {env!r})")
 
+    def timeline(self, run, lead):
+        with self.lock:
+            raw = read_agent_db(self.db, self.run)
+            if raw["run"] != run:
+                raise LookupError("Run changed")
+            view = self.view_for(raw)
+            current = view.get("runs/current")
+            if (current.get("run_id") or current.get("id")) != run:
+                raise LookupError("Run changed")
+            items = []
+            for record in view.pages(f"leads/{lead}/timeline"):
+                data = redact_fields(record.get("data") or {})
+                if data.get("lead_id", lead) != lead:
+                    raise ValueError("Customer mismatch")
+                kind = record["kind"]
+                summary = data.get("summary")
+                if isinstance(summary, dict):
+                    summary = summary.get("text")
+                description = summary or data.get("text") or data.get("disposition") or ""
+                items.append({"id": record["id"], "at": record.get("at"), "kind": kind,
+                              "type": data.get("type") or kind, "description": description if isinstance(description, str) else "",
+                              "channel": data.get("channel"), "direction": data.get("direction"),
+                              "state": data.get("state") or data.get("status"), "due_at": data.get("due_at"),
+                              "amount": data.get("amount_usd", data.get("final_price_usd"))})
+            return {"run_id": run, "lead_id": lead, "items": items}
+
     def cache_file(self, lead):
-        tag = re.sub(r"[^A-Za-z0-9_-]", "_", f"{self.db.stem}-{lead or 'default'}")
-        return self.cache_dir / f"snapshot-{tag}.json"
+        source = hashlib.sha256(f"{self.db}\0{self.run or ''}".encode()).hexdigest()[:16]
+        tag = f"lead-{lead}" if lead else "latest"
+        return self.cache_dir / f"snapshot-{source}-{tag}.json"
 
     def snapshot(self, lead):
         with self.lock:
             raw = read_agent_db(self.db, self.run)
-            data = Builder(raw, self.view_for(raw), self.db, self.drills_dir).build(lead)
-        try:
-            self.cache_dir.mkdir(parents=True, exist_ok=True)
-            body = json.dumps(data, ensure_ascii=False)
-            for name in {lead, data.get("focus_lead_id"), None}:
-                path = self.cache_file(name)
-                tmp = path.with_suffix(".tmp")
-                tmp.write_text(body, encoding="utf8")
-                tmp.replace(path)
-        except OSError:
-            pass  # the cache only serves REPLAY; live data is unaffected
+            view = self.view_for(raw)
+            view.errors.clear()
+            data = Builder(raw, view, self.db, self.drills_dir).build(lead)
+            try:
+                self.cache_dir.mkdir(parents=True, exist_ok=True)
+                body = json.dumps(data, ensure_ascii=False)
+                names = {lead}
+                if data.get("focus_lead_id"):
+                    names.add(data["focus_lead_id"])
+                for name in names:
+                    path = self.cache_file(name)
+                    tmp = path.with_suffix(".tmp")
+                    tmp.write_text(body, encoding="utf8")
+                    tmp.replace(path)
+            except OSError:
+                pass  # cache is optional
         return data
 
     def cached(self, lead):
-        for name in (lead, None):
-            path = self.cache_file(name)
-            if path.exists():
-                data = json.loads(path.read_text(encoding="utf8"))
-                if data.get("meta", {}).get("schema") == SCHEMA:  # never replay another version's snapshot
-                    return data
+        path = self.cache_file(lead)
+        try:
+            data = json.loads(path.read_text(encoding="utf8"))
+        except (OSError, ValueError):
+            return None
+        if data.get("meta", {}).get("schema") == SCHEMA:
+            return data
         return None
 
 
@@ -125,6 +160,16 @@ def make_handler(app: Dashboard, replay_file: Path | None):
                     if cached is None:
                         return self.json(503, {"mode": "unavailable", "error": f"{type(exc).__name__}: {exc}"})
                     return self.json(200, replay(cached, f"Live read failed ({type(exc).__name__}); serving last good snapshot"))
+            if url.path.startswith("/api/crm/"):
+                match = re.fullmatch(r"/api/crm/([a-zA-Z0-9_-]{1,128})/([a-zA-Z0-9_-]{1,128})/timeline", url.path)
+                if not match or replay_file:
+                    return self.json(404, {"error": "Timeline unavailable"})
+                try:
+                    return self.json(200, app.timeline(*match.groups()))
+                except LookupError:
+                    return self.json(409, {"error": "Run changed"})
+                except Exception:
+                    return self.json(503, {"error": "Sandbox timeline unavailable"})
             if url.path == "/api/health":
                 return self.json(200, {"ok": True, "db": str(app.db), "replay": str(replay_file) if replay_file else None})
             return self.static(url.path)
