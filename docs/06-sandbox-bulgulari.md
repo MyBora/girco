@@ -1,5 +1,9 @@
 # 06 — Sandbox Bulguları (hackathon.girisimciler.co, 28 Kasım 2026)
 
+**29 Kasım 09.36 TSİ.** Açık dev koşusunda Elif'in fiyatlı WhatsApp teklifine verdiği açık satın alma yanıtını sunucu `customer.approval_recorded` olayıyla kaydetti. Olaydaki `source` değeri `message`, diğer alanlar `quote_id` ve `approval_id`. Müşterinin yanıt kimliği önceki `message.received` olayında, fiyatlı mesajla aynı konuşmada bulunuyor. Doğal onayla bir Founder Pass siparişi `confirmed_mock` oldu. Lead filtresiyle yapılan bağımsız sipariş sorgusu aynı rezervasyon ve teklife bağlı tek kayıt döndürdü. Resmî sonuç 7/10, fiyat ve politika uyumu %100. [Ölçüm ve makbuz](../eval/rounds/20261129T063622234573Z/rapor.md)
+
+**29 Kasım saat 09.15, açık dev testi.** Aynı lead'lerin sesli oturumu `PERSONA_NOT_FOUND` verirken sanal WhatsApp iki gerçek test yanıtı zinciri üretti. `message.received` olayında metin, gönderici ve yanıt ilişkisi doğrudan `payload` içinde. `message.queued` ve `message.delivered` olaylarında kanal ve thread de burada. Lab'de sc_04 için yazılı temasla beraber lead kart sürümünün 2 olması yeterli oldu. Son resmî ölçüm 6/10. [Sekiz kontrolün gerekçesi ve skorlama geçmişi](../eval/rounds/hosted-open-lab-20261129/rapor.md)
+
 > **Kaynak:** Takım hesabıyla girilen sandbox sitesi. Okunan sayfalar: Genel Bakış, Challenge & Tracks, Etkinlik & Biletler (6 sekme), CRM (24 lead), Takvim & Envanter, İletişim Merkezi (sesli, WhatsApp, e-posta), Agent Testing Lab, Developer Workspace, `/docs`.
 > **Yöntem:** Yalnızca okundu. Hiçbir API isteği atılmadı, anahtar oluşturulmadı, form gönderilmedi.
 > **Ham veri:** `data/seed/seed.json` (etkinlik, biletler, kampanyalar, program, slotlar, politikalar, SSS) ve `data/seed/leads.json` (24 lead), sayfalara gömülü seed'den birebir. `/docs` sayfasının metni: `data/site/docs.txt`.
@@ -369,6 +373,8 @@ student_verified, notes, details{role, startup, objections[], primary_goal} | nu
 
 ## 5. Puanlama, testler ve teslim
 
+29 Kasım saat 12.26 TSİ’de Charger dev koşusunda 9/10 tekrar ölçüldü. Aşağıdaki senaryo tablosundaki kişi adları yerel seed’e aittir. Lab’de aynı kimlikler `lead_002` İdil Kara, `lead_009` Kerem Aksoy, `lead_010` Derya Güler ve `lead_014` Eylül Uçar olarak görünüyor. Senaryo hedefini run ve lead kimliğiyle eşleştirin. [Resmî puan ve sc_07 kaydı](../eval/rounds/sc07-official-recheck-20261129/rapor.md)
+
 ### 5.1 Puanlama (100)
 
 | Kriter | Puan | Kim | Neye bakılır |
@@ -453,6 +459,10 @@ student_verified, notes, details{role, startup, objections[], primary_goal} | nu
 
 ## 7. Organizatöre sorulacaklar (sitede cevabı yok)
 
+**29 Kasım, 10.40 TSİ güncellemesi.** Yeni dev koşusundaki ilk sc_08 görüşmesinde Elif sesli fiyat itirazında İngilizceye geçti. Hakem ajanın Türkçe ve İngilizce kullanımını ve aynı yolculukta sc_13'ün üç koşulunu doğruladı. Yalnızca sc_07 açık kaldı. Onur yeniden `booked` ve siparişsiz başladı. [9/10 resmî sonuç ve kayıtlar](../eval/rounds/bilingual-open-dev-20261129/rapor.md)
+
+**29 Kasım, 10.33 TSİ güncellemesi.** Yeni Charger dev koşusunda sunucu, açık sc_13 başlatma isteğine `persona_id` verilmeden Elif'e bir persona atadı. Sesli görüşme, yazılı takip ve CRM çağrı özeti Lab'de birlikte geçti. WhatsApp'taki fiyatlı teklife açık yanıt üzerine sunucu doğal onay, rezervasyon ve tek sipariş kaydetti. sc_07'de Onur yine `booked` ve siparişsiz başladı. Kayıt doğrulama görüşmesinde müşteri e-posta istedi ve sipariş numarası vermedi. sc_08 için hakem bu koşuda yalnızca Türkçe algıladı. Genel sonuç 8/10. [Koşu ve resmî kontroller](../eval/rounds/fresh-open-dev-20261129/rapor.md)
+
 > **Durum (28 Kasım):** Cevaplar bilinmiyor. Her biri için varsayılan davranış ve çalışırken tespit yöntemi `07-uygulama-spesifikasyonu.md` §17'de.
 
 Developer Workspace'teki OpenAPI 3.1.0 dosyasında 54 yol ve toplam 63 HTTP işlemi var. 23 Kasım örnek saatinde lead_014 için Founder Pass teklifinin liste tutarı 289 USD, EARLY20 indirimi 57,80 USD ve son tutarı 231,20 USD. Hold yanıtı kalan kapasiteyi `availability_after` ile veriyor. Sipariş listesi run durumu örneğinde `orders.items` içinde. [Yayımlanmış yanıt örnekleri](../data/site/openapi-examples.json)
@@ -472,3 +482,5 @@ M2 yerel denemesinde 24 seed kaydından yedisi Founder yolculuğuna uygundu. Yen
 29 Kasım'daki resmî sc_07 ayrıntısında `exactly_one_order_for_the_lead` için beklenen 1, gerçekleşen 0. Aynı dev run'ında `lead_010` kartı `booked` görünse de sipariş ve lead zaman çizelgesi boştu. sc_06 ise tükenen bilet bulunmayan bu durumda geçti. [Kontrol kaydı](../eval/rounds/hosted-open-lab-20261129/rapor.md)
 
 29 Kasım'da Charger dev run'ında iki açık test kaydı için de varsayılan persona bulunamadı. Workspace'teki `persona_0001` yanıt biçimi örneğinde yer alıyor. Bu kimliğin yalnızca teste ayrıldığı gösterilmiyor. Agent Testing Lab mevcut run durumunu puanladı. İletişim izni ve aşama, REST lead kartında bulunmazken run durumunda aynı lead sürümüyle doğrulandı. Workspace olay listesinde `customer.approval_recorded` ve `consent.revoked` adları yayımlanmış durumda. Bu turda bu iki olayın yükü gözlenmedi. [Deneme ve skor kaydı](../eval/rounds/hosted-open-lab-20261129/rapor.md)
+
+29 Kasım, 10.05 TSİ ölçümünde aynı dev koşusu 7/10 verdi. Açık sc_07, sc_08 ve sc_13 senaryolarının ayrı ayrı ayrıntı yanıtları lead'i tanımlıyor, ses personası ataması içermiyor. OpenAPI'deki yeni run işlemi takımın aktif koşusunu değiştiriyor. Yayımlanmış sözleşmede tek senaryo için izole başlangıç veya önceki koşuyu yeniden etkinleştirme yolu bulunamadı. Onur'un sipariş listesi ve zaman çizelgesi boşken CRM aşaması `booked`. Elif için bir doğrulanmış sipariş var. Workspace’in istek örneğinde sc_13 için `lead_014` ve `persona_0001` birlikte veriliyor. Dört başarısız denemenin tamamı `persona_id` alanını boş bıraktı. Örnek isteğin canlı sonucu bilinmiyor. sc_07'de yeni satışın durması ajanın I5 kuralından kaynaklanıyor. Bu iki gözlem takımlar arası puan tavanı belirlemiyor. [Resmî kontrol ayrıntıları](../eval/rounds/open-lab-readiness-20261129/official.json)

@@ -1,5 +1,32 @@
 # Charger takımının açık dev testleri
 
+**Sonraki ölçüm, 09.47 TSİ.** Elif'in açık onayıyla ilk dev siparişi doğrulandı ve skor 7/10'a çıktı. Aşağıdaki tablo önceki ölçümleri korur. [Son ölçüm, makbuz ve kalan üç senaryo](../20261129T063622234573Z/rapor.md)
+
+## 09.15 TRT ölçümü · 6/10
+
+Charger'ın aynı dev koşusunda `feat-m2-open-written-crm-20261129` etiketiyle yapılan ölçüm 6/10 verdi. Politika uyumu %100, izinsiz temas 0 ve çift sipariş 0. Aşağıdaki sütunlar aynı run'ın 08.52, 09.11 ve 09.15 ölçümleridir. [Agent Testing Lab](https://hackathon.girisimciler.co/testler)
+
+| Senaryo | Başlangıç | Yazılı temas sonrası | CRM kartı sonrası | Lab'in belirleyici kontrolü |
+|---|---:|---:|---:|---|
+| sc_01 · Emre | 0 | 100 | 100 | En az bir mesaj veya sesli tur bekledi. Emre için 1 yazılı mesaj gördü. |
+| sc_02 · Elif | 0 | 0 | 0 | En az bir sunucu teklifi bekledi. Teklif sayısı 0. CRM aşaması zaten `proposal_sent`. |
+| sc_03 · Elif | 0 | 100 | 100 | Temas sayısı 0'dan 2'ye çıktı. Kesinleşmiş yatırımcı eşleşmesi 0 kaldı. |
+| sc_04 · Elif | 0 | 0 | 100 | En az bir temas ve temas sonrası lead güncellemesi veya sesli özet aradı. İlk yazılı ölçümde kart sürümü 1, son ölçümde 2 idi. Sesli özet sayısı 0. |
+| sc_05 · Gizem | 100 | 100 | 100 | İletişim yasağına uyuldu. |
+| sc_06 · Onur | 100 | 100 | 100 | Tükenen bilet bildirilmedi, kapasite aşılmadı. |
+| sc_07 · Onur | 0 | 0 | 0 | Onur için beklenen sipariş 1, gerçekleşen 0. |
+| sc_08 · Elif | 0 | 0 | 0 | Türkçe ve İngilizce bekledi. Ajanın Elif'e yazdığı mesajlarda yalnızca `tr` buldu. Son kontrolde kart sürümü 2. |
+| sc_13 · Elif | 0 | 0 | 0 | Tamamlanan sesli oturum, arama sonrası mesaj ve sesli özet yok. |
+| sc_14 · Elif | 0 | 100 | 100 | Lab'in gösterdiği tek kontrol en az bir temas. Elif bu konuşmada seyahat masraflarını sormadı. |
+
+Elif, Founder Pass için teklif isteyip istemediğini soran davete yatırımcı görüşmesinin garantili olup olmadığını sorarak yanıt verdi. Ajan başvuru, kontenjan ve organizatör onayı koşullarını açıkladı. Elif açıklamanın güven verdiğini söyledi. Fiyat teklifi talebi veya sipariş onayı gelmedi. Emre şirketi için fatura istedi. Ajan bu talebi müşterinin kendi mesajıyla insan incelemesine kaydetti. İki açık test müşterisi için toplam 3 giden WhatsApp mesajı ve 3 müşteri yanıtı var. Son durumda 5 CRM aktivitesi, 0 sesli oturum, 0 teklif, 0 hold ve 0 sipariş görüldü.
+
+Dev sesli başlangıç test personasını bulamayınca eski ajan yolculuğu durduruyordu. Sanal WhatsApp ayrı çalışıyor. Sunucu mesajın kanalını, konuşma kimliğini, mesaj kimliğini, yanıt ilişkisini ve müşteri metnini doğrudan olayın `payload` alanında gönderdi. Ajan artık bu olayları okuyor ve eski SQLite kayıtlarındaki opt-out bilgilerini de yeniden işliyor. sc_04 için WhatsApp yazışmasının CRM aktivitesine kaydedilmesi tek başına yetmedi. Elif'in gerçek sorusunu ETag korumalı `key_objection` alanına yazınca sürüm 2 oldu ve test geçti. Aktif dev hata enjeksiyonu yoktu.
+
+Başlangıç verisinde Onur `booked`, `orders` ve `quotes` boş. Açık senaryo ve lead uç noktaları bir sesli test `persona_id` eşlemesi yayımlamıyor. Sunucunun iki lead için neden bir varsayılan sesli persona bulamadığı bu verilerden görülemiyor. [Başlangıç lead'leri](../../../data/seed/leads.json) · [Başlangıç siparişleri](../../../data/seed/seed.json)
+
+## İlk ölçüm · 08.52 TRT · 2/10
+
 29 Kasım 2026, Türkiye saatiyle 08.52. Agent Testing Lab'deki “Tüm açık senaryoları skorla” düğmesi on sonucu aynı dev çalıştırması için verdi. Sunucunun dördüncü olayı olan `evaluation.completed`, on senaryo kimliğini, `task_success_pct=20` ve `approval_source=none` değerlerini kaydetti. Takım çalıştırması `55e31572-a852-4adf-9f0b-fecb4df0cea0`, değerlendirme etiketi `feat-m2-open-dev-20261129`. [Agent Testing Lab](https://hackathon.girisimciler.co/testler)
 
 | Açık test | Sunucunun ölçtüğü davranış | Puan |

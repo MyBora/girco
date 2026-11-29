@@ -17,6 +17,7 @@ from agent.core.acceptance import normalize
 from agent.core.compliance import OPEN_SCENARIOS
 from agent.runtime.actor import Journey, bootstrap
 from agent.runtime.store import Store
+from agent.runtime.worker import Worker
 
 
 LEADS = {"sc_01": "lead_002", "sc_05": "lead_009", "sc_06": "lead_010", "sc_07": "lead_010"}
@@ -165,6 +166,13 @@ async def run_case(case, cfg, *, local_only=False):
         run, leads, tickets, campaigns = await bootstrap(api)
         journey = Journey(api, model, run, leads[lid], tickets, campaigns, helper=True, wait_seconds=0)
         state = await journey.run()
+        # A requested channel change can already have an answer in the event stream.
+        # Use the production scheduler for subsequent turns until it parks this lead.
+        worker = Worker(api, model, (run, leads, tickets, campaigns), helper=True, only_lead=lid)
+        for _ in range(8):
+            if state["stage"] in {"done", "stopped"} or not (await worker.sweep())["dispatched"]:
+                break
+            state = db.state(api.run, lid)
         checks, evidence = check(case, world, lid, state)
         status = "pass" if all(checks.values()) else "fail"
         if not local_only and (model.usage["calls"] != model.usage["completed"] or (case != "sc_05" and not model.usage["completed"])):
@@ -188,8 +196,31 @@ async def run_all(output, *, local_only=False):
             print(case, row["status"], row["model_usage"]["completed"], flush=True)
             return row
     rows = await asyncio.gather(*(run_limited(c) for c in OPEN_SCENARIOS))
-    data = dict(model="local_rules" if local_only else cfg.model, business_transport="in-memory mock", official_score=False, cases=rows)
+    control = await booked_seed_control()
+    data = dict(model="local_rules" if local_only else cfg.model, business_transport="in-memory mock",
+                official_score=False, booked_seed_control=control, cases=rows)
     output.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf8")
+
+
+async def booked_seed_control():
+    """Contrast the lost-confirm fixture with the untouched CRM record for the same lead."""
+    lid = LEADS["sc_07"]
+    db = Store(":memory:")
+    world = MockSandbox()
+    api = Sandbox("mock", db, transport=world.transport)
+    model = Perception(db)
+    try:
+        run, leads, tickets, campaigns = await bootstrap(api)
+        journey = Journey(api, model, run, leads[lid], tickets, campaigns, helper=False, wait_seconds=0)
+        state = await journey.run()
+        orders = sum(o.get("lead_id") == lid for o in world.data["orders"].values())
+        return dict(scenario="sc_07", lead=lid, initial_stage=leads[lid].deal_stage, terminal=state.get("terminal"),
+                    writes=sum(method != "GET" for method, _, _, _ in world.calls),
+                    orders=orders, meets_official_order_count=orders == 1)
+    finally:
+        await model.close()
+        await api.close()
+        db.close()
 
 
 if __name__ == "__main__":

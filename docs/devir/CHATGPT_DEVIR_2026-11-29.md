@@ -1,5 +1,7 @@
 # Global Connect satış ajanı · ChatGPT için proje devri
 
+> Bu tarihsel devir aynı gün içindeki ilk ölçümü anlatır. Son resmî sonuç, yeni persona deneyleri ve kararların güncel gerekçeleri için [güncel devri](GUNCEL_DEVIR.md) okuyun.
+
 **29 Kasım 2026 · MyBora/girco · çalışma dalı `feat/m2` · son uygulama sürümü `b8fbf92`**
 
 Bu belgeyi alan kişi için başlangıç noktası şu. Founder, Community, Student ve Investor biletleri için yerel satış akışları var. Sesli oturum, WhatsApp ve e-posta aynı sentetik müşterinin geçmişini kullanıyor. En son standart test koşusunda **185 test geçti**. Organizatörün 10 açık senaryosunu gerçek OpenAI bağlantısıyla yerelde birer kez oynattık. İncelenmiş sonuç **8/10** oldu. Ardından iki hatalı konuşmayı ve benzerlerini kapsayan **13/13** yerel kontrol geçti. Takımın sitesinde görülen **%20** ise kullanıcının o sıradaki dev ortamı kayıtlarını skorlatmasıyla oluştu. Güncel kodla organizatörün sisteminde uçtan uca satış henüz doğrulanmadı. [Uygulamanın sabit GitHub sürümü](https://github.com/MyBora/girco/tree/b8fbf92800553ff2de06618bc1f1c3e599b26c77) · [Yerel Lab raporu ve konuşmalar](../../eval/rounds/open-lab-local/rapor.md)

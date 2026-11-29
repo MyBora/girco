@@ -1,4 +1,9 @@
 community_option: "Community Pass ana sahne ve açık oturumlara erişim sağlıyor. Bu biletin kapsamını değerlendirmek ister misiniz?"
+event_facts:
+  dates: "Etkinliğin başlangıç tarihi {start}, bitiş tarihi {end}."
+  venue_pending: "Etkinlik {location} için planlanıyor. Kesin mekân henüz açıklanmadı."
+  venue: "Yayımlanan etkinlik mekânı {venue}, {location}."
+  refund: "Demo biletinin iade kuralına göre etkinliğe 30 günden fazla kaldığında %80 iade yapılır. 30 gün veya daha az kaldığında iade yapılmaz."
 list_price: "{ticket} için kişi başına liste fiyatı {price} USD. Uygun indirim varsa güncel teklifte görünür."
 budget_question: "Sizi düşündüren biletin tutarı mı, yoksa İstanbul’a ulaşım ve konaklama dahil toplam masraf mı?"
 market_open:
@@ -55,3 +60,9 @@ matching_value:
   pass_founder: "Founder Pass ile kurucu oturumlarına katılabilirsiniz."
   pass_investor: "Investor Pass ile Investor Lounge’a erişebilirsiniz."
 quote_after_travel: "{ticket} için güncel toplam fiyatı kontrol edip size teklif göndereyim mi?"
+written_intro: "Merhaba, Global Connect’in yapay zekâ asistanıyım. İstanbul’da Türkiye’den ve yurt dışından girişimcilerle yatırımcıları bir araya getiriyoruz."
+written_question:
+  pass_founder: "Kurucu oturumlarına katılabileceğiniz Founder Pass için güncel bir fiyat teklifi ister misiniz?"
+  pass_investor: "Investor Pass, yatırımcı yuvarlak masa oturumlarına erişim sağlıyor. Organizatörün profil incelemesine başvurup uygun bulunursanız teklif almak ister misiniz?"
+  pass_community: "Ana sahneye ve açık oturumlara erişebileceğiniz Community Pass için teklif ister misiniz?"
+  pass_student: "Öğrenci uygunluk incelemesine başvurup uygun bulunursanız Student Pass teklifi almak ister misiniz?"

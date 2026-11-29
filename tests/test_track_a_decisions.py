@@ -59,7 +59,7 @@ async def test_late_travel_objection_has_one_path_to_a_priced_close(monkeypatch,
         assert state["stage"] == "accept"
         customer = waiting if response == "no_purchase" else ("Siparişi onaylıyorum." if tr else "I confirm this order.")
         world.event("message.received", actor.lead_id, channel="email", thread_id=offer["thread_id"],
-                    message=dict(message_id="after_price", text=customer, sender="synthetic_customer_ai",
+                    message=dict(message_id="after_price", text=customer, sender="synthetic_customer_ai", direction="inbound",
                                  in_reply_to=offer["message_id"]))
         await elif_actor(worker).run()
         state = await elif_actor(worker).run()
@@ -115,7 +115,7 @@ async def test_buyer_can_pause_then_approve_in_the_same_thread():
         notes = [row for row in world.data["activities"] if world.email_reply in row["summary"]]
         assert len(notes) == 1 and world.data["leads"][actor.lead_id]["next_action"] == "Müşterinin kararını bekle"
         world.event("message.received", actor.lead_id, channel="email", thread_id=prompt["thread_id"],
-                    message={"message_id": "after_discussion", "text": "Evet, onaylıyorum.",
+                    message={"message_id": "after_discussion", "text": "Evet, onaylıyorum.", "direction": "inbound", "sender": "synthetic_customer_ai",
                              "in_reply_to": prompt["message_id"]})
         await elif_actor(worker).run()
         assert len(world.data["orders"]) == 1 and len(world.data["messages"]) == message_count

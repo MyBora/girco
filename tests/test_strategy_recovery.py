@@ -69,7 +69,8 @@ async def test_two_approved_buyers_compete_for_one_remaining_seat():
             state = await actor.run()
             prompt = state["email"]
             world.event("message.received", actor.lead_id, channel="email", thread_id=prompt["thread_id"],
-                        message={"message_id": "yes_" + actor.lead_id, "in_reply_to": prompt["message_id"], "text": "Yes"})
+                        message={"message_id": "yes_" + actor.lead_id, "in_reply_to": prompt["message_id"], "text": "Yes",
+                                 "direction": "inbound", "sender": "synthetic_customer_ai"})
         tier = next(t for t in world.seed["tiers"] if t["id"] == "pass_founder")
         tier["capacity"] = tier["confirmed"] + tier["held"] + 1
         states = await asyncio.gather(*(actor.run() for actor in actors))
@@ -137,7 +138,7 @@ async def test_hidden_reconfirmation_waits_for_fresh_server_receipt(reuse_id):
         first = store.state(run, lead)
         quote = first["asked_quote"]
         # The event exists, but confirm returns GUEST_CONFIRMATION_MISSING for this receipt.
-        world.event("fixture.approval", lead, quote_id=quote, approval_id="obsolete")
+        world.event("customer.approval_recorded", lead, quote_id=quote, approval_id="obsolete")
         world.data["now"] = (world.now + timedelta(minutes=2)).isoformat()
         await worker.sweep()
         state = store.state(run, lead)
@@ -148,7 +149,7 @@ async def test_hidden_reconfirmation_waits_for_fresh_server_receipt(reuse_id):
 
         fresh = "obsolete" if reuse_id else "fresh"
         world.data["approvals"][fresh] = {"lead_id": lead, "quote_id": quote}
-        world.event("fixture.approval", lead, quote_id=quote, approval_id=fresh, message_id=state["evidence"])
+        world.event("customer.approval_recorded", lead, quote_id=quote, approval_id=fresh, message_id=state["evidence"])
         world.data["now"] = (world.now + timedelta(minutes=2)).isoformat()
         assert (await worker.sweep())["stages"] == {"done": 1}
         assert len(world.data["orders"]) == 1

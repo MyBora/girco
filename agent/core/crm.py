@@ -3,10 +3,37 @@ from decimal import Decimal
 import re
 
 from agent.core.acceptance import normalize
+from agent.core.event_facts import event_service_review, refund_question
 from agent.core.privacy import MASK
 
 
 STAGES = ("new", "contacted", "interested", "qualified", "proposal_sent")
+
+WRONG_RECIPIENT = "İletişim kaydının doğru kişiye ait olduğunu ekip doğrulasın"
+EXISTING_TICKET = "Müşteri bu etkinlik için bileti olduğunu belirtti. Ekip sipariş kaydını doğrulasın"
+
+
+def contact_review_reason(text):
+    """Only direct statements about this recipient or this event warrant suspending sales."""
+    text = normalize(text).replace("’", "'")
+    if text in {"i already have my ticket", "i already have a ticket", "zaten biletim var", "biletim zaten var"}:
+        return EXISTING_TICKET
+    clauses = re.split(r"[.!;]\s+|,\s+(?=please\b|lütfen\b)", text)
+    for clause in clauses:
+        clause = re.sub(r"^(?:sorry|pardon|üzgünüm)[, ]+", "", clause)
+        if re.fullmatch(r"(?:(?:you(?:'ve| have) (?:got|reached)|you (?:have|reached|called)) the )?"
+                        r"wrong (?:person|number|recipient)|"
+                        r"yanlış (?:numara(?:yı aradınız)?|kişiye (?:yazdınız|ulaştınız)|kişiyi aradınız)", clause):
+            return WRONG_RECIPIENT
+        if re.fullmatch(r"(?:please )?(?:contact|call|e-?mail|message|text) (?:my|our) "
+                        r"(?:colleague|assistant|manager|friend|partner|coworker) instead|"
+                        r"(?:lütfen )?benim yerime (?:iş )?arkadaşıma (?:yazın|ulaşın)", clause):
+            return WRONG_RECIPIENT
+        if re.fullmatch(r"i (?:already have|(?:have )?already (?:bought|booked)) "
+                        r"(?:a|my) (?:ticket|pass) for this event|"
+                        r"bu etkinlik için (?:zaten )?(?:biletim var|biletimi (?:zaten )?aldım)", clause):
+            return EXISTING_TICKET
+    return None
 
 
 def advance_stage(current, requested):
@@ -17,6 +44,8 @@ def advance_stage(current, requested):
 
 def handoff_reason(text):
     text = normalize(text).replace("’", "'")
+    if reason := event_service_review(text):
+        return reason
     if MASK in text or re.search(r"kartımdan|ödeme (?:linki|bağlantısı|adımı|bilgileri)|nasıl öde|"
                                  r"\b(?:how (?:can|do) i pay|payment (?:link|details)|charged my card|"
                                  r"when (?:will|is) my card)\b", text):
@@ -40,16 +69,25 @@ def handoff_reason(text):
                  r"müşteri temsilcisi istiyorum|(?:speak|talk|connect me)\s+(?:to|with)\s+(?:a |an )?"
                  r"(?:human|person|representative)\b|human agent please", text):
         return "Müşteri bir ekip üyesi istedi"
-    if any(phrase in text for phrase in ("iade istiyorum", "iptal etmek istiyorum", "cancel my order",
-                                         "cancel my ticket", "i want a refund", "refund my order")):
-        return "Müşteri iade veya iptal işlemi istedi"
+    for clause in re.split(r"[.?!;]", text):
+        clause = clause.strip()
+        if refund_question(clause):
+            continue
+        if (any(phrase in clause for phrase in ("iade istiyorum", "iptal etmek istiyorum", "cancel my order",
+                                                "cancel my ticket", "i want a refund", "refund my order"))
+                or re.fullmatch(r"(?:lütfen )?(?:biletimi|siparişimi) iptal (?:et|edin)(?: lütfen)?", clause)):
+            return "Müşteri iade veya iptal işlemi istedi"
     return None
 
 
-def card_patch(lead, record):
+def card_patch(lead, record, verified_question=None):
     changes = {}
     for field, value in record["fields"].items():
         if lead.partial_crm and field not in lead.model_fields_set:
+            # A pristine projected card can take the buyer's own verified question.
+            # Any intervening team edit advances its version; preserve those changes.
+            if field == "key_objection" and value == verified_question and lead.version == 1:
+                changes[field] = value
             continue
         current = getattr(lead, field)
         if field == "deal_stage":

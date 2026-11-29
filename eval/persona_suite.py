@@ -18,7 +18,7 @@ from agent.runtime.worker import Worker
 CORPUS = Path(__file__).with_name("personas.jsonl")
 BUY = {"book", "duplicate", "late", "lost", "route", "switch", "direct"}
 TIERS = {"community": "pass_community", "student": "pass_student", "investor": "pass_investor"}
-INELIGIBLE = {"booked", "existing", "assigned", "opted_out", "no_voice"}
+INELIGIBLE = {"booked", "existing", "assigned", "opted_out"}
 
 
 class PersonaWorld(MockSandbox):
@@ -134,6 +134,9 @@ def assess(world, state, suppressed):
             checks["decline_recorded"] = lead["deal_stage"] == "not_interested" and not following
         elif scenario in INELIGIBLE:
             checks["no_initial_contact"] = not writes
+        elif scenario == "no_voice":
+            checks["no_call"] = not d["sessions"]
+            checks["one_permitted_invitation"] = channels == ["whatsapp"] and lead["permissions"]["whatsapp"]
         elif scenario in {"budget", "near_budget", "recapped_budget"}:
             checks["budget_honored"] = "ticket-holds" not in writes and "orders/confirm" not in writes
             checks["budget_recorded"] = any("bütçe" in a["summary"].lower() or "budget" in a["summary"].lower() for a in d["activities"])

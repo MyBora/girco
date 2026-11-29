@@ -66,7 +66,41 @@ Panoya CRM ekranı eklendi: 24 müşterinin hepsi takımın `crm_view.status()` 
 
 Pano dört bilet türünü okuyor. Student ve Investor için uygunluk başvurusu, organizatör kararı ve `pending_approval` sipariş ayrı adım olarak görünüyor; bekleyen onay başarısız kontrol sayılmıyor. Ajan mesajları artık şablon kataloğuyla eşleştirilerek etiketleniyor, böylece konuşma durumu ilerlese de eski mesajın etiketi korunuyor. Aday adımlar ajanın `journey_message` ve `authorize` fonksiyonlarıyla denetleniyor. Scoreboard, takımın Agent Testing Lab kaydını (2/10) ve 100 persona serisini (80 → 100) gösteriyor. Standart pakette 249, persona paketinde 100 test geçti. Fault lab tatbikatları bugünkü ajanla yeniden çalıştırıldı. [Pano](../dashboard/README.md) · [Senaryo](teslim/demo-senaryosu.md) · [Testler](../tests/test_dashboard.py)
 
+## 29 Kasım 2026 · 12.26 TSİ, açık Lab yine 9/10
+
+Hakem mevcut dev koşusunu yeniden puanladı. `sc_07` için beklenen 1 sipariş, gerçekleşen 0. `lead_010` bu koşuda Derya Güler, yerel seed’de Onur Ateş. Kart biletli ve sunucuda bu lead için teklif, hold, sipariş veya müşteri onayı bulunmuyor. Yerel tekrar denemesi ve 682 test geçti. [Resmî skor, defterler ve iki başlangıç koşulu](../eval/rounds/sc07-official-recheck-20261129/rapor.md)
+
+## 29 Kasım 2026 · Satın almadan önce bilgi isteyen 27 yeni persona
+
+Dört bilet türündeki 27 yeni yerel müşterinin beklenen sonucu 2/27'den 27/27'ye çıktı. Tarih, mekân veya iade koşulunu öğrendikten sonra fiyat isteyen ve açık onay veren 11 müşterinin her biri tek siparişle kapandı. Dokuz kişi kararını erteledi, altı istek ekip incelemesine gitti ve bir kişi iletişimi sonlandırdı. [Deney, sınırlar ve ölçümler](../eval/rounds/event-information-local/rapor.md)
+
+## 29 Kasım 2026 · Alıcı doğrulama, sipariş onayı ve değişen adet
+
+85 yeni yerel kontrolde eski sürüm 27, yeni sürüm 85 kontrolü geçti. Yanlış alıcı, üçüncü kişiye yönlendirme veya mevcut bilet beyanından sonra aynı konuşmaya bir “evet” daha eklenen 14 vakada eski sürüm 14 sipariş açtı. Yeni sürüm her vakayı tek CRM göreviyle incelemeye bıraktı. Güncel fiyatı gördükten sonra açıkça satın alma talimatı veren 12 vakada kapanışlar 2'den 12'ye çıktı. [Karşılaştırma ve yeniden çalıştırma](../eval/rounds/buyer-and-quantity-local/rapor.md)
+
+## 29 Kasım 2026 · Lab dışı yerel satış ve dayanıklılık testleri
+
+Aynı 90 yeni kontrolde önceki sürüm 38, yeni sürüm 90 kontrolü geçti. Yalnızca yazılı izni olan müşterilerde 112 uygun teklif iletildi, açık onayı ve bütçesi bulunan 32 müşteri için tek tek sipariş oluştu. Beklenmeyen sipariş sıfır. İzin iptali, adet sınırı, gerçek e-posta talebi, hatalı teslim ve sırası değişen müşteri kararları ayrıca sınandı. Tam pytest koşusu 549/549. [Ayrıntılar ve tekrar çalıştırma](../eval/rounds/outside-lab-local/rapor.md)
+
+## 29 Kasım 2026 · İki dilli yolculukla resmî Lab 9/10
+
+Elif satın almadan önce açık sc_08 ile başlatılan görüşmede fiyat itirazını İngilizce, WhatsApp isteğini Türkçe dile getirdi. Ajan konu ve dili takip etti, ayrı satın alma onayıyla tek sipariş oluştu. sc_08 ve sc_13 aynı yolculukta geçti. Kalan sc_07'de Onur'un biletli kartına karşılık sipariş defteri hâlâ boş. 459 yerel test geçti. [Hakem sonucu, konuşma ve karar](../eval/rounds/bilingual-open-dev-20261129/rapor.md)
+
+## 29 Kasım 2026 · Yeni dev koşusunda sesli satış ve kayıt doğrulaması
+
+Resmî Lab 7/10'dan 8/10'a çıktı. Elif'le sesli görüşme, CRM'deki çağrı özeti ve WhatsApp takibi sc_13'ü geçirdi. E-posta önerisine fiyat sorusuyla dönen müşteri artık güncel teklifi aynı WhatsApp konuşmasında alıyor. Elif'in ayrı onayından sonra sunucu tek Founder Pass siparişini kaydetti. CRM'de biletli görünen Onur'un sipariş numarası iki kanalda da doğrulanamadı. Açık kalan kontroller sc_07 ve sc_08. Yerelde 459 test geçti. [Rapor ve kanıtlar](../eval/rounds/fresh-open-dev-20261129/rapor.md)
+
+## 29 Kasım 2026 · İki dilli satış ve sesli yanıtın kaynağı
+
+Müşterinin görüşme diliyle teklifin veya programın dilini ayrı istemesi desteklendi. Ajana ait sesli turun müşteri talebi sayılması ve CRM güncellenmeden gelen izin iptalinin gözden kaçması düzeltildi. Yerel değerlendirmeye, Onur'un başlangıç kaydını koruyan bir kontrol eklendi. 437 test geçti. Açık Lab 7/10, fiyat ve politika %100. [Tur raporu](../eval/rounds/open-lab-readiness-20261129/rapor.md)
+
+## 29 Kasım 2026 · Açık müşteri onayıyla ilk doğrulanmış dev siparişi
+
+Kaynağı belirsiz onay, belirsiz bilet sayısı ve yazılı itirazdan sonra kaçırılan satış düzeltildi. Açık dev senaryosunda müşteri WhatsApp üzerinden güncel fiyatı istedi ve fiyatlı teklife ayrı bir satın alma onayı verdi. Doğal onay, rezervasyon ve tek sipariş sunucuda doğrulandı. Skor 6/10'dan 7/10'a çıktı. Aynı turda 100 yerel persona, 1.000 davranış birleşimi ve bağımsız Luna ile yedi tam yazışma karşılaştırıldı. [Rapor, resmî skor ve makbuz](../eval/rounds/20261129T063622234573Z/rapor.md)
+
 ## 29 Kasım 2026 · Sitedeki on açık test
+
+09.15 ölçümünde aynı dev run'ında 6/10 görüldü. İki açık test lead'iyle izinli WhatsApp görüşmeleri, canlı mesaj olaylarının çözülmesi ve bir müşteri sorusunun sürüm kontrollü CRM kartına kaydı doğrulandı. İlk sekiz başarısız kontrolün dördü geçti. [Üç resmî ölçümün karşılaştırması](../eval/rounds/hosted-open-lab-20261129/rapor.md)
 
 Dev API'nin kısmi lead kartları için izin ve satış aşaması aynı run ve sürümdeki sunucu durumundan alındı. Tek bir açık senaryo ve ona bağlı lead ile çalıştırma seçeneği eklendi. İki test lead'i için persona bulunamadı ve görüşme başlamadı. Agent Testing Lab 2/10, politika uyumu %100, izinsiz temas 0 ve çift sipariş 0 gösterdi. [Senaryo sonuçları ve tekrar üretme bilgisi](../eval/rounds/hosted-open-lab-20261129/rapor.md)
 

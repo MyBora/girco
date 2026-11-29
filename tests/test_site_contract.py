@@ -145,7 +145,7 @@ async def test_review_notice_on_whatsapp_cannot_approve_a_future_student_order()
         assert prompt["channel"] == "whatsapp" and quote["quote_id"] in prompt["text"]
         assert not world.data["holds"] and not world.data["orders"]
         world.event("message.received", worker.only_lead, thread_id=prompt["thread_id"], channel="whatsapp",
-                    message=dict(message_id="buy", text="Evet", in_reply_to=prompt["message_id"]))
+                    message=dict(message_id="buy", text="Evet", direction="inbound", sender="synthetic_customer_ai", in_reply_to=prompt["message_id"]))
         await worker.sweep()
         order, = world.data["orders"].values()
         assert order["state"] == "pending_approval"
@@ -155,7 +155,8 @@ def test_whatsapp_confirmation_must_reference_the_same_channel_and_thread():
     prompt = {"message_id": "quote_msg", "channel": "whatsapp", "thread_id": "thread"}
     yes = {"event_id": "event", "event_type": "message.received", "sequence": 5,
            "channel": "whatsapp", "thread_id": "thread",
-           "message": {"message_id": "yes", "text": "Evet", "sender": "synthetic_customer_ai", "in_reply_to": "quote_msg"}}
+           "message": {"message_id": "yes", "text": "Evet", "sender": "synthetic_customer_ai",
+                       "direction": "inbound", "in_reply_to": "quote_msg"}}
     assert current_customer_answer([yes], "yes", prompt)
     assert not current_customer_answer([{**yes, "channel": "email"}], "yes", prompt)
     assert not current_customer_answer([{**yes, "thread_id": "other"}], "yes", prompt)
@@ -242,7 +243,7 @@ async def test_quantity_change_in_an_email_needs_a_new_quote_and_a_fresh_yes():
         assert latest["quantity"] == 3 and not world.data["holds"] and not world.data["orders"]
         prompt = next(m for m in world.data["messages"].values() if latest["quote_id"] in m["text"])
         world.event("message.received", journey.lead_id, channel="email", thread_id=prompt["thread_id"],
-                    message=dict(message_id="yes_to_group", text="Yes", in_reply_to=prompt["message_id"]))
+                    message=dict(message_id="yes_to_group", text="Yes", direction="inbound", sender="synthetic_customer_ai", in_reply_to=prompt["message_id"]))
         await journey.run()
         order, = world.data["orders"].values()
         assert order["quantity"] == 3 and order["quote_id"] == latest["quote_id"]

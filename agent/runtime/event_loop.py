@@ -1,9 +1,12 @@
+from datetime import datetime, timedelta
+
 from agent.core.acceptance import opt_out
 
 KNOWN = {"simulation.started", "simulation.turn", "simulation.completed", "message.queued",
          "message.delivered", "message.received", "message.failed", "quote.created", "ticket_hold.created",
          "ticket_hold.expired", "order.confirmed_mock", "order.cancelled", "lead.updated", "persona.selected",
-         "customer.approval_recorded", "eligibility.approved", "eligibility.rejected", "matchmaking.approved", "matchmaking.rejected"}
+         "eligibility.approved", "eligibility.rejected", "matchmaking.approved", "matchmaking.rejected",
+         "customer.approval_recorded", "consent.revoked"}
 
 
 async def collect(api):
@@ -27,28 +30,61 @@ async def _drain(api):
         cursor = next_cursor
 
 
+def unusable_message(event):
+    # Keep an ordering barrier, so an older "yes" cannot become current again.
+    # If a withdrawal is readable but its routing conflicts, close all channels.
+    stop = False
+    for item in (event, event.get("payload")):
+        if isinstance(item, dict):
+            for candidate in (item, item.get("message")):
+                if isinstance(candidate, dict) and isinstance(candidate.get("text"), str):
+                    stop = stop or bool(opt_out(candidate["text"], "all"))
+    return {**event, "invalid_message": True, "unrouted_withdrawal": stop, "payload": {}, "message": {},
+            "message_id": None, "thread_id": None, "channel": None}
+
+
 def message_event(event):
-    """Expose hosted message routing fields while preserving the original event envelope."""
-    payload = event.get("payload")
-    if not event["event_type"].startswith("message.") or not isinstance(payload, dict):
+    payload = event.get("payload") or {}
+    if not event["event_type"].startswith("message."):
         return event
-    fields = {k: payload[k] for k in ("channel", "thread_id", "message_id", "in_reply_to", "status", "sender")
+    if not isinstance(payload, dict):
+        return unusable_message(event)
+    fields = {k: payload[k] for k in ("message_id", "channel", "thread_id", "in_reply_to", "sender", "direction")
               if k in payload}
-    if "message" not in event and "message" not in payload and "direction" in payload:
-        fields["message"] = payload
-    return {**fields, **event}
+    for key in ("sender", "direction"):
+        if key in fields and event.get(key) is not None and event[key] != fields[key]:
+            fields[key] = "conflicting"
+    if any(event.get(k) is not None and event[k] != fields[k]
+           for k in ("message_id", "channel", "thread_id", "in_reply_to") if k in fields):
+        return unusable_message(event)
+    if event["event_type"] == "message.received" and not event.get("message"):
+        if payload.get("message"):
+            fields["message"] = payload["message"]
+        elif payload.get("message_id") and "text" in payload:
+            fields["message"] = payload
+    result = {**event, **fields}
+    msg = result.get("message")
+    if result["event_type"] == "message.received" and msg is not None and (
+            not isinstance(msg, dict) or not isinstance(msg.get("text"), str) or not msg["text"].strip()
+            or any(msg.get(k) is not None and result.get(k) is not None and msg[k] != result[k]
+                   for k in ("lead_id", "message_id", "channel", "thread_id", "in_reply_to"))):
+        return unusable_message(event)
+    return result
 
 
 def inbound(event):
     msg = event.get("message") or event.get("payload", {}).get("message", {})
-    if event.get("event_type") == "message.received" and msg.get("direction", "inbound") == "inbound":
+    if isinstance(msg, dict) and event.get("event_type") == "message.received" and msg.get("direction", "inbound") == "inbound":
         return msg
     return {}
 
 
 def customer_inbound(event):
     msg = inbound(event)
-    if msg and all(role in (None, "synthetic_customer_ai") for role in (msg.get("sender"), event.get("sender"))):
+    roles = [s for s in (msg.get("sender"), event.get("sender")) if s is not None]
+    directions = [d for d in (msg.get("direction"), event.get("direction")) if d is not None]
+    if (msg and roles and directions and all(role == "synthetic_customer_ai" for role in roles)
+            and all(direction == "inbound" for direction in directions)):
         return msg
     return {}
 
@@ -79,9 +115,11 @@ def current_customer_answer(history, message_id, prompt=None):
     """A positive answer must still be the latest unambiguous customer input across channels."""
     if not message_id:
         return False
-    replies = [(event, msg) for event in history if (msg := customer_inbound(event))]
+    # An unverified received event can revoke confidence in older evidence, but
+    # can never establish consent. Keep it when checking ordering and duplicates.
+    replies = [(event, inbound(event)) for event in history if event.get("event_type") == "message.received"]
     selected = [(e, m) for e, m in replies if m.get("message_id") == message_id]
-    if not selected:
+    if not selected or not all(customer_inbound(e) for e, _ in selected):
         return False
     event, answer = selected[-1]
     if (any(m != answer or any(e.get(k) != event.get(k) for k in ("channel", "thread_id", "in_reply_to"))
@@ -122,9 +160,30 @@ def current_customer_answer(history, message_id, prompt=None):
                for e, m in replies)
 
 
+def recent_customer_reply(history, message_id, now):
+    times = [e.get("occurred_at") for e in history if customer_inbound(e).get("message_id") == message_id]
+    try:
+        return bool(times) and all(timedelta(0) <= now - datetime.fromisoformat(at) < timedelta(days=1)
+                                   for at in times)
+    except (TypeError, ValueError, OverflowError):
+        return False
+
+
 def suppressions(history):
     blocked = set()
     for e in history:
+        if e.get("unrouted_withdrawal"):
+            blocked.add("all")
+            continue
+        if e.get("event_type") == "consent.revoked":
+            payload = e.get("payload")
+            fields = (e, payload) if isinstance(payload, dict) else (e,)
+            scopes = [item[key] for item in fields for key in ("channel", "scope") if key in item]
+            if scopes and all(ch == scopes[0] and ch in ("voice", "email", "whatsapp") for ch in scopes):
+                blocked.add(scopes[0])
+            else:
+                blocked.add("all")
+            continue
         msg = inbound(e)
         if msg:
             scope = opt_out(msg.get("text", ""), e.get("channel") or msg.get("channel") or "all")

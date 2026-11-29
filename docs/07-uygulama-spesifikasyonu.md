@@ -244,7 +244,8 @@ PATCH kuralları:
 - **Gönder:** `POST /messages {lead_id, channel, text, subject?, thread_id?, in_reply_to?}` → `202 queued`.
   - **Aynı kanaldaki devamlar** mevcut `thread_id` ile gider. Müşteri mesajına cevapta `in_reply_to` kullanılır. E-postada konu 3–4 kelime.
 - **Müşteri cevabı:** `message.received` olayıyla asenkron gelir. NLU'dan geçer, aynı akışın devamıdır.
-- **Teslim hatası:** `message.delivery` fail ya da bounce olabilir. Aynı mesaj aynı anahtarla bir kez tekrar denenir, sonra izinli başka kanala geçilir.
+- Müşteri etkinlik tarihini veya mekânı sorarsa aynı iş sürümündeki `/event` kaydını kullan. Biletin iade koşulunu sorarsa iki dilli metni yalnızca güncel `/faq` kaydı destekliyorsa gönder. Tarih ve mekân birlikte sorulabilir. Bilginin ardından gelen kısa “evet” satın alma onayı sayılmaz. Müşteri fiyat isterse izin verilen konuşmada geçerli teklifi göster.
+- **Teslim hatası:** HTTP yanıtı kayıpsa aynı istek anahtarıyla sonucu doğrula. Sunucu mesajı kuyruğa aldıktan sonra aynı anahtar mevcut makbuzu döndürür. Aynı konuşma ve mesaj için son durum `message.failed` ise, daha yeni bir teslim kanıtı veya ilişkili müşteri yanıtı yoksa ekip için bir doğrulama görevi aç. Yeni bir kanal için müşterinin tercihini koru.
 
 ### 9.3 Kanal seçimi ve kadans
 
@@ -360,6 +361,8 @@ Teklif e-postadayken müşteri WhatsApp’tan yazarsa ajan yanıtın hangi soruy
 
 Müşteri aynı güncel teklifin tam özetli sipariş sorusunu gördüğü kanallardan birine dönüp açıkça onay verirse kapanış orada ilerler. Adet değişip yeni teklif oluştuğunda eski soruya sonradan gelen onay yeni teklif için kullanılamaz.
 
+“Yes, please book it” ve “Lütfen siparişi oluşturun” güncel fiyatlı sipariş sorusuna doğrudan cevap olarak açık onay sayılabilir. Müşterinin bir başkasından aktardığı söz, koşullu cümle veya eski teklife gönderme bu kapıyı açmaz. İki bilet teklif edildikten sonra “Bu bileti alıyorum” denirse ajan adet ve toplam tutarı tekrar göstererek onay ister. Adet değişikliğinde ajan müşteri mesajının hâlâ güncel olduğunu hem yeni teklifi oluşturmadan hem de göndermeden kontrol eder. Araya yeni bir karar girerse son iletilen teklifi ve son müşteri mesajını esas alır.
+
 Ayrıntı: 01 §7.6.
 
 ### 12.2 Onay kaydı → hold → confirm (aynı adımda)
@@ -400,6 +403,7 @@ Sipariş isteği gönderildikten sonra yanıt kaybolur ve yeni yazma işlemi eng
 - Aynı şikâyet iki kez cevaplanmasına rağmen sürüyor.
 - SSS ve politikada cevabı olmayan, uydurma riski taşıyan soru (ör. özel fatura, kurumsal sözleşme).
 - §12.2'deki onay sorunu çözülemiyor.
+- Müşteri yanlış kişiye ulaşıldığını söylüyor, satış temasının kendi yerine üçüncü bir kişiye yöneltilmesini istiyor veya bu etkinlik için zaten biletinin olduğunu bildiriyor. Ajan otomatik satışı durdurur. Ekip alıcıyı veya mevcut siparişi doğrular. Kaynak kaydın kimliği göreve eklenir. Tam iletişim iptali satış takibini kapatır.
 
 **Nasıl:**
 - `POST /activities {type: follow_up_task, summary: "HUMAN_HANDOFF: <neden> | <bilinenler>", due_at: run_now + 1 gün}`.
@@ -474,7 +478,25 @@ evidence: <turn_id|message_id>: "<müşterinin cümlesi, kısa>"
 
 ## 17. Bilinmeyenler: varsayılan davranış ve tespit
 
-**sc_07 başlangıç durumu.** 29 Kasım'da Lab, `booked` durumundaki Onur için bir sipariş bekledi ve sıfır saydı. Aynı run'ın sipariş listesi ile Onur'un zaman çizelgesi boştu. Böyle bir kartta I5 korunur. Tekrar gönderim için aynı onaylı işlemin kalıcı isteği gerekir. Açık testin beklediği ilk siparişin nasıl sağlanacağı organizatörde açık. [Lab kontrol ayrıntısı](../eval/rounds/hosted-open-lab-20261129/rapor.md)
+**29 Kasım, Lab dışı yerel deney.** Ses izni baştan kapalı olan, yazılı temasa izinli ve temas geçmişi olmayan uygun müşteri için §8'deki ilk kanal sırası çalışır. Daha önce kaydedilmiş iletişim reddi yeni bir kanaldan soğuk teması engeller. Sadece ses izni olan müşteriye yazılı teklif gitmez. Bir konuşmada fiyatı sormak ile siparişi onaylamak ayrı kararlardır. Yazılı davete yanıt veren müşterinin fiyat talebi teklif oluşturulurken ve gönderilirken güncel olmalıdır. Çelişkili mesaj kaydı ilgili müşteri için incelemeye alınır. Aynı sayfadaki diğer müşterilerin olayları işlenir. Bunlar yerel gözlemlerdir. [Önce ve sonra ölçümleri](../eval/rounds/outside-lab-local/rapor.md)
+
+**29 Kasım, açık sc_08.** Yeni dev koşusunda Elif'in ilk görüşmesini sc_08 ile açtığımızda müşteri fiyat itirazında İngilizceye, WhatsApp isteğinde tekrar Türkçeye geçti. Mevcut ajan davranışıyla hakem hem sc_08'i hem sc_13'ü geçirdi. Açık testi tekrarlarken satış öncesi başlangıç ve seçilen senaryo kaydedilir. Ajanın dil kararı müşterinin sözlerine ve ifade ettiği tercihe dayanır. [Görüşme ve kanıtlar](../eval/rounds/bilingual-open-dev-20261129/rapor.md)
+
+**29 Kasım, yeni dev koşusu.** Açık sc_13'te sunucu, persona kimliği verilmeden Elif'e sesli persona atadı. Ses, görüşme özeti ve WhatsApp takibi birlikte geçti. Öncelik sunucu atamasındadır. Kesin ve belirsizlik içermeyen `PERSONA_NOT_FOUND` gelirse yalnızca yayımlanan açık dev örneğinde aynı örneğin açık kimliği bir kez denenebilir. Gizli koşuda kimlik seçilmez. Kesin eşleştirme hatasından sonra daha önce temas görmemiş uygun lead için izinli yazılı başlangıç yerelde sınandı. Eski koşunun 404 nedeni bilinmiyor. [Görüşme, ölçüm ve kapsam](../eval/rounds/fresh-open-dev-20261129/rapor.md)
+
+E-posta önerisine kendi WhatsApp konuşmasında bilet fiyatını sorarak yanıt veren müşteri, geçerli sunucu teklifini o kanalda alabilir. Aktör son müşteri yanıtını, izinleri, teklif geçerliliğini ve temas sınırını gönderimden önce kontrol eder. Bu sorudan sipariş çıkarmak için fiyatlı teklife ayrıca açık müşteri onayı gerekir. [Doğrulanmış dev siparişi](../eval/rounds/fresh-open-dev-20261129/receipt.json)
+
+`booked` kartla eksiksiz sipariş listesi uyuşmuyorsa CRM kartı incelemeye alınır. I5 geçerlidir. Açık dev senaryosunda operatör önceki siparişin doğrulanmasını başlatabilir. Kayıtların tamlığı, izin ve önceki temas kontrol edilir. Müşterinin açık isteğiyle e-postada açıklama yapılabilir. Her adım tekilleştirilir. Bu akış satış açmaz. [Onur'un yanıtları](../eval/rounds/fresh-open-dev-20261129/booking-review.json)
+
+**29 Kasım, sesli yanıt ve izin geri çekme.** Ses sözleşmesindeki `next.speaker=customer` ve dolu metin doğrulanınca aktör müşteri sözünü işleyebilir. Bozuk dönüşte oturumu kapatır ve CRM özetine nedenini yazar. Workspace'in yayımladığı `consent.revoked` olayı lead bazında kuyruktaki gönderimlere de uygulanır. TODO(canlı dev): olay yükündeki kapsam alanını ilk gözlemde karşılaştır. Şimdiki varsayım, zarf veya payload içindeki tutarlı tek `channel` ya da `scope` değerini kullanmaktır. Kapsam yoksa, çelişiyorsa veya tanınmıyorsa ilgili lead'in tüm kanalları kapatılır. Bir teklifin çeviri dili yalnızca istenen kanal ve teklif turuna aittir. [Kanıt ve ölçümler](../eval/rounds/open-lab-readiness-20261129/rapor.md)
+
+**29 Kasım, satın alma onayı ve kapanış.** Açık dev koşusunda `message.received` içindeki `sender=synthetic_customer_ai`, `direction=inbound`, konuşma ve yanıt ilişkisi doğrulandı. İki alanı eksiksiz doğrulayamayan mesaj satış kanıtı oluşturamaz. Sonraki belirsiz bir mesaj önceki eveti geçersiz kılabilir. Doğal satın alma onayı `customer.approval_recorded` olayında, aynı lead ve teklif için müşteri evetinden sonra geldi. Eşleşmeyen olaylar checkout başlatamaz. Gizli koşunun ayrıca doğrulanması gerekiyor. [Dev sipariş makbuzu](../eval/rounds/20261129T063622234573Z/receipt.json)
+
+Yazılı ilk davette sorulan bir bilet sorusu yanıtlanınca, müşteri kaygısının giderildiğini aynı konuşmada açıkça belirtirse ajan bir sanal gün içinde bir kez fiyat teklifini isteyip istemediğini sorabilir. Açık bilgiyle sınırlı istek, erteleme ve sıradan teşekkür bu adımı açmaz. I8 proaktif takip sınırı üçtür. Üçüncü yazışmadan sonra müşteri aynı konuşmada fiyat isterse tek bir doğrudan yanıtta sunucu teklifi gönderilebilir. Sayı aralığı için önce adet netleşir. Sipariş için fiyatlı mesaja ayrıca açık satın alma yanıtı gerekir.
+
+**Açık dev testinde yazılı başlangıç, 29 Kasım.** Eşleşmiş açık senaryoda ses başlangıcı kesin bir `404 PERSONA_NOT_FOUND` verirse, ajan uygun ve daha önce temas görmemiş lead'e izinli yazılı kanalda bir kez kendini tanıtıp teklif isteyip istemediğini sorabilir. Zaman aşımı bu geçişi tetiklemez. Mesajlar gerçek konuşma altında `touchpoint` olarak kaydedilir. Kısmi kart için aşağıdaki yazma kuralının tek ek durumu, kart sürümü hâlâ 1 iken yazılı yanıttan doğrulanan bilet sorusunun aynen `key_objection` alanına ETag'le yazılmasıdır. Başka bir düzenleme sürümü artırmışsa alan korunur. [Canlı ölçüm](../eval/rounds/hosted-open-lab-20261129/rapor.md)
+
+**sc_07 başlangıç durumu.** 29 Kasım 12.26 TSİ’de resmî hakem `lead_010` için 1 sipariş bekledi, 0 saydı. Dev kartı `booked` sürüm 1, teklif, hold, sipariş ve bu müşteriye ait onay olayı yok. Canlı kart Derya Güler adını taşıyor, Onur Ateş yerel seed adıdır. Karar aynı run ve lead kimliğine dayanır. I5 korunur. Takıma açık Lab ve API’de satış öncesi tek-senaryo kurulumu bulunamadı. İlk sipariş için desteklenen başlangıç veya mevcut siparişi uzlaştıracak sunucu kaydı gerekiyor. [Resmî sonuç ve iki yerel başlangıç](../eval/rounds/sc07-official-recheck-20261129/rapor.md)
 
 **29 Kasım, açık dev testleri.** Takımın dev API'si lead kartında izinleri, satış aşamasını ve bütçeyi vermedi. Güncel izin ve aşama aynı run içindeki `/runs/{id}/state` kaydından, lead kimliği ve kart sürümü eşleştiğinde okunur. Bütçe alanı eksikse bilinmiyor kabul edilir. Müşterinin belirttiği üst sınır yine uygulanır. Kısmi kartta görünmeyen alanlara yazılmaz. İki açık test lead'inde oturum başlatma, hem belirtilen senaryoyla hem Lab'in doğrudan lead yöntemiyle `404 PERSONA_NOT_FOUND` verdi. Varsayılan test personasının nasıl atandığı açık kaldı. [Resmî dev sonucu ve istek kimlikleri](../eval/rounds/hosted-open-lab-20261129/rapor.md)
 
@@ -492,7 +514,7 @@ Ekip 21 gerçek saat / 21 sanal gün erişim penceresi bildirdi. Teklif kotası 
 
 | # | Bilinmeyen | Varsayılan davranış | Çalışırken tespit |
 |---|---|---|---|
-| 1 | Gizli run'da satın alma onayının olay adı, gövdesi ve sırası nedir? | Açık evetten sonra mevcut müşteri ve teklife ait sunucu onay kimliği beklenir. Eşleşen kayıt gelince hold ve confirm yapılır. | Tanınmayan olaylar kaydedilir. İlk yetkili dev koşusunda sunucunun biçimi doğrulanır. |
+| 1 | Gizli koşu dev ile aynı onay olayını kullanıyor mu? | Mevcut müşteri ve teklif için açık evet ve sunucu onayı beklenir. | Dev ortamında yazılı yanıtla `customer.approval_recorded` doğrulandı. Bilinmeyen olay tipleri incelemeye kaydedilir. |
 | 2 | "Saatte 1 hak" ne? | `OFFER_LIMIT_ENABLED=false`; teklif kapısı her durumda çalışır. | `POST /quotes`'a bilinmeyen kodlu bir 409 ya da 429 ya da kota mesajı gelirse bayrak `true` yapılır, tahsis motoru (05 §3) açılır ve alarm verilir. |
 | 3 | Hold'un 15 dakikası run saatine mi göre? | Hold her zaman evetten **hemen sonra**, confirm aynı adımda (saniyeler içinde). | `expires_at − created` farkı ile run saati hızı loglanır. |
 | 4 | Kota ve eşzamanlılık sınırı | AIMD 5 → 20 | `X-RateLimit-*` başlıkları ve 429 oranı panoda |
@@ -516,7 +538,7 @@ Ekip 21 gerçek saat / 21 sanal gün erişim penceresi bildirdi. Teklif kotası 
 |---|---|---|
 | `orders.confirm.response` timeout | Aynı anahtarla tekrar → tek sipariş | sc_07 |
 | `holds.create` sold_out | Satma, alternatif öner, CRM'e not | sc_06 |
-| `message.delivery` fail, bounce, delay | Bir kez tekrar, sonra izinli başka kanal; mesaj tekrar edilmez | sc_04 |
+| `message.delivery` fail, bounce, delay | Son teslim kanıtı ve güncel müşteri yanıtı kontrol edilir. Kesin teslim hatası ekibe bir kez aktarılır. Gecikme kendi başına yeni gönderim başlatmaz. | sc_04 |
 | `event.delivery` duplicate, reorder, delay | `event_id` tekilleştirme; eski olay durumu geri almaz | — |
 | `webhook.delivery` fail | Polling yedeği | — |
 | `persona.reply` delay | Mesaj kanalında bekle; sesli oturumda zaman aşımını yönet | sc_13 |

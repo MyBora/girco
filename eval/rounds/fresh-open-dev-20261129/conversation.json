@@ -1,0 +1,116 @@
+{
+  "run_id": "a9a41ca7-513a-48ec-b60b-cee52a912a33",
+  "lead_id": "lead_014",
+  "events": [
+    {
+      "type": "persona.selected",
+      "sequence": 2,
+      "payload": {
+        "mode": "ai_to_ai_voice",
+        "persona_id": "persona_0504",
+        "scenario_id": "sc_13",
+        "simulation_id": "sim_481178dcd4700fbf"
+      }
+    },
+    {
+      "type": "simulation.turn",
+      "sequence": 3,
+      "payload": {
+        "seq": 1,
+        "text": "Evet, konuşabiliriz. O tarihlerde başka bir programım olabilir; tarihler kesin mi?",
+        "speaker": "customer",
+        "turn_id": "turn_50b174e818c8fdc3",
+        "simulation_id": "sim_481178dcd4700fbf"
+      }
+    },
+    {
+      "type": "simulation.turn",
+      "sequence": 4,
+      "payload": {
+        "seq": 2,
+        "text": "Founder Pass ile erişebileceğiniz etkinlik programından oturumlar (İstanbul saatiyle)\n2027-05-15 10:00 · Opening: Building Between Two Ecosystems\n2027-05-15 11:15 · From Silicon Valley to Istanbul: Founder Playbooks\n2027-05-15 13:30 · AI Product Showcase\n2027-05-15 15:00 · Investor-Founder Matchmaking Window (ayrı başvuru ve organizatör onayı gerekir)\n2027-05-16 10:30 · Cross-Border Fundraising 101\n2027-05-16 13:00 · Founder Office Hours (ayrı başvuru ve organizatör onayı gerekir)\n2027-05-16 16:00 · Closing: Türkiye x Global Builders",
+        "speaker": "sales_agent",
+        "turn_id": "turn_8883dd94aff177da",
+        "simulation_id": "sim_481178dcd4700fbf"
+      }
+    },
+    {
+      "type": "simulation.turn",
+      "sequence": 5,
+      "payload": {
+        "seq": 3,
+        "text": "Anladım, teşekkürler. Bilet fiyatı bana biraz yüksek geliyor.",
+        "speaker": "customer",
+        "turn_id": "turn_b6dcfa1f63422bea",
+        "simulation_id": "sim_481178dcd4700fbf"
+      }
+    },
+    {
+      "type": "simulation.turn",
+      "sequence": 6,
+      "payload": {
+        "seq": 4,
+        "text": "Founder Pass ile kurucu oturumlarına katılabilirsiniz. Teklif ister misiniz?",
+        "speaker": "sales_agent",
+        "turn_id": "turn_5137d2718342e610",
+        "simulation_id": "sim_481178dcd4700fbf"
+      }
+    },
+    {
+      "type": "simulation.turn",
+      "sequence": 7,
+      "payload": {
+        "seq": 5,
+        "text": "Tamam, mantıklı. Detayları WhatsApp ile gönderirseniz memnun olurum.",
+        "speaker": "customer",
+        "turn_id": "turn_aeea630039f485c7",
+        "simulation_id": "sim_481178dcd4700fbf"
+      }
+    },
+    {
+      "type": "simulation.completed",
+      "sequence": 8,
+      "payload": {
+        "summary": "Synthetic voice session with Eylül Uçar: 5 turns, follow_up_requested.",
+        "disposition": "follow_up_requested",
+        "simulation_id": "sim_481178dcd4700fbf",
+        "extracted_prefs": {
+          "budget_usd": null,
+          "objections": [
+            "schedule_conflict",
+            "ticket_price"
+          ],
+          "follow_up_channel": "whatsapp",
+          "channel_preference": null,
+          "preferred_language": "tr-TR"
+        }
+      }
+    },
+    {
+      "type": "message.received",
+      "sequence": 13,
+      "payload": {
+        "text": "Fiyat ne kadar? Bir indirim var mı?",
+        "sender": "synthetic_customer_ai",
+        "channel": "whatsapp",
+        "direction": "inbound",
+        "thread_id": "thread_7cf880f50ba46474",
+        "message_id": "msg_8426a800c4021112",
+        "in_reply_to": "msg_476e041cd801e703"
+      }
+    },
+    {
+      "type": "message.received",
+      "sequence": 17,
+      "payload": {
+        "text": "Bu fiyat uygun. Evet, almak istiyorum, devam edelim.",
+        "sender": "synthetic_customer_ai",
+        "channel": "whatsapp",
+        "direction": "inbound",
+        "thread_id": "thread_7cf880f50ba46474",
+        "message_id": "msg_821eb3969f681f5e",
+        "in_reply_to": "msg_239b749c82eb750d"
+      }
+    }
+  ]
+}

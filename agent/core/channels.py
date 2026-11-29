@@ -3,6 +3,7 @@ from functools import cache
 import yaml
 
 from agent.config import ROOT
+from agent.core.event_facts import event_answer
 from agent.core.models import Quote
 from agent.core.offers import TICKET_NAMES
 
@@ -26,12 +27,31 @@ def offer_channel(state):
     return "email" if state.get("wa") else state.get("offer_channel", "whatsapp")
 
 
-def journey_message(act, state, quote=None, *, agenda=(), business_version=None):
+def message_language(act, state):
+    if act == "program" and state.get("program_language"):
+        return state["program_language"]
+    if act in {"travel", "matching", "event_info"} and state.get("pending_fact"):
+        return state["pending_fact"]["language"]
+    request = state.get("quote_translation") or {}
+    if (act in {"offer", "clarify"} and request.get("language") and request.get("round") == state.get("round")
+            and request.get("channel") == state.get("closing_channel", "email")):
+        return request["language"]
+    return state["language"]
+
+
+def journey_message(act, state, quote=None, *, agenda=(), business_version=None, event_facts=None):
     version = state.get("copy_version", 1)
-    language = (state.get("program_language") or state["language"]) if act == "program" else state["language"]
-    if act in {"travel", "matching"} and state.get("pending_fact"):
-        language = state["pending_fact"]["language"]
+    language = message_language(act, state)
     discussed = state.get("discussed", ())
+    if act == "event_info":
+        question = state.get("pending_fact") or state.get("next_turn") or {}
+        catalog = templates("en" if language.startswith("en") else "tr")
+        return event_answer(question.get("text", ""), catalog["event_facts"], event_facts, business_version)
+    if act == "written_intro":
+        catalog = templates("en" if language.startswith("en") else "tr")
+        return catalog["written_intro"] + " " + catalog["written_question"][state["tier"]]
+    if act == "quote_invite":
+        return templates("en" if language.startswith("en") else "tr")["quote_after_travel"].format(ticket=TICKET_NAMES[state["tier"]])
     if act == "fit" and state.get("travel_offer_turn") and state["travel_offer_turn"] == state["turns"] + 1:
         return templates("en" if language.startswith("en") else "tr")["quote_after_travel"].format(
             ticket=TICKET_NAMES[state["tier"]])

@@ -2,9 +2,9 @@
 import json
 import sqlite3
 from pathlib import Path
-from agent.core.acceptance import opt_out
+from agent.core.acceptance import asks_ticket_price, opt_out
 from agent.core.privacy import redact_fields
-from agent.runtime.event_loop import message_event, suppressions
+from agent.runtime.event_loop import customer_inbound, message_event, suppressions
 
 
 class Store:
@@ -27,6 +27,7 @@ class Store:
                 seen INTEGER NOT NULL, PRIMARY KEY(run,lead));
             CREATE TABLE IF NOT EXISTS dnc(run TEXT, lead TEXT, channel TEXT, PRIMARY KEY(run,lead,channel));
             CREATE TABLE IF NOT EXISTS booked_leads(run TEXT, lead TEXT, PRIMARY KEY(run,lead));
+            CREATE TABLE IF NOT EXISTS booking_discrepancies(run TEXT, lead TEXT, PRIMARY KEY(run,lead));
             CREATE TABLE IF NOT EXISTS crm_runs(run TEXT PRIMARY KEY, environment TEXT, clock TEXT);
             CREATE TABLE IF NOT EXISTS crm_profiles(run TEXT, lead TEXT, initial_stage TEXT, data TEXT,
                 PRIMARY KEY(run,lead));
@@ -39,19 +40,39 @@ class Store:
             CREATE INDEX IF NOT EXISTS travel_cohort ON travel_trials(run,tier,language,turn_no);
         """)
         # Reapply expanded opt-out recognition to saved evidence. Existing blocks are additive.
-        if self.db.execute("PRAGMA user_version").fetchone()[0] < 3:
+        if self.db.execute("PRAGMA user_version").fetchone()[0] < 8:
             with self.db:
-                for run, lid, raw in self.db.execute("SELECT run,lead,data FROM events WHERE kind='message.received'"):
-                    self._suppress(run, lid, suppressions([json.loads(raw)]))
+                for run, lid, raw in self.db.execute("""SELECT run,lead,data FROM events WHERE lead IS NOT NULL
+                        AND kind IN ('message.received','consent.revoked')"""):
+                    self._suppress(run, lid, suppressions([message_event(json.loads(raw))]))
                 for run, lid, raw in self.db.execute("SELECT run,lead,data FROM leads_local"):
                     state = json.loads(raw)
                     self._suppress(run, lid, state.get("dnc", []))
                     turn = state.get("next_turn") or {}
-                    if turn.get("speaker") == "customer":
+                    if isinstance(turn, dict) and turn.get("speaker") == "customer" and isinstance(turn.get("text"), str):
                         scope = opt_out(turn.get("text", ""), "voice")
                         if scope:
                             self._suppress(run, lid, [scope])
-                self.db.execute("PRAGMA user_version=3")
+                    if state.get("terminal") == "email follow-up not requested":
+                        last = next((m for e in reversed(self.history(run, lid)) if (m := customer_inbound(e))), {})
+                        if asks_ticket_price(last.get("text", "")):
+                            self.db.execute("UPDATE worker_queue SET due=0,seen=-1 WHERE run=? AND lead=?", (run, lid))
+                    if (state.get("terminal") == "ineligible for this journey" and not state.get("turns")
+                            and not state.get("touches") and not state.get("session_id") and not state.get("handoff")
+                            and not self.suppressed(run, lid) and not self.booking_observed(run, lid)):
+                        profile = self.db.execute("SELECT data FROM crm_profiles WHERE run=? AND lead=?"
+                                                  " AND initial_stage NOT IN ('booked','not_interested')", (run, lid)).fetchone()
+                        if profile:
+                            lead = json.loads(profile[0])
+                            p = lead["permissions"]
+                            written = p["whatsapp"] or p["email"]
+                            skipped_channel = (not p["voice"] and written) or (p["voice"] and not written)
+                            if (lead["deal_stage"] not in {"booked", "not_interested"} and not p["opted_out_all"]
+                                    and skipped_channel and not self.history(run, lid)):
+                                state.update(stage="start", terminal=None)
+                                self.db.execute("UPDATE leads_local SET data=? WHERE run=? AND lead=?", (json.dumps(state), run, lid))
+                                self.db.execute("DELETE FROM worker_queue WHERE run=? AND lead=?", (run, lid))
+                self.db.execute("PRAGMA user_version=8")
 
     def state(self, run, lead):
         row = self.db.execute("SELECT data FROM leads_local WHERE run=? AND lead=?", (run, lead)).fetchone()
@@ -159,10 +180,15 @@ class Store:
                                   UNION ALL SELECT 1 FROM events WHERE run=? AND lead=?
                                   AND kind='order.confirmed_mock' LIMIT 1""", (run, lead, run, lead)).fetchone() is not None
 
-    def remember_bookings(self, run, orders):
+    def remember_bookings(self, run, orders, leads=()):
         with self.db:
             self.db.executemany("INSERT OR IGNORE INTO booked_leads VALUES(?,?)",
                                 ((run, row["lead_id"]) for row in orders if row.get("state") != "cancelled"))
+            for lead in leads:
+                if lead.deal_stage == "booked" and not self.booking_observed(run, lead.id):
+                    self.db.execute("INSERT OR IGNORE INTO booking_discrepancies VALUES(?,?)", (run, lead.id))
+                else:
+                    self.db.execute("DELETE FROM booking_discrepancies WHERE run=? AND lead=?", (run, lead.id))
 
     def crm_changes(self, run, after):
         return self.db.execute("SELECT lead,MAX(rowid) FROM events WHERE run=? AND kind='lead.updated' "
@@ -175,7 +201,7 @@ class Store:
         rows = self.db.execute("""
             SELECT lead, MAX(rowid) FROM events WHERE run=? AND kind IN
             ('message.received','message.delivered','message.failed','lead.updated','order.confirmed_mock','eligibility.approved',
-             'eligibility.rejected','matchmaking.approved','matchmaking.rejected')
+             'eligibility.rejected','matchmaking.approved','matchmaking.rejected','consent.revoked','customer.approval_recorded')
             GROUP BY lead""", (run,))
         return dict(rows)
 

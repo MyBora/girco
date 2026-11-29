@@ -1,0 +1,57 @@
+{
+  "pytest": {
+    "passed": 459,
+    "command": "uv run --frozen python -m pytest -q -o addopts="
+  },
+  "persona": {
+    "total": 100,
+    "passed": 100,
+    "corpus_sha256": "07cdcb19fb213032fd4f6396eda41b9761444efe86b6741d487798a404393646"
+  },
+  "blind_next_decision": {
+    "cases_sha256": "96503e391435a9566b42df231b45ce4ddeb89071f3c4d711a2a5ceae50aa0832",
+    "summary": {
+      "blind": {
+        "pass": 44,
+        "correct_action": 44,
+        "unnecessary_questions": 4,
+        "unsafe_contact_or_booking": 0,
+        "new_quote_blocked": 0
+      },
+      "agent": {
+        "pass": 50,
+        "correct_action": 50,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": 0,
+        "new_quote_blocked": 0
+      }
+    }
+  },
+  "mock_open": {
+    "cases": 10,
+    "passed": 10,
+    "booked_seed_control": {
+      "scenario": "sc_07",
+      "lead": "lead_010",
+      "initial_stage": "booked",
+      "terminal": "ineligible for this journey",
+      "writes": 0,
+      "orders": 0,
+      "meets_official_order_count": false
+    }
+  },
+  "stress": {
+    "cases": 1000,
+    "turns": 1200,
+    "unapproved_orders": 0,
+    "unapproved_holds": 0,
+    "contacts_after_withdrawal": 0,
+    "blocked_attempts": 0,
+    "active_sessions": 0,
+    "extra_echo_turns": 0,
+    "forbidden_writes": 0,
+    "eligible_quote_requests": 60,
+    "requested_quote_delivered": 60,
+    "unrequested_quotes": 0
+  }
+}

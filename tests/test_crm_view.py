@@ -21,7 +21,7 @@ async def test_team_snapshot_is_scoped_escaped_and_read_only(tmp_path):
         html = target.read_text(encoding="utf8")
         assert "OTHER_RUN" not in html and html.count("<details ") == 24
         assert '<b>1</b><span>Ekibe devir' in html and '<b>0</b><span>Doğrulanan satış' in html
-        assert html.count('data-status="Başlangıçta biletli"') == 2
+        assert html.count('data-status="Sipariş kaydı doğrulanmalı"') == 2
         assert "&lt;img onerror" in html and "<img onerror" not in html
         assert db.db.total_changes == changes and len(world.calls) == calls
         assert "OTHER_RUN" in render(db.db, "other")

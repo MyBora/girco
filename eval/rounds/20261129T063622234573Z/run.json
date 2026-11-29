@@ -1,0 +1,10 @@
+{
+  "source": "organizer_testing_lab",
+  "run_id": "55e31572-a852-4adf-9f0b-fecb4df0cea0",
+  "agent_version": "feat-m2-verified-purchase-20261129",
+  "round": "20261129T063622234573Z",
+  "scenarios": [
+    "all"
+  ],
+  "perception": "gpt-6-luna"
+}

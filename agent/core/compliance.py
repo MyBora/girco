@@ -23,6 +23,10 @@ class SupersededAnswer(Blocked):
     pass
 
 
+class SupersededQuantity(Blocked):
+    pass
+
+
 class TicketPreferenceChanged(Blocked):
     pass
 
@@ -61,6 +65,7 @@ class Context:
     dev_helper: bool = False
     expected_kind: str = "dev"
     agenda: list[dict] = field(default_factory=list)
+    event_facts: dict = field(default_factory=dict)
 
 
 def path_id(value):
@@ -77,7 +82,7 @@ def channel_allowed(ctx, channel):
 def can_start_journey(lead, dnc):
     p = lead.permissions
     # A previously recorded stop never initiates a new cold call on another channel.
-    return serves(lead) and not dnc and p.voice and not p.opted_out_all and (p.whatsapp or p.email)
+    return serves(lead) and not dnc and not p.opted_out_all and (p.voice or p.whatsapp or p.email)
 
 
 def eligibility_state(ctx):
@@ -90,13 +95,23 @@ def eligibility_state(ctx):
 
 
 OPEN_SCENARIOS = ("sc_01", "sc_02", "sc_03", "sc_04", "sc_05", "sc_06", "sc_07", "sc_08", "sc_13", "sc_14")
+# The sole explicit voice request published in the organizer's Developer Workspace.
+WORKSPACE_VOICE = {"lead_id": "lead_014", "persona_id": "persona_0001", "scenario_id": "sc_13", "mode": "ai_to_ai_voice"}
+BOOKING_CHECK = {
+    "tr": "Merhaba, etkinlik kaydınız biletli görünüyor fakat sipariş numaranızı bulamadım. Daha önce bu etkinlik için bir bilet onayı aldınız mı?",
+    "en": "Hello, your event registration shows a booking, but I couldn't find the order number. Have you already received a ticket confirmation for this event?",
+}
+BOOKING_EMAIL = {
+    "tr": ("Bilet kaydınız hakkında", "Etkinliğin kayıt kartında biletiniz onaylı görünüyor. Sipariş listesinde adınıza eşleşen bir numara bulamadım. Daha önce bilet aldıysanız etkinlik sipariş numaranızı paylaşır mısınız? Hiç bilet almadıysanız bunu belirtmeniz yeterli."),
+    "en": ("About your ticket registration", "The event registration shows a booking, but I couldn't match it to an order in your name. If you already bought a ticket, could you share the event order number? If you have never purchased a ticket, please let me know."),
+}
 
 
 def authorize_evaluation(kind, scenario):
     require(kind == "dev" and (scenario is None or scenario in OPEN_SCENARIOS), "Invalid dev evaluation")
 
 
-def authorize(action, body, ctx, *, replay_confirm=False):
+def authorize(action, body, ctx, *, replay_confirm=False, requested_price_reply=False):
     s = ctx.state
     lead = ctx.lead
     require(ctx.run_kind == ctx.expected_kind and ctx.run_kind in {"dev", "hidden"}, "Active run changed")
@@ -113,6 +128,20 @@ def authorize(action, body, ctx, *, replay_confirm=False):
     if action == "release":
         require(s.get("hold_id") and not body, "Invalid release")
         return
+    if action in {"booking_check", "booking_email"}:
+        lang = "en" if lead.preferred_language.startswith("en") else "tr"
+        channel = "whatsapp" if action == "booking_check" else "email"
+        expected = {"lead_id": lead.id, "channel": channel, "text": BOOKING_CHECK[lang]}
+        if channel == "email":
+            expected["subject"], expected["text"] = BOOKING_EMAIL[lang]
+        require(ctx.run_kind == "dev" and s.get("open_scenario") in OPEN_SCENARIOS and s.get("booking_discrepancy")
+                and lead.deal_stage == "booked" and not s.get("booking_observed") and not s.get("dnc")
+                and channel_allowed(ctx, channel) and body == expected,
+                "Booking check requires an unresolved, permitted open dev record")
+        return
+    if action == "start" and "persona_id" in body:
+        require(ctx.run_kind == "dev" and body == WORKSPACE_VOICE and s.get("open_scenario") == body["scenario_id"],
+                "Persona override outside published open dev fixture")
     if action in {"activity", "patch"}:
         if action == "patch":
             limits = {"notes": 4000, "next_action": 500, "key_objection": 500, "deal_stage": 32}
@@ -141,7 +170,9 @@ def authorize(action, body, ctx, *, replay_confirm=False):
     if channel is not None:
         require(channel_allowed(ctx, channel), "Channel suppressed")
     if action == "message":
-        require(channel in {"whatsapp", "email"} and s["touches"] < 3, "Follow-up limit or channel")
+        requested_fourth = (requested_price_reply and s.get("act") == "offer" and s["touches"] == 3
+                            and body.get("in_reply_to") and not s.get("asked_quote"))
+        require(channel in {"whatsapp", "email"} and (s["touches"] < 3 or requested_fourth), "Follow-up limit or channel")
         require(isinstance(body.get("text"), str) and 0 < len(body["text"]) <= 4000, "Invalid message length")
         require(body.get("thread_id") == s.get("threads", {}).get(channel), "Unverified conversation thread")
         if "in_reply_to" in body:
@@ -151,10 +182,22 @@ def authorize(action, body, ctx, *, replay_confirm=False):
             name = TICKET_NAMES[s.get("tier", "pass_founder")]
             require(channel == "email" and body["subject"] in {"Your Istanbul event quote", "İstanbul etkinliği teklifiniz",
                     "Istanbul event program", "İstanbul etkinlik programı", "Community Pass",
-                    name + " application", name + " başvurunuz"}, "Unverified subject")
+                    name + " application", name + " başvurunuz", "Global Connect İstanbul", "Global Connect Istanbul"}, "Unverified subject")
     if action in {"turn", "message"}:
         act = s.get("act")
-        if act in {"student_requested", "student_documents", "student_rejected", "investor_requested", "investor_rejected",
+        if act == "written_intro":
+            unassigned_voice = (s.get("voice_failure") == "PERSONA_NOT_FOUND"
+                                and (ctx.run_kind == "hidden" or s.get("open_scenario")))
+            require(action == "message" and s["stage"] == "written_intro"
+                    and (not lead.permissions.voice or unassigned_voice)
+                    and not s.get("session_id") and not s.get("dnc") and s["touches"] == 0
+                    and channel == s.get("intro_channel"), "Unexpected written first contact")
+        elif act == "quote_invite":
+            require(action == "message" and s["stage"] == "invite_after_answer" and s.get("intro_fact")
+                    and not s.get("quote_invitation") and not ctx.quote and not s.get("open_issue")
+                    and channel == s.get("intro_channel") and body.get("in_reply_to") == s.get("resolved_source")
+                    and s.get("resolved_source"), "Unexpected invitation after factual answer")
+        elif act in {"student_requested", "student_documents", "student_rejected", "investor_requested", "investor_rejected",
                    "student_requested_here", "student_documents_here", "investor_requested_here"}:
             allowed = {"rejected"} if act.endswith("_rejected") else {"requested", "approved"}
             require(action == "message" and lead.interested_tier == "pass_" + act.split("_")[0],
@@ -172,10 +215,10 @@ def authorize(action, body, ctx, *, replay_confirm=False):
             require(action == "turn" and s.get("catalog_version") == ctx.version and s.get("list_price"),
                     "Unverified current list price")
         else:
-            require(act in {"open", "travel", "matching", "fit", "follow", "offer", "clarify", "program", "budget_question"}, "Unknown template")
+            require(act in {"open", "travel", "matching", "event_info", "fit", "follow", "offer", "clarify", "program", "budget_question"}, "Unknown template")
         if act == "program":
             require(s.get("program_channel") == channel and s.get("program_source"), "Missing program request")
-        if action == "message" and act in {"travel", "matching"}:
+        if action == "message" and act in {"travel", "matching", "event_info"}:
             fact = s.get("pending_fact") or {}
             parent = fact.get("parent") or {}
             requested = asks_for_whatsapp if channel == "whatsapp" else asks_for_email
@@ -185,7 +228,8 @@ def authorize(action, body, ctx, *, replay_confirm=False):
             require(s.get("stage") == "answer_fact" and fact.get("topic") == act and s.get("facts_only")
                     and parent.get("channel") == s.get("reply_channel") and s.get("reply_to")
                     and channel == fact.get("target") and destination_ok, "Missing written ticket question")
-        require(body["text"] == journey_message(act, s, ctx.quote, agenda=ctx.agenda, business_version=ctx.version),
+        require(body["text"] == journey_message(act, s, ctx.quote, agenda=ctx.agenda, business_version=ctx.version,
+                                                event_facts=ctx.event_facts),
                 "Unverified outgoing text")
         if act in {"offer", "clarify"}:
             require(ctx.quote and ctx.quote.lead_id == lead.id and ctx.quote.valid(ctx.now, ctx.version), "Stale price")
@@ -220,7 +264,7 @@ def authorize(action, body, ctx, *, replay_confirm=False):
                 and (q.valid(ctx.now, ctx.version) or booked_replay)
                 and q.quote_id == body["quote_id"] == s.get("asked_quote")
                 and s.get("accept_quote") == q.quote_id and s.get("evidence")
-                and s.get("accepted_label") and explicit_yes(s.get("answer", ""))
+                and s.get("accepted_label") and explicit_yes(s.get("answer", ""), quantity=q.quantity)
                 and not s.get("open_issue"), "Missing current unconditional customer approval")
         if action != "approval":
             require(s.get("approval_id"), "No recorded approval")

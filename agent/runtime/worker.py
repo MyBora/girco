@@ -25,7 +25,9 @@ class Worker:
 
     def priority(self, lead, state, new_event):
         stage = state.get("stage", "start")
-        if stage in {"done", "stopped"}:
+        buyer_reply = stage == "stopped" and new_event and state.get("terminal") in {
+            "no unconditional approval", "email follow-up not requested"}
+        if stage == "done" or stage == "stopped" and not buyer_reply:
             return None
         # A lost confirm receipt or post-order CRM write still needs reconciliation.
         if stage in {"confirm", "reconcile_order", "crm", "end_voice", "program_delivery"}:
@@ -96,7 +98,7 @@ class Worker:
                 try:
                     state = await journey.run()
                     result[state["stage"]] += 1
-                    waiting_for_reply = previous_stage == state["stage"] and state["stage"] in {"wa_reply", "accept", "budget_choice"}
+                    waiting_for_reply = previous_stage == state["stage"] and state["stage"] in {"wa_reply", "accept", "budget_choice", "intro_wait"}
                 except Blocked as exc:
                     if str(exc) == "Active run changed":
                         raise
