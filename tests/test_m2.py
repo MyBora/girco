@@ -183,6 +183,11 @@ async def test_late_inbound_wakes_waiter_after_restart(tmp_path):
         assert (await worker.sweep())["stages"] == {"accept": 1}
         await worker.sweep()  # consume the earlier WhatsApp signal
         assert (await worker.sweep())["dispatched"] == 0
+        w.calls.clear()
+        for _ in range(6):
+            w.data["now"] = (w.now + timedelta(minutes=1)).isoformat()
+            assert (await worker.sweep())["dispatched"] == 0
+        assert not any(route.startswith("leads/") or method != "GET" for method, route, _, _ in w.calls)
         email = next(m for m in w.data["messages"].values() if m["channel"] == "email")
         w.event("message.received", "lead_014", channel="email", thread_id=email["thread_id"],
                 message=dict(message_id="late_reply", text="I confirm this order", direction="inbound",

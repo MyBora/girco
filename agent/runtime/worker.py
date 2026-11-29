@@ -90,9 +90,12 @@ class Worker:
             for *_, lid, signal in jobs:
                 journey = Journey(api, self.model, run, self.leads[lid], self.tickets, self.campaigns,
                                   self.helper, wait_seconds=0)
+                previous_stage = journey.s["stage"]
+                waiting_for_reply = False
                 try:
                     state = await journey.run()
                     result[state["stage"]] += 1
+                    waiting_for_reply = previous_stage == state["stage"] and state["stage"] in {"wa_reply", "accept", "budget_choice"}
                 except Blocked as exc:
                     if str(exc) == "Active run changed":
                         raise
@@ -108,8 +111,10 @@ class Worker:
                         result["stopped"] += 1
                 # Use the pre-dispatch signal. Replies arriving during a dispatch wake
                 # the next sweep, even across a crash. No repeated outbound on timeout.
-                finished = journey.s["stage"] in {"done", "stopped"} and not api.store.pending_crm(api.run, lid)
-                due = float("inf") if finished else now + 60
+                # Written replies are read from the durable event stream. Only park after a successful
+                # dispatch. Approvals, uncertain writes and CRM sync still need timed reconciliation.
+                park = (waiting_for_reply or journey.s["stage"] in {"done", "stopped"}) and not api.store.pending_crm(api.run, lid)
+                due = float("inf") if park else now + 60
                 api.store.defer(api.run, lid, due, signal)
 
         tasks = [asyncio.create_task(consume()) for _ in range(min(api.limiter.limit, len(ready)))]
