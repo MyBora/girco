@@ -13,6 +13,10 @@
 - Karar: korundu / geri alındı
 -->
 
+## 29 Kasım 2026 · İletişimden çıkış, USD bütçesi ve reddedilen onay
+
+GitHub’daki `feat/m2` dalının `3b58a64` sürümünde üç hata yerelde yeniden üretildi. Düzeltmelerden sonra “Beni artık arama” ile sesli oturum sonraki turdan önce kapanıyor. 150 USD üst sınırı CRM’e işleniyor ve 231,20 USD’lik sipariş engelleniyor. Sunucu onayı reddederse ajan ikinci müşteri yanıtından sonra yeni kanıt bekliyor. 195 standart test geçti. [Karşılaştırmalı ölçüm](../eval/rounds/devir-kod-incelemesi/rapor.md)
+
 ## 29 Kasım 2026 · Yatırımcı görüşmesi sorusu ve program doğrulaması
 
 Genel bir model etiketi geldiğinde açık bilet kapsamı sorusu yerelde tanınıyor. Yatırımcı görüşmesi sorusu sesli görüşmenin normal kapanış turuna denk geldiğinde de yanıtlanabiliyor. sc_01 ölçütü, kayıtlı yanıtı biletteki haklar ve yayımlanmış oturumların erişim koşullarıyla karşılaştırıyor. İlk iki konuşmadaki hata ve yakın örnekler için 13/13 kontrol geçti. [Önceki sonuçlar ve düzeltmenin doğrulaması](../eval/rounds/open-lab-local/rapor.md)
