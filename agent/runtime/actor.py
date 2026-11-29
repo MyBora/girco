@@ -7,8 +7,8 @@ from decimal import Decimal
 from pydantic import ValidationError
 
 from agent.adapters.sandbox import SandboxError
-from agent.core.acceptance import (SHORT_YES, asks_about_coverage, asks_for_email, asks_for_time, asks_for_whatsapp, content_language, explicit_yes, normalize,
-                                   offers_program, only_wants_information, opt_out, permanent_language, program_request, whatsapp_only)
+from agent.core.acceptance import (SHORT_YES, asks_about_coverage, asks_for_email, asks_for_time, asks_for_whatsapp, content_language, explicit_quote_request, explicit_yes, normalize,
+                                   offers_program, only_wants_information, opt_out, permanent_language, program_request, quote_withheld, whatsapp_only)
 from agent.core.channels import closing_prompt, journey_message, offer_channel
 from agent.core.compliance import (Blocked, Context, EligibilityChanged, OverBudget, SupersededAnswer,
                                    TicketPreferenceChanged, can_start_journey, channel_allowed, check_budget, eligibility_state,
@@ -272,6 +272,12 @@ class Journey:
                       voice_started=datetime.now(timezone.utc).isoformat())
         while s["stage"] == "voice":
             turn = s["next_turn"]
+            if s.get("voice_echoes", 0) >= 2:
+                self.save("end_voice", after_voice="stopped", disposition="completed", terminal="voice echo loop")
+                break
+            if s.get("voice_echoes"):
+                # Keep the actual transcript in next_turn. Our own words supply no customer intent.
+                turn = {**turn, "text": ""}
             source = turn.get("turn_id") or f'{s["session_id"]}-{s["turns"]}'
             if stated_budget(turn["text"]) is not None or permanent_language(turn["text"]):
                 seq = s.get("voice_input_sequence", 0)
@@ -301,6 +307,9 @@ class Journey:
             if asks_for_time(turn["text"]):
                 self.save("end_voice", after_voice="stopped", disposition="completed", terminal="customer considering")
                 break
+            if s.get("facts_only") and normalize(turn["text"]) in SHORT_YES:
+                self.save("end_voice", after_voice="stopped", disposition="completed")
+                break
             quantity = requested_quantity(turn["text"])
             if quantity is not None:
                 if not 1 <= quantity <= 10:
@@ -308,7 +317,6 @@ class Journey:
                     self.save("end_voice", after_voice="stopped", disposition="follow_up_requested")
                     break
                 s.update(quantity=quantity, quantity_text=turn["text"])
-            asked = obs.intent == "offer_requested" or (obs.intent in {"accept", "channel"} and s.get("act") in {"fit", "matching"})
             if different_pass:
                 self.handoff("Talep edilen bilet türünü netleştir", turn["text"], s["session_id"])
                 self.save("end_voice", after_voice="stopped", disposition="follow_up_requested")
@@ -322,6 +330,9 @@ class Journey:
                           interest=False, open_issue=True)
                 break
             t = normalize(turn["text"])
+            withheld = quote_withheld(t)
+            asked = not withheld and (obs.intent == "offer_requested" or (
+                obs.intent in {"accept", "channel"} and s.get("act") in {"fit", "matching"}))
             price_question = re.search(r"fiyat[ıi] (?:ne|kaç)|bilet (?:ne kadar|kaç (?:dolar|usd))|"
                                        r"how much (?:is|does)|(?:what.s|what is) the (?:ticket )?price", t)
             if s.get("act") == "budget_question" and t in {"bilet", "bilet fiyatı", "bilet tutarı", "the ticket", "ticket price"}:
@@ -337,7 +348,11 @@ class Journey:
             elif obs.intent not in s.get("discussed", ()) and asks_about_coverage(turn["text"], obs.intent):
                 # A new factual question can arrive on the usual final voice turn.
                 information = obs.intent
-            if not information and (s["turns"] >= 3 or (asked and (s["turns"] >= 2 or obs.channel in {"email", "whatsapp"}))):
+            if withheld and not information and obs.intent != "program":
+                self.save("end_voice", after_voice="stopped", disposition="completed", terminal="quote withheld")
+                break
+            direct_request = s["turns"] >= 1 and explicit_quote_request(turn["text"])
+            if not information and (s["turns"] >= 3 or (asked and (direct_request or s["turns"] >= 2 or obs.channel in {"email", "whatsapp"}))):
                 direct_wa = requested == "whatsapp" and (not channel_allowed(self.ctx, "email") or whatsapp_only(turn["text"]))
                 self.save("end_voice", after_voice="quote" if asked else "stopped",
                           disposition="follow_up_requested" if asked else "completed", interest=asked, open_issue=not asked,
@@ -355,7 +370,7 @@ class Journey:
                 s["discussed"] = sorted(set(s.get("discussed", [])) | {act})
             s["repeat"] = s.get("repeat", 0) + 1 if s.get("act") == act else 0
             s["act"] = act
-            s["facts_only"] = act in {"travel", "matching"} and only_wants_information(turn["text"])
+            s["facts_only"] = act in {"travel", "matching"} and (withheld or only_wants_information(turn["text"]))
             turn_no = s["turns"] + 1
             if act == "travel" and hotel_inquiry and not s["facts_only"] and not s.get("travel_trial"):
                 cohort = (self.api.run, s["tier"], s["language"], turn_no)
@@ -371,11 +386,13 @@ class Journey:
                 self.save("stopped", terminal="voice turn timed out; inspect transcript")
                 return
             reply = result["next"]
+            echo = normalize(reply.get("text", "")) == normalize(text)
             if s.get("travel_trial", {}).get("turn") == turn_no and reply.get("speaker") == "customer" and reply.get("text"):
-                s["travel_trial"]["outcome"] = learning.outcome(reply["text"], s["language"])
+                s["travel_trial"]["outcome"] = "missing" if echo else learning.outcome(reply["text"], s["language"])
                 learning.finish(self.api.store.db, self.api.run, self.lead_id, turn_no, reply["text"],
                                 s["travel_trial"]["outcome"], sent=text, reply_id=reply.get("turn_id"))
-            self.save("voice", turns=turn_no, next_turn=reply, voice_input_sequence=self.latest_sequence())
+            self.save("voice", turns=turn_no, next_turn=reply, voice_input_sequence=self.latest_sequence(),
+                      voice_echoes=s.get("voice_echoes", 0) + 1 if echo else 0)
         if s["stage"] == "end_voice":
             await self.write("end", {"disposition": s["disposition"]}, "session-1")
             stage = "stopped" if s.get("terminal") or "all" in s["dnc"] else s["after_voice"]
@@ -710,6 +727,8 @@ class Journey:
         request_here = asks_for_whatsapp if channel == "whatsapp" else asks_for_email
         if obs.intent == "program":
             purpose = "program"
+        elif quote_withheld(msg["text"]):
+            return False
         elif ((obs.intent == "offer_requested" and obs.channel in {"none", channel}) or request_here(msg["text"])
               or normalize(msg["text"]) in {"buradan devam edelim", "let's continue here", "let’s continue here"}):
             purpose = "clarify"
@@ -764,6 +783,9 @@ class Journey:
                 s["language"] = obs.language
             if obs.intent == "program":
                 self.request_program(msg, "whatsapp", obs.channel)
+                return
+            if quote_withheld(msg["text"]):
+                self.save("stopped", terminal="quote withheld")
                 return
             if self.revise_quantity(msg, "whatsapp", obs.channel):
                 return
@@ -826,6 +848,8 @@ class Journey:
                           facts_only=True, reply_to=source, reply_channel=channel,
                           accepted_label=False, accept_quote=None, evidence="")
                 await self.answer_quote_question()
+                return
+            if quote_withheld(msg["text"]):
                 return
             if self.revise_quantity(msg, channel, obs.channel):
                 return

@@ -7,7 +7,7 @@ from typing import Literal
 import httpx
 from pydantic import BaseModel, ConfigDict, ValidationError
 
-from agent.core.acceptance import (SHORT_YES, asks_for_email, asks_for_time, asks_for_whatsapp, explicit_yes,
+from agent.core.acceptance import (SHORT_YES, asks_for_email, asks_for_time, asks_for_whatsapp, explicit_quote_request, explicit_yes,
                                    mentions_matching, mentions_travel, normalize, opt_out, permanent_language, program_request,
                                    ticket_question_topic)
 from agent.core.idempotency import key
@@ -45,7 +45,7 @@ def local(text, channel, language):
         intent = "travel"
     elif mentions_matching(t):
         intent = "matching"
-    elif any(p in t for p in ("teklifini istiyorum", "teklif istiyorum", "teklif alabilir", "send a quote", "like a quote")):
+    elif explicit_quote_request(text) or any(p in t for p in ("teklifini istiyorum", "teklif istiyorum", "teklif alabilir", "send a quote", "like a quote")):
         intent = "offer_requested"
     elif ch != "none":
         intent = "channel"
@@ -91,7 +91,9 @@ class Perception:
         if channel in {"whatsapp", "email"} and last_act in {"offer", "clarify"}:
             last_act = "confirm_order"
         reply = normalize(text)
-        if reply in {"merhaba", "selam", "buyurun", "merhaba, buyurun", "hello", "hi"} or asks_for_time(text):
+        if not reply or reply in {"merhaba", "selam", "buyurun", "merhaba, buyurun", "hello", "hi"} or asks_for_time(text):
+            return base
+        if base.intent == "offer_requested" and explicit_quote_request(text):
             return base
         if reply in SHORT_YES and not (last_act == "confirm_order" and explicit_yes(text)):
             base.intent = "unclear"

@@ -5,7 +5,7 @@ import re
 from secrets import randbelow
 
 from agent.adapters.llm import local
-from agent.core.acceptance import normalize
+from agent.core.acceptance import explicit_quote_request, normalize
 
 PAIRS = 8
 ARMS = {"standard": "Standart yanıt", "example": "Otel örneği"}
@@ -30,11 +30,7 @@ def outcome(reply, language):
     if observed.intent == "decline":
         return "decline"
     # Count an explicit request in its own clause. Conditional statements and bare assent stay neutral.
-    request = (r"(?:(?:founder|investor|student|community) pass )?teklif(?:ini)? istiyorum|teklif alabilir miyim"
-               r"|(?:(?:please|could you) )?send (?:me )?a quote|i(?:'d| would) like a quote")
-    channel = (r"(?:whatsapp|e-?posta|e-?mail) (?:üzerinden |ile )?gönderin"
-               r"|(?:by|via|on) (?:e-?mail|whatsapp)")
-    if re.fullmatch(rf"(?:{request})(?:[.!?, ]+(?:{channel}))?[.!?]*", normalize(reply)):
+    if explicit_quote_request(reply):
         return "quote"
     return "repeat" if observed.intent == "travel" or hotel_question(reply) else "other"
 

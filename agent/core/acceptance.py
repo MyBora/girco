@@ -19,6 +19,38 @@ def explicit_yes(text):
     return normalize(text) in ACCEPT
 
 
+def explicit_quote_request(text):
+    """A complete request for a quote, optionally followed by a delivery channel."""
+    request = (r"(?:(?:founder|investor|student|community) pass )?teklif(?:ini)? istiyorum|teklif alabilir miyim"
+               r"|(?:(?:please|could you) )?send (?:me )?a quote|i(?:'d| would) like a quote")
+    channel = (r"(?:whatsapp|e-?posta|e-?mail) (?:üzerinden |ile )?gönderin"
+               r"|(?:by|via|on) (?:e-?mail|whatsapp)")
+    return bool(re.fullmatch(rf"(?:{request})(?:[.!?, ]+(?:{channel}))?[.!?]*", normalize(text)))
+
+
+def quote_withheld(text):
+    t = normalize(text).replace("’", "'")
+    declined = re.search(
+        r"\b(?:don't|do not|never) (?:send|email|give|prepare) (?:me )?(?:(?:a|the|any) )?quote\b|"
+        r"\bteklif\w* (?:istiyorum demedim|gönderme(?:yin(?:iz)?)?|istemiyorum)\b", t
+    )
+    if declined:
+        scope = opt_out(t, "voice")
+        redirected = (scope == "email" and asks_for_whatsapp(t)) or (scope == "whatsapp" and asks_for_email(t))
+        if not redirected:
+            return True
+    # A condition on buying can follow an unconditional request to see a quote.
+    condition = r"\b(?:only if|unless|provided that|şartıyla|koşuluyla|if you (?:guarantee|promise))\b"
+    previous_mentions_quote = False
+    for clause in re.split(r"[.!?;]+|\b(?:but|ama)\b", t):
+        mentions_quote = bool(re.search(r"\b(?:quotes?|teklif\w*)\b", clause))
+        if ((mentions_quote and re.search(condition, clause))
+                or (previous_mentions_quote and re.match(condition, clause.strip()))):
+            return True
+        previous_mentions_quote = mentions_quote
+    return False
+
+
 def program_request(text):
     """Identify the requested content even when a separate clause closes a channel."""
     clauses = re.split(r"(?<=[?!])|[,;.]|\b(?:ama|ancak|but|instead)\b", normalize(text).replace("’", "'"))
