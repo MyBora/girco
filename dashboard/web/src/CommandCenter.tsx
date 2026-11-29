@@ -210,20 +210,23 @@ export function DealHero({ lead, city, large = false }: { lead: LeadView; city?:
     <>
     <section className="case-cover" aria-label="Customer overview">
       <div className="case-cover-copy">
-        <div className="case-byline"><Mono>{lead.lead_id}</Mono>{city && <span className="case-city">{city}</span>}<span aria-hidden="true">/</span><span className="case-status"><Dot tone={tone} />{lead.stage_label}</span></div>
+        <div className="case-byline">
+          <span className="case-status"><Dot tone={tone} />{lead.stage_label}</span>
+          {city && <span className="case-city">{city}</span>}
+          <Mono>{lead.lead_id}</Mono>
+        </div>
         <h1 className="case-name">{lead.name ?? lead.lead_id}</h1>
         <CustomerQuote lead={lead} />
-        <a className="case-play-link" href="#/replay">Replay this case <Icon.arrow size={14} /></a>
+        <a className="case-play-link" href={`?lead=${encodeURIComponent(lead.lead_id)}#/replay`}><span className="play-glyph" aria-hidden="true" />Replay this case</a>
         {lead.terminal && <p className="case-stop">{lead.terminal}</p>}
       </div>
       <div className="event-folio">
         <div className="event-print">
-          <img src={galata} alt="" />
-          <div className="event-mast">Global Connect <span>2027</span></div>
-          <div className="event-place">İstanbul<span>15–16 May</span></div>
+          <div className="event-mast">Global Connect <span>15–16 May 2027</span></div>
+          <div className="ticket-photo"><img src={galata} alt="" /><span className="event-place" lang="tr">İstanbul</span></div>
         </div>
         <div className="fare-stub">
-          <div className="stub-heading"><span className="stub-tier">{tier ? TIER_LABEL[tier] ?? tier : "Event ticket"}</span>{event && <span className="stub-quantity" title="Ticket quantity">×{event.quantity}</span>}</div>
+          <div className="stub-heading"><span className="stub-tier">{tier ? TIER_LABEL[tier] ?? tier : "Event ticket"}</span>{event && <span className="stub-quantity" title="Ticket quantity">{event.quantity} {event.quantity === 1 ? "ticket" : "tickets"}</span>}</div>
           <div className="stub-value"><span>{value?.amount ?? "—"}</span><p>{value?.label ?? "No quote recorded"}</p></div>
           <div className="stub-reference">{ref != null ? <a href={`#/ledger?seq=${ref}`}>{ex.order ? "Order" : "Quote"} #{ref}<Icon.arrow size={13} /></a> : <span>{lead.stage_label}</span>}</div>
         </div>
