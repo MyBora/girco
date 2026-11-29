@@ -8,7 +8,7 @@ from filelock import FileLock
 
 from agent.adapters.sandbox import Sandbox
 from agent.config import ROOT, Settings
-from agent.core.acceptance import wants_booking_email
+from agent.core.acceptance import requests_email_details
 from agent.core.compliance import BOOKING_CHECK, BOOKING_EMAIL, Context, OPEN_SCENARIOS, path_id, require
 from agent.core.models import Lead
 from agent.runtime.actor import pages
@@ -76,7 +76,7 @@ async def review(api, lid, scenario, wait_seconds=12):
     msg = await latest_reply(api, lid, receipt, wait_seconds)
     if msg:
         result.update(reply_id=msg["message_id"], reply=msg["text"])
-        if wants_booking_email(msg["text"]) and ctx.lead.permissions.email:
+        if requests_email_details(msg["text"]) and ctx.lead.permissions.email:
             ctx.state.update(service_source=msg["message_id"], service_prompt=receipt)
             subject, text = BOOKING_EMAIL[lang]
             email = await api.write("booking_email", {"lead_id": lid, "channel": "email", "subject": subject, "text": text},

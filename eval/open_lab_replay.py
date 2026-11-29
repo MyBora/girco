@@ -17,6 +17,7 @@ from agent.core.acceptance import normalize
 from agent.core.compliance import OPEN_SCENARIOS
 from agent.runtime.actor import Journey, bootstrap
 from agent.runtime.store import Store
+from agent.runtime.worker import Worker
 
 
 LEADS = {"sc_01": "lead_002", "sc_05": "lead_009", "sc_06": "lead_010", "sc_07": "lead_010"}
@@ -165,6 +166,13 @@ async def run_case(case, cfg, *, local_only=False):
         run, leads, tickets, campaigns = await bootstrap(api)
         journey = Journey(api, model, run, leads[lid], tickets, campaigns, helper=True, wait_seconds=0)
         state = await journey.run()
+        # A requested channel change can already have an answer in the event stream.
+        # Use the production scheduler for subsequent turns until it parks this lead.
+        worker = Worker(api, model, (run, leads, tickets, campaigns), helper=True, only_lead=lid)
+        for _ in range(8):
+            if state["stage"] in {"done", "stopped"} or not (await worker.sweep())["dispatched"]:
+                break
+            state = db.state(api.run, lid)
         checks, evidence = check(case, world, lid, state)
         status = "pass" if all(checks.values()) else "fail"
         if not local_only and (model.usage["calls"] != model.usage["completed"] or (case != "sc_05" and not model.usage["completed"])):

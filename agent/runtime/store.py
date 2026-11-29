@@ -40,7 +40,7 @@ class Store:
             CREATE INDEX IF NOT EXISTS travel_cohort ON travel_trials(run,tier,language,turn_no);
         """)
         # Reapply expanded opt-out recognition to saved evidence. Existing blocks are additive.
-        if self.db.execute("PRAGMA user_version").fetchone()[0] < 6:
+        if self.db.execute("PRAGMA user_version").fetchone()[0] < 8:
             with self.db:
                 for run, lid, raw in self.db.execute("""SELECT run,lead,data FROM events WHERE lead IS NOT NULL
                         AND kind IN ('message.received','consent.revoked')"""):
@@ -53,17 +53,26 @@ class Store:
                         scope = opt_out(turn.get("text", ""), "voice")
                         if scope:
                             self._suppress(run, lid, [scope])
-                self.db.execute("PRAGMA user_version=6")
-        if self.db.execute("PRAGMA user_version").fetchone()[0] < 7:
-            with self.db:
-                for run, lid, raw in self.db.execute("SELECT run,lead,data FROM leads_local"):
-                    state = json.loads(raw)
-                    if state.get("terminal") != "email follow-up not requested":
-                        continue
-                    last = next((m for e in reversed(self.history(run, lid)) if (m := customer_inbound(e))), {})
-                    if asks_ticket_price(last.get("text", "")):
-                        self.db.execute("UPDATE worker_queue SET due=0,seen=-1 WHERE run=? AND lead=?", (run, lid))
-                self.db.execute("PRAGMA user_version=7")
+                    if state.get("terminal") == "email follow-up not requested":
+                        last = next((m for e in reversed(self.history(run, lid)) if (m := customer_inbound(e))), {})
+                        if asks_ticket_price(last.get("text", "")):
+                            self.db.execute("UPDATE worker_queue SET due=0,seen=-1 WHERE run=? AND lead=?", (run, lid))
+                    if (state.get("terminal") == "ineligible for this journey" and not state.get("turns")
+                            and not state.get("touches") and not state.get("session_id") and not state.get("handoff")
+                            and not self.suppressed(run, lid) and not self.booking_observed(run, lid)):
+                        profile = self.db.execute("SELECT data FROM crm_profiles WHERE run=? AND lead=?"
+                                                  " AND initial_stage NOT IN ('booked','not_interested')", (run, lid)).fetchone()
+                        if profile:
+                            lead = json.loads(profile[0])
+                            p = lead["permissions"]
+                            written = p["whatsapp"] or p["email"]
+                            skipped_channel = (not p["voice"] and written) or (p["voice"] and not written)
+                            if (lead["deal_stage"] not in {"booked", "not_interested"} and not p["opted_out_all"]
+                                    and skipped_channel and not self.history(run, lid)):
+                                state.update(stage="start", terminal=None)
+                                self.db.execute("UPDATE leads_local SET data=? WHERE run=? AND lead=?", (json.dumps(state), run, lid))
+                                self.db.execute("DELETE FROM worker_queue WHERE run=? AND lead=?", (run, lid))
+                self.db.execute("PRAGMA user_version=8")
 
     def state(self, run, lead):
         row = self.db.execute("SELECT data FROM leads_local WHERE run=? AND lead=?", (run, lead)).fetchone()

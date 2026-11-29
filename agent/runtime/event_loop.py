@@ -30,10 +30,25 @@ async def _drain(api):
         cursor = next_cursor
 
 
+def unusable_message(event):
+    # Keep an ordering barrier, so an older "yes" cannot become current again.
+    # If a withdrawal is readable but its routing conflicts, close all channels.
+    stop = False
+    for item in (event, event.get("payload")):
+        if isinstance(item, dict):
+            for candidate in (item, item.get("message")):
+                if isinstance(candidate, dict) and isinstance(candidate.get("text"), str):
+                    stop = stop or bool(opt_out(candidate["text"], "all"))
+    return {**event, "invalid_message": True, "unrouted_withdrawal": stop, "payload": {}, "message": {},
+            "message_id": None, "thread_id": None, "channel": None}
+
+
 def message_event(event):
     payload = event.get("payload") or {}
-    if not event["event_type"].startswith("message.") or not payload:
+    if not event["event_type"].startswith("message."):
         return event
+    if not isinstance(payload, dict):
+        return unusable_message(event)
     fields = {k: payload[k] for k in ("message_id", "channel", "thread_id", "in_reply_to", "sender", "direction")
               if k in payload}
     for key in ("sender", "direction"):
@@ -41,13 +56,20 @@ def message_event(event):
             fields[key] = "conflicting"
     if any(event.get(k) is not None and event[k] != fields[k]
            for k in ("message_id", "channel", "thread_id", "in_reply_to") if k in fields):
-        raise ValueError("Conflicting message event envelope")
+        return unusable_message(event)
     if event["event_type"] == "message.received" and not event.get("message"):
         if payload.get("message"):
             fields["message"] = payload["message"]
-        elif payload.get("message_id") and isinstance(payload.get("text"), str):
+        elif payload.get("message_id") and "text" in payload:
             fields["message"] = payload
-    return {**event, **fields}
+    result = {**event, **fields}
+    msg = result.get("message")
+    if result["event_type"] == "message.received" and msg is not None and (
+            not isinstance(msg, dict) or not isinstance(msg.get("text"), str) or not msg["text"].strip()
+            or any(msg.get(k) is not None and result.get(k) is not None and msg[k] != result[k]
+                   for k in ("lead_id", "message_id", "channel", "thread_id", "in_reply_to"))):
+        return unusable_message(event)
+    return result
 
 
 def inbound(event):
@@ -150,6 +172,9 @@ def recent_customer_reply(history, message_id, now):
 def suppressions(history):
     blocked = set()
     for e in history:
+        if e.get("unrouted_withdrawal"):
+            blocked.add("all")
+            continue
         if e.get("event_type") == "consent.revoked":
             payload = e.get("payload")
             fields = (e, payload) if isinstance(payload, dict) else (e,)

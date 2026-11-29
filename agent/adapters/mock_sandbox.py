@@ -244,7 +244,7 @@ class MockSandbox:
             preferred = d["leads"][lid]["interested_tier"]
             ticket_name = next(t["name"] for t in self.seed["tiers"] if t["id"] == preferred)
             replies = ["Uçak ve otel dahil mi?", "Yatırımcı görüşmesi garanti mi?",
-                       f"{ticket_name} teklifini istiyorum. WhatsApp üzerinden gönderin."]
+                       f"{ticket_name} teklifini istiyorum. Ayrıntılar için WhatsApp üzerinden yazabilirsiniz."]
             reply = replies[min(session["turns"], 2)]
             session["turns"] += 1
             self.event("simulation.turn", lid, simulation_id=sid)

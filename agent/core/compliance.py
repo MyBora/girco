@@ -77,7 +77,7 @@ def channel_allowed(ctx, channel):
 def can_start_journey(lead, dnc):
     p = lead.permissions
     # A previously recorded stop never initiates a new cold call on another channel.
-    return serves(lead) and not dnc and p.voice and not p.opted_out_all and (p.whatsapp or p.email)
+    return serves(lead) and not dnc and not p.opted_out_all and (p.voice or p.whatsapp or p.email)
 
 
 def eligibility_state(ctx):
@@ -181,8 +181,10 @@ def authorize(action, body, ctx, *, replay_confirm=False, requested_price_reply=
     if action in {"turn", "message"}:
         act = s.get("act")
         if act == "written_intro":
-            require(action == "message" and s["stage"] == "written_intro" and s.get("voice_failure") == "PERSONA_NOT_FOUND"
-                    and (ctx.run_kind == "hidden" or s.get("open_scenario"))
+            unassigned_voice = (s.get("voice_failure") == "PERSONA_NOT_FOUND"
+                                and (ctx.run_kind == "hidden" or s.get("open_scenario")))
+            require(action == "message" and s["stage"] == "written_intro"
+                    and (not lead.permissions.voice or unassigned_voice)
                     and not s.get("session_id") and not s.get("dnc") and s["touches"] == 0
                     and channel == s.get("intro_channel"), "Unexpected written first contact")
         elif act == "quote_invite":

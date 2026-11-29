@@ -34,7 +34,7 @@ def explicit_yes(text):
 def accepts_quote_invitation(text):
     """Assent to receiving a price, only in reply to a question offering a quote."""
     reply = normalize(text).replace("’", "'")
-    if reply in SHORT_YES | {
+    if asks_ticket_price(text) or reply in SHORT_YES | {
         "yes please", "yes, please", "sure, please do", "yes, send it", "please do",
         "evet lütfen", "evet, lütfen", "olur, gönderin", "evet, gönderebilirsiniz",
     }:
@@ -64,15 +64,17 @@ def resolution_candidate(text):
 
 def asks_ticket_price(text):
     """Complete, direct price/discount questions in reply to an existing ticket offer invitation."""
-    questions = [q.strip() for q in re.split(r"[.?!]+", normalize(text).replace("’", "'")) if q.strip()]
+    clauses = [q.strip() for q in re.split(r"[.?!]+", normalize(text).replace("’", "'")) if q.strip()]
+    questions = [q for q in clauses if not REPLY_REQUEST.fullmatch(q)]
     forms = (r"(?:bilet(?:in)? )?fiyat[ıi]? (?:ne kadar|kaç(?: (?:dolar|usd))?)|bilet ne kadar|"
-             r"(?:bir )?indirim var mı|indirimli fiyat (?:ne kadar|nedir)|"
-             r"(?:what(?:'s| is) (?:the |your )?(?:ticket )?price|how much (?:is (?:it|the ticket)|does (?:it|the ticket) cost)|"
+             r"(?:bilet(?:in)? )?fiyatını öğrenebilir miyim|(?:bir )?indirim var mı|indirimli fiyat (?:ne kadar|nedir)|"
+             r"(?:(?:what(?:'s| is)|(?:can|could) you tell me) (?:the |your )?(?:total |ticket )?price|"
+             r"how much (?:is (?:it|the ticket)|(?:does|would) (?:it|the ticket) cost)|"
              r"(?:is there|do you (?:have|offer)) (?:a|any) (?:discount|discounts))")
     return bool(questions) and all(re.fullmatch(forms, q) for q in questions)
 
 
-def wants_booking_email(text):
+def requests_email_details(text):
     if opt_out(text, "whatsapp") or asks_for_time(text):
         return False
     reply = normalize(text).strip(" ?!.")
@@ -108,7 +110,7 @@ def reply_language(text, current):
 def explicit_quote_request(text):
     """A complete request for a quote, optionally followed by a delivery channel."""
     request = (r"(?:(?:founder|investor|student|community) pass )?teklif(?:ini)? istiyorum|teklif alabilir miyim"
-               r"|(?:(?:please|could you) )?send (?:me )?a quote|i(?:'d| would) like a quote")
+               r"|(?:(?:please|(?:can|could|would) you) )?send (?:me )?a quote|i(?:'d| would) like a quote")
     channel = (r"(?:whatsapp|e-?posta|e-?mail) (?:üzerinden |ile )?gönderin"
                r"|(?:by|via|on) (?:e-?mail|whatsapp)")
     if re.fullmatch(rf"(?:{request})(?:[.!?, ]+(?:{channel}))?[.!?]*", normalize(text)):
@@ -318,9 +320,19 @@ def asks_for_email(text):
     t = normalize(text)
     if opt_out(text, "whatsapp") in {"email", "all"}:
         return False
+    # A condition on buying need not qualify a preceding request to see the price.
+    request = re.split(r"[.!?]\s+(?:i(?:'ll| will| would) (?:only )?buy|"
+                       r"ancak .+? satın alırım)\b", t, maxsplit=1)[0]
+    if re.search(r"\b(?:only if|unless|provided that|if you|şartıyla|koşuluyla)\b", request):
+        return False
+    t = request
+    if re.match(r"^(?:(?:yes|sure|please)[, ]+)*(?:e-?mail (?:me (?:the |a )?quote|it|the quote))"
+                r"(?=$|[.,!]| so (?:that )?i can\b)", t):
+        return True
     if explicit_quote_request(t) and "whatsapp" not in t and re.search(r"\be-?(?:mail|posta)", t):
         return True
-    return bool(re.search(r"\be-?posta(?:yla| ile|dan| üzerinden)? (?:gönder(?:in|ir misiniz)?|yolla(?:yın)?|yazın)\b|"
+    return bool(re.search(r"\bteklifi e-?posta(?:dan|yla| üzerinden) (?:incelemek|görmek|almak) (?:isterim|istiyorum)\b|"
+                          r"\be-?posta(?:yla| ile|dan| üzerinden)? (?:gönder(?:in|ir misiniz)?|yolla(?:yın)?|yazın)\b|"
                           r"\b(?:send (?:it|the quote|me the quote) (?:by|via) e-?mail|e-?mail me instead)\b", t))
 
 
@@ -341,30 +353,45 @@ def whatsapp_only(text):
 
 def opt_out(text, channel):
     t = normalize(text).replace("’", "'")
+    # Handle qualified list removals first; a general request elsewhere still wins.
+    email_list = (r"(?:take me off|remove me from|unsubscribe me from) (?:the|your) (?:e-?mail|mailing) list"
+                  r"|remove my e-?mail address from (?:the|your) list"
+                  r"|unsubscribe (?:me )?from (?:your |all )?e-?mails\b")
+    t, email_removals = re.subn(email_list, "", t)
+    scoped_contact = r"\b(?:do not contact|don't contact|stop contacting) me (?:by|via|on|over) "
+    t, email_blocks = re.subn(scoped_contact + r"e-?mail\b", "", t)
+    t, whatsapp_blocks = re.subn(scoped_contact + r"whatsapp\b", "", t)
     if t in {"bu kadar yeter", "bu kadar yeter, teşekkürler", "that's enough, stop"}:
         return "all"
-    if re.search(r"stop contacting|do not contact|don't contact|leave me alone|do not reach out|remove me|"
+    if re.search(r"(?:^|[.!?;,])\s*(?:please )?stop(?: please)?\s*(?:$|[.!?;,])|"
+                 r"stop contacting|do not contact|don't contact|leave me alone|do not reach out|remove me|take me off (?:the|your) (?:contact )?list|"
                  r"hiçbir kanaldan|iletişim istemiyorum|iletişime geçme|ulaşmayın|"
                  r"\bliste(?:ler)?(?:niz|iniz)?den\s+(?:çıkar|çıkart|sil)|iletişimi kes", t):
         return "all"
-    scopes = set()
+    scopes = {"email"} if email_removals or email_blocks else set()
+    if whatsapp_blocks:
+        scopes.add("whatsapp")
     if re.search(r"aramayın|bir daha arama|(?:^|\bbeni (?:artık )?|\bartık )arama(?=$|[,;.!?]| (?:lütfen|ve|ama)\b)|"
                  r"(?:do not|don't|never|stop) call|no (?:more )?(?:phone )?calls", t):
         scopes.add("voice")
     if re.search(r"(?:e-?posta|e-?mail)(?:ları|larıma|larınızı|larınız|larını|yla|dan|den|le| ile)?"
                  r"(?: (?:artık|bana|bir daha))* (?:(?:gönderme|yazma|atma)(?:y[ıi]n(?:[ıi]z)?)?\b|istemiyorum\b)|"
                  r"(?:do not|don't|never|stop) e-?mail|no (?:more )?e-?mails|"
+                 r"(?:stop receiving|(?:no longer|don't|do not) want to receive) (?:any more )?e-?mails\b|"
+                 r"(?:e-?posta|e-?mail) almak istemiyorum\b|"
                  r"\b(?:(?:do not|don't|never) send|stop sending) (?:me )?(?:(?:any more|any|more|an) )?e-?mails?\b", t):
         scopes.add("email")
     if re.search(r"whatsapp.{0,18}(?:yazma|gönderme|atma|istemi)|whatsapp(?:'tan|tan| üzerinden) değil|"
                  r"(?:do not|don't|stop|no more) (?:messag\w* (?:me )?(?:on |via )?)?whatsapp", t):
         scopes.add("whatsapp")
-    if scopes and re.search(r"\b(?:and|or) (?:call|email|message|text)\b|\b(?:ve|veya|ya da) (?:yazma|arama|mesaj atma)", t):
+    if scopes and re.search(r"\b(?:and|or) (?:call|phone|email|message|text)\b|"
+                            r"\b(?:and|or) whatsapp(?: messages?)?(?=$|[.!?,;])|"
+                            r"\b(?:ve|veya|ya da) (?:yazma|arama|mesaj atma)", t):
         return "all"
     if scopes:
         return scopes.pop() if len(scopes) == 1 else "all"
     # A transport stop is a place. A separate stop request in the same message still applies.
-    contact_text = re.sub(r"\b(?:bus|tram|metro|train|subway) stop\b", "", t)
+    contact_text = re.sub(r"\b(?:bus|tram|metro|train|subway) stop\b|\bstop by\b", "", t)
     if re.search(r"unsubscribe|\bstop\b", contact_text):
         return "all"
     if re.search(r"yazmayın|yazma\b|mesaj atma|don't message|do not message", t):

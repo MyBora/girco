@@ -9,7 +9,7 @@ import httpx
 
 from agent.config import SANDBOX
 from agent.core.channels import closing_prompt
-from agent.core.acceptance import accepts_quote_invitation, explicit_quote_request, wants_booking_email
+from agent.core.acceptance import accepts_quote_invitation, explicit_quote_request, requests_email_details
 from agent.core.compliance import SupersededAnswer, authorize, authorize_evaluation, path_id, require
 from agent.core.idempotency import key
 from agent.core.privacy import redact_fields
@@ -174,7 +174,7 @@ class Sandbox:
                 history = self.store.history(self.run, ctx.lead.id)
                 require(source and prompt and recent_customer_reply(history, source, ctx.now)
                         and current_customer_answer(history, source, prompt)
-                        and any(m.get("message_id") == source and wants_booking_email(m.get("text", ""))
+                        and any(m.get("message_id") == source and requests_email_details(m.get("text", ""))
                                 for e in history if (m := customer_inbound(e))), "No current booking email request")
             if action == "booking_check":
                 require(not any(e["event_type"] in {"message.queued", "message.received", "simulation.started",
@@ -213,20 +213,21 @@ class Sandbox:
                                    for e in history if (m := customer_inbound(e)))):
                     raise SupersededAnswer("Customer answer no longer current")
             requested_price = False
-            invitation = ctx.state.get("quote_invitation")
+            invitation = ctx.state.get("quote_invitation") or ctx.state.get("intro_message")
             if (invitation and ctx.state.get("invited_request") == ctx.state.get("reply_to")
                     and ctx.state.get("invited_request") and (action == "quote" or action == "message" and ctx.state.get("act") == "offer")):
                 source = ctx.state.get("reply_to")
                 history = self.store.history(self.run, ctx.lead.id)
                 attempted = self.store.attempted(idem)
-                if not current_customer_answer(history, source, None if attempted and action == "message" else invitation):
+                if (not recent_customer_reply(history, source, ctx.now)
+                        or not current_customer_answer(history, source, None if attempted and action == "message" else invitation)):
                     if attempted and action == "message":
                         raise SandboxError(0, "MESSAGE_RECEIPT_UNKNOWN")
                     raise SupersededAnswer("Customer quote request no longer current")
                 reply = next((m for e in reversed(history) if (m := customer_inbound(e)).get("message_id") == source), {})
                 require(explicit_quote_request(reply.get("text", "")) or accepts_quote_invitation(reply.get("text", "")),
                         "No explicit request for this price")
-                requested_price = (action == "message" and body.get("in_reply_to") == source
+                requested_price = (bool(ctx.state.get("quote_invitation")) and action == "message" and body.get("in_reply_to") == source
                                    and body.get("thread_id") == invitation["thread_id"] and body.get("channel") == invitation["channel"])
             authorize(action, body, ctx, replay_confirm=replay, requested_price_reply=requested_price)
             self.store.mark_sent(idem)

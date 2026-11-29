@@ -2,7 +2,7 @@ from datetime import datetime
 from decimal import Decimal
 import re
 
-from agent.core.acceptance import normalize
+from agent.core.acceptance import asks_ticket_price, explicit_quote_request, normalize, program_request, ticket_question_topic
 
 SUPPORTED_TIERS = {"founder": "pass_founder", "operator": "pass_community",
                    "student": "pass_student", "investor": "pass_investor"}
@@ -27,7 +27,11 @@ def requested_quantity(text):
                  rf"\s+(?:adet\s+)?{TICKET}\b", t):
         return 0
     counts = set()
-    for value, noun in QUANTITY.findall(t):
+    for match in QUANTITY.finditer(t):
+        value, noun = match.groups()
+        if re.search(r"\b(?:up to|at (?:least|most)|about|roughly|approximately|around|"
+                     r"en (?:az|fazla|çok)|yaklaşık|tahminen) $", t[:match.start()]):
+            return 0
         # Turkish 'on' is ten. In English 'on tickets' is a prepositional phrase.
         if value == "on" and not (noun.startswith(("bilet", "kişilik")) or re.search(r"\biçin\b", t)):
             continue
@@ -49,6 +53,14 @@ def serves(lead):
 def stated_budget(text):
     """Only a declared total USD cap, never a ticket price or a currency conversion."""
     t = normalize(text)
+    # Keep a declarative limit when a separate sentence asks about the event.
+    # Never strip a qualifier, correction, second amount or competing limit.
+    statement, boundary, followup = t.partition(". ")
+    if (boundary and followup.endswith("?") and not re.search(
+            r"[\d$€£.!;]|\b(?:budget|limit|bütçe\w*|sınır\w*|if|unless|per|each|instead|eğer|kişi|başına)\b", followup)
+            and (asks_ticket_price(followup) or ticket_question_topic(followup)
+                 or explicit_quote_request(followup) or program_request(followup))):
+        t = statement
     if re.search(r"kişi başı|bilet başı|per (?:person|ticket)|each|\?|€|£|\b(?:eur|gbp|try|tl)\b|"
                  r"\b(?:if|unless|hotel|travel|flight|otel|uçak|seyahat|eğer)\b|değil|\bnot\b", t):
         return None
