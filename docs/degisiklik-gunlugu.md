@@ -2,6 +2,10 @@
 
 > 05 §7.2 biçiminde, her eval turundan sonra en üste eklenir. Kural ihlali düzeltmeleri önce gelir. Yarışma kuralları asla gevşetilmez.
 
+## 29 Kasım 2026 · Pano bugünkü ajana uyarlandı
+
+Pano dört bilet türünü okuyor. Student ve Investor için uygunluk başvurusu, organizatör kararı ve `pending_approval` sipariş ayrı adım olarak görünüyor; bekleyen onay başarısız kontrol sayılmıyor. Ajan mesajları artık şablon kataloğuyla eşleştirilerek etiketleniyor, böylece konuşma durumu ilerlese de eski mesajın etiketi korunuyor. Aday adımlar ajanın `journey_message` ve `authorize` fonksiyonlarıyla denetleniyor. Scoreboard, takımın Agent Testing Lab kaydını (2/10) ve 100 persona serisini (80 → 100) gösteriyor. Standart pakette 249, persona paketinde 100 test geçti. Fault lab tatbikatları bugünkü ajanla yeniden çalıştırıldı. [Pano](../dashboard/README.md) · [Senaryo](teslim/demo-senaryosu.md) · [Testler](../tests/test_dashboard.py)
+
 ## 29 Kasım 2026 · Sitedeki on açık test
 
 Dev API'nin kısmi lead kartları için izin ve satış aşaması aynı run ve sürümdeki sunucu durumundan alındı. Tek bir açık senaryo ve ona bağlı lead ile çalıştırma seçeneği eklendi. İki test lead'i için persona bulunamadı ve görüşme başlamadı. Agent Testing Lab 2/10, politika uyumu %100, izinsiz temas 0 ve çift sipariş 0 gösterdi. [Senaryo sonuçları ve tekrar üretme bilgisi](../eval/rounds/hosted-open-lab-20261129/rapor.md)
