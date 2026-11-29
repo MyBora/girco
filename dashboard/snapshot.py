@@ -13,14 +13,14 @@ from decimal import Decimal
 from pathlib import Path
 
 from agent.adapters.sandbox import WRITES
-from agent.config import ROOT
+from agent.config import ROOT, Settings
 from agent.core.acceptance import asks_for_email, explicit_yes, opt_out
 from agent.core.channels import message, templates
 from agent.core.compliance import Blocked, Context, authorize, channel_allowed, check_budget
 from agent.core.models import Lead, Quote
 from agent.runtime.event_loop import current_customer_answer, customer_inbound, inbound
 
-SCHEMA = 2  # bump when the snapshot shape changes; the web app ignores cached snapshots of another schema
+SCHEMA = 3  # bump when the snapshot shape changes; the web app ignores cached snapshots of another schema
 ACTS = ("open", "travel", "matching", "fit", "follow", "offer", "clarify")
 DISCUSSED = ((), ("travel",), ("matching",), ("matching", "travel"))
 STAGE_LABEL = {
@@ -243,7 +243,8 @@ class Builder:
         quote = Quote.model_validate(state["quote"]) if state.get("quote") else None
         return Context(lead, current.get("kind"), datetime.fromisoformat(current["clock"]["now"]),
                        current.get("business_version"), copy.deepcopy(state), quote,
-                       dev_helper=self.view.environment == "mock", expected_kind=current.get("kind"))
+                       dev_helper=self.view.environment == "mock" or (current.get("kind") == "dev" and Settings.load().dev_helper),
+                       expected_kind=current.get("kind"))
 
     def candidates(self, ctx, state, lead_id):
         """Dry-run the agent's own write gate (core.compliance.authorize) for each candidate action."""
@@ -288,11 +289,17 @@ class Builder:
             out.append({"id": channel, "label": label, **(check("message", body, act=act) if body["text"] else
                                                        {"allowed": False, "rule": "No server quote to send yet"})})
         if ctx.quote:
+            out.append({"id": "approval", "label": "Record the customer approval",
+                        **check("approval", {"lead_id": lead_id, "quote_id": ctx.quote.quote_id})})
+            out.append({"id": "hold", "label": "Place the 15-minute seat hold",
+                        **check("hold", {"quote_id": ctx.quote.quote_id})})
             out.append({"id": "confirm", "label": "Confirm the order",
                         **check("confirm", {"quote_id": ctx.quote.quote_id, "hold_id": s.get("hold_id"),
                                             "approval_id": s.get("approval_id")})})
         else:
-            out.append({"id": "confirm", "label": "Confirm the order", "allowed": False, "rule": "No server quote"})
+            for cid, label in (("approval", "Record the customer approval"), ("hold", "Place the 15-minute seat hold"),
+                               ("confirm", "Confirm the order")):
+                out.append({"id": cid, "label": label, "allowed": False, "rule": "No server quote"})
         out.append({"id": "eligibility", "label": "Request eligibility (Student / Investor)", "allowed": False,
                     "rule": "not implemented: the agent has no eligibility write",
                     "not_implemented": "eligibility" not in WRITES})
@@ -313,7 +320,7 @@ class Builder:
         mapping = {
             "start": "ask", "voice": "ask", "end_voice": "quote", "quote": "quote", "whatsapp": "whatsapp",
             "wa_reply": "wait", "email": "email", "accept": "wait", "reconfirm": "email",
-            "approval": "confirm", "hold": "confirm", "confirm": "confirm",
+            "approval": "approval", "hold": "hold", "confirm": "confirm",
         }
         if state.get("handoff"):
             return "handoff", f"Handoff: {state['handoff']}"
@@ -458,7 +465,8 @@ class Builder:
                 "explicit_unconditional_yes": explicit_yes(state.get("answer") or ""),
                 "approval_is_latest_customer_answer": bool(approval_current),
                 "no_blocked_contact_attempts": not lead_audit,
-                "crm_sale_synced": bool(crm_sale and crm_sale["synced"]),
+                # None = written by the agent but not yet sent to the CRM (pending), False = never written.
+                "crm_sale_synced": True if crm_sale and crm_sale["synced"] else (None if crm_sale or state.get("stage") in {"confirm", "crm"} else False),
                 "payment_not_charged": order.get("payment_status") == "not_charged",
             }
             proof = {
@@ -471,7 +479,8 @@ class Builder:
                 "linked_seqs": sorted(s for s in {seq_kind("quote.created", "quote_id", quote.quote_id if quote else None),
                                                   approval_seq, execution["hold"]["seq"] if execution["hold"] else None,
                                                   execution["order"]["seq"]} if s),
-                "checks": checks, "verified": all(checks.values()),
+                "checks": checks, "verified": all(v is True for v in checks.values()),
+                "pending": any(v is None for v in checks.values()) and not any(v is False for v in checks.values()),
             }
 
         return {

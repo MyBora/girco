@@ -128,8 +128,9 @@ export interface Proof {
   approval_message_id: string | null;
   approval_source: string | null;
   linked_seqs: number[];
-  checks: Record<string, boolean>;
+  checks: Record<string, boolean | null>; // null = pending (e.g. CRM write not yet sent)
   verified: boolean;
+  pending: boolean;
 }
 
 export interface LeadView {

@@ -532,7 +532,13 @@ export function ProofCard({ proof, large = false }: { proof: Proof | null; large
   return (
     <div>
       <div className="mb-2 flex flex-wrap items-center gap-2">
-        {proof.verified ? <Badge tone="ok">all checks pass</Badge> : <Badge tone="bad">a check failed</Badge>}
+        {proof.verified ? (
+          <Badge tone="ok">all checks pass</Badge>
+        ) : proof.pending ? (
+          <Badge tone="warn">CRM sync in progress</Badge>
+        ) : (
+          <Badge tone="bad">a check failed</Badge>
+        )}
         {proof.approval_source === "dev_helper" && <Badge tone="warn">approval via dev helper</Badge>}
       </div>
       {row("Order id", <Mono>{proof.order_id}</Mono>)}
@@ -554,8 +560,11 @@ export function ProofCard({ proof, large = false }: { proof: Proof | null; large
       <div className="mt-2 grid grid-cols-1 gap-x-3 gap-y-1 border-t border-line pt-2 sm:grid-cols-2">
         {Object.entries(proof.checks).map(([k, v]) => (
           <div key={k} className="flex items-center gap-1.5 text-[11px]">
-            <StepIcon state={v ? "verified" : "blocked"} size={13} />
-            <span className={v ? "text-muted" : "text-bad"}>{CHECK_LABEL[k] ?? k}</span>
+            <StepIcon state={v === null ? "pending" : v ? "verified" : "blocked"} size={13} />
+            <span className={v === null ? "text-warn" : v ? "text-muted" : "text-bad"}>
+              {CHECK_LABEL[k] ?? k}
+              {v === null && " (pending)"}
+            </span>
           </div>
         ))}
       </div>

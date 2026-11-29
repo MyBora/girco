@@ -78,7 +78,7 @@ Operatör Enter'a basar. Konuşmacı ekran doldukça anlatır. Aşağıdaki mü�
    > "Sipariş için tam ve koşulsuz bir evet gerekiyor. 'Evet ama…' ile hold bile açılmıyor."
 6. **Hold, sipariş, CRM:** 15 dakikalık hold, `confirmed_mock` sipariş, CRM `booked`.
    > "Önce koltuk tutuluyor, sonra sipariş açılıyor, sonra CRM güncelleniyor. Ödeme alınmıyor, bu sentetik bir satış."
-7. **Proof of Sale:** `all checks pass` rozeti.
+7. **Proof of Sale:** önce birkaç saniye sarı `CRM sync in progress` rozeti görünür, ajan satışı CRM'e yazınca `all checks pass` olur.
    > "Dokuz kontrolün hepsi geçti: tutar teklifle aynı, bu müşteri için tek sipariş, audit'te sıfır engellenen temas."
 
 > **Satış uzarsa:** Konuşmacı Known facts kartına geçer: "Bütçe, rol ve hedef CRM'de vardı, ajan bunları hiç sormadı." Satış bitince Proof of Sale'e döner.

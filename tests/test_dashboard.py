@@ -92,3 +92,25 @@ async def test_community_journey_is_read_with_its_own_templates(tmp_path):
     agent_turns = [i for i in lead["journey"] if i["kind"] == "agent"]
     assert agent_turns and all(i["act"] for i in agent_turns)
     assert not any((c["rule"] or "").startswith("not applicable") for c in lead["decision"]["candidates"])
+
+
+async def test_unsent_crm_record_is_pending_not_failed(tmp_path):
+    path = tmp_path / "run.sqlite"
+    await journey(path)
+    raw = read_agent_db(path)
+    for record in raw["crm_records"]:
+        record["synced"] = False  # the moment between saving the sale and publishing it
+    proof = Builder(raw, MockView(raw["mock_world"]), path, tmp_path).build("lead_014")["lead"]["proof"]
+    assert proof["checks"]["crm_sale_synced"] is None
+    assert proof["pending"] and not proof["verified"]
+
+
+async def test_checkout_steps_are_candidates_checked_by_the_agent_gate(tmp_path):
+    path = tmp_path / "run.sqlite"
+    await journey(path, email_reply="")  # quote sent by email, customer has not answered yet
+    lead = snapshot(path, "lead_014")["lead"]
+    cands = {c["id"]: c for c in lead["decision"]["candidates"]}
+    assert lead["stage"] == "accept" and lead["decision"]["selected"] == "wait"
+    for step in ("approval", "hold", "confirm"):
+        assert cands[step]["rule"] == "Missing current unconditional customer approval"
+    assert lead["proof"] is None
