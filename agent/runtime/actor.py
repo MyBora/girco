@@ -56,7 +56,7 @@ async def bootstrap(api, expected_run=None, only_lead=None):
 
 
 async def load_leads(api, only_lead=None):
-    rows = [await api.read("leads/" + path_id(only_lead))] if only_lead else await pages(api, "leads")
+    rows = [await api.read("leads/" + path_id(only_lead))] if only_lead else await pages(api, "leads", limit=200)
     leads = {v["id"]: Lead.model_validate(v) for v in rows}
     api.store.profiles(api.run, leads.values())
     for lid, lead in leads.items():

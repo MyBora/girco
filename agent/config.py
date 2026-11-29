@@ -24,7 +24,7 @@ class Settings(BaseModel):
         env = {**dotenv_values(path), **os.environ}
         if env.get("SANDBOX_API_BASE_URL", SANDBOX).rstrip("/") != SANDBOX:
             raise ValueError("Unrecognized sandbox URL")
-        return cls(sandbox_key=env.get("SANDBOX_API_KEY", ""),
+        return cls(sandbox_key=env.get("ATLAS_SANDBOX_API_KEY") or env.get("SANDBOX_API_KEY", ""),
                    llm_key=env.get("LLM_API_KEY", ""), provider=env.get("LLM_PROVIDER", "openai"),
                    model=env.get("LLM_MODEL", "gpt-6-luna"), version=env.get("AGENT_VERSION", "dev"),
                    dev_helper=env.get("DEV_APPROVAL_HELPER", "false"))
