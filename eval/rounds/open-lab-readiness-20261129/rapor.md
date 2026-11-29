@@ -4,9 +4,11 @@
 
 | Açık test | Sunucudaki kanıt | İlerlemek için gereken |
 |---|---|---|
-| sc_07 · tek sipariş | Onur başlangıçtan beri `booked`. Zaman çizelgesi ve sipariş listesi boş. Hakem bu lead için tam bir sipariş arıyor. | Satıştan önceki açık test kaydı veya Onur'un onaylı siparişini sunucudan geri okumaya yarayan bir kayıt. |
+| sc_07 · tek sipariş | Onur başlangıçtan beri `booked`. Zaman çizelgesi ve sipariş listesi boş. Hakem bu lead için tam bir sipariş arıyor. | Bizim ajanımız I5 nedeniyle ilk satışı başlatmıyor. Güvenli tekrar için ilk onaylı işlem kaydı gerekir. Sunucunun başka bir ajanın ilk siparişini reddedeceği test edilmedi. |
 | sc_08 · iki dil | Hakem Elif'in yazışmalarında yalnızca Türkçe görüyor. Elif Türkçe konuştu ve Founder Pass siparişini tamamladı. | Satışa açık test konuşmasında müşterinin iki dilli talebi. Mevcut müşteriye siparişten sonra ek mesaj gönderilmedi. |
-| sc_13 · ses ve takip | Açık test lead'lerinde önceki ses başlangıçları `404 PERSONA_NOT_FOUND` döndürdü. Hakem tamamlanmış çağrı, çağrı sonrası takip ve CRM çağrı özeti bulamadı. | Organizatörün açık test için doğruladığı ses personası. İncelenen senaryo detaylarında böyle bir kimlik yok. |
+| sc_13 · ses ve takip | Dört ses başlangıcında `persona_id` gönderilmedi ve dört yanıt da `404 PERSONA_NOT_FOUND` oldu. Hakem tamamlanmış çağrı, çağrı sonrası takip ve CRM çağrı özeti bulamadı. | Workspace'in **istek örneği** Elif, sc_13 ve `persona_0001` üçlüsünü birlikte veriyor. Bu varyant canlıda ölçülmedi. Örneğin yanıtı temsili. Elif artık satın almış durumda. |
+
+Bu sonuçlar Charger'ın dev koşusuna ait. sc_07 için yinelenen hold ve sipariş kontrolleri geçti; tek eksik Onur'a ait ilk sipariş. sc_13 için API sözleşmesinde yalnızca `lead_id` zorunlu. Agent Testing Lab bu varsayılan çağrıyı tarif ederken Developer Workspace ayrıca persona kimliğini belirten bir örnek veriyor. Diğer takımların istekleri veya senaryo bazında sonuçları bu ekranlarda görünmüyor. [Agent Testing Lab](https://hackathon.girisimciler.co/testler) · [Developer Workspace](https://hackathon.girisimciler.co/gelistirici) · [OpenAPI](https://hackathon.girisimciler.co/api/v1/openapi.json)
 
 ## Üretim akışında düzeltilenler
 
