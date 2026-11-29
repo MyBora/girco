@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from agent.core.acceptance import asks_for_time, explicit_yes, opt_out
+from agent.core.acceptance import asks_for_time, explicit_yes, only_wants_information, opt_out, program_request
 from agent.core.offers import stated_budget
 from agent.core.privacy import redact
 from test_m2 import elif_actor, setup
@@ -128,3 +128,14 @@ def test_source_facts_do_not_confuse_payment_numbers_prices_or_ambiguous_caps():
     assert asks_for_time("Şimdilik değil.") and not opt_out("Şimdilik değil.", "whatsapp")
     assert opt_out("WhatsApp’tan değil e-postadan yazın.", "whatsapp") == "whatsapp"
     assert explicit_yes("Tamam alalım.") and not explicit_yes("OK")
+
+
+def test_deferred_decision_preserves_requested_content_and_latest_contact_scope():
+    assert asks_for_time("Takvime bakıp ben size dönerim.")
+    assert not asks_for_time("Ben size dönerim. Programı şimdi e-postayla gönderin.")
+    assert program_request("Programı şimdi e-postayla gönderin. Teklif istemiyorum.") == "email"
+    assert program_request("Programı göndermeyin, fiyatı soruyorum.") is None
+    assert opt_out("E-postaları artık bana göndermeyin.", "voice") == "email"
+    assert opt_out("E-postaları göndermeye devam edin.", "email") is None
+    assert only_wants_information("I just need to know whether the hotel is covered.")
+    assert not only_wants_information("Otel masrafı dahil mi? Sonra teklifi konuşalım.")

@@ -8,7 +8,7 @@ from pydantic import ValidationError
 
 from agent.adapters.sandbox import SandboxError
 from agent.core.acceptance import (SHORT_YES, asks_for_email, asks_for_time, asks_for_whatsapp, content_language, explicit_yes, normalize,
-                                   offers_program, opt_out, permanent_language, program_request, whatsapp_only)
+                                   offers_program, only_wants_information, opt_out, permanent_language, program_request, whatsapp_only)
 from agent.core.channels import closing_prompt, journey_message, offer_channel
 from agent.core.compliance import (Blocked, Context, EligibilityChanged, OverBudget, SupersededAnswer,
                                    TicketPreferenceChanged, can_start_journey, channel_allowed, check_budget, eligibility_state,
@@ -351,8 +351,9 @@ class Journey:
                 s["discussed"] = sorted(set(s.get("discussed", [])) | {act})
             s["repeat"] = s.get("repeat", 0) + 1 if s.get("act") == act else 0
             s["act"] = act
+            s["facts_only"] = act in {"travel", "matching"} and only_wants_information(turn["text"])
             turn_no = s["turns"] + 1
-            if act == "travel" and hotel_inquiry and not s.get("travel_trial"):
+            if act == "travel" and hotel_inquiry and not s["facts_only"] and not s.get("travel_trial"):
                 cohort = (self.api.run, s["tier"], s["language"], turn_no)
                 assignment = learning.assign(self.api.store.db, cohort, self.lead_id, turn)
                 if assignment:

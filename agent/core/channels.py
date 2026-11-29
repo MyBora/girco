@@ -36,6 +36,10 @@ def journey_message(act, state, quote=None, *, agenda=(), business_version=None)
         return templates("en" if language.startswith("en") else "tr")[act].format(
             ticket=TICKET_NAMES[state["tier"]], price=state["list_price"])
     text = message(act, language, quote, discussed, version, tier_id=state.get("tier", "pass_founder"), agenda=agenda)
+    if act in {"travel", "matching"} and state.get("facts_only") and text.endswith("?"):
+        facts, boundary, _ = text.rpartition(". ")
+        if boundary:
+            return facts + "."
     if version >= 3:
         catalog = templates("en" if language.startswith("en") else "tr")
         if act == "open":

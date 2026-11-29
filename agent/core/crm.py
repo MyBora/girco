@@ -36,6 +36,7 @@ def handoff_reason(text):
     if any(phrase in text for phrase in ("istemiyorum", "don't", "do not", "do not want", "never mind")):
         return None
     if re.search(r"(?:insanla|temsilci(?:si)?(?:yle| ile))\s+(?:konuşmak|görüşmek)|temsilciye bağla|"
+                 r"\btemsilci(?:si)?(?:ne|ye) (?:aktar|bağla|ilet)\w*|"
                  r"müşteri temsilcisi istiyorum|(?:speak|talk|connect me)\s+(?:to|with)\s+(?:a |an )?"
                  r"(?:human|person|representative)\b|human agent please", text):
         return "Müşteri bir ekip üyesi istedi"

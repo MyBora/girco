@@ -21,8 +21,13 @@ def explicit_yes(text):
 
 def program_request(text):
     """Identify the requested content even when a separate clause closes a channel."""
-    clauses = re.split(r"[,;.!]|\b(?:ama|ancak|but|instead)\b", normalize(text))
-    request = " ".join(part for part in clauses if not opt_out(part, "voice"))
+    clauses = re.split(r"(?<=[?!])|[,;.]|\b(?:ama|ancak|but|instead)\b", normalize(text).replace("’", "'"))
+    allowed = [part for part in clauses if not opt_out(part, "voice")]
+    # A refusal of the offer can accompany a positive request for the agenda.
+    request = " ".join(part for part in allowed if not (
+        re.search(r"\b(?:teklif\w*|quote|offer)\b", part)
+        and re.search(r"istemiyorum|don't want|do not want", part)
+        and not re.search(r"program|agenda|schedule", part)))
     if (not re.search(r"\b(?:program(?:me|[ıi]\w*)?|agenda|schedule)\b", request)
             or re.search(r"don't|do not|never|gönderme|paylaşma|yollama|istemiyorum", request)
             or not re.search(r"\?|gönder|paylaş|incele|send|share|see the|yes to the|e-?mail (?:me )?the", request)):
@@ -35,12 +40,12 @@ def program_request(text):
 def content_language(text):
     t = normalize(text)
     selections = set()
-    for part in re.split(r"[,;.!]|\b(?:but|ama)\b", t):
+    for part in re.split(r"[,;.?!]|\b(?:but|ama)\b", t):
         if re.search(r"\b(?:not|don't|no)\b|istemiyorum|olmasın", part):
             continue
-        if re.search(r"\bingilizce\b|\bin english\b", part):
+        if re.search(r"\bingilizce\b|\b(?:in|use) english\b|\benglish,? please\b", part):
             selections.add("en")
-        if re.search(r"\btürkçe\b|\bin turkish\b", part):
+        if re.search(r"\btürkçe\b|\b(?:in|use) turkish\b|\bturkish,? please\b", part):
             selections.add("tr")
     return selections.pop() if len(selections) == 1 else None
 
@@ -65,8 +70,15 @@ def offers_program(text):
 
 
 def asks_for_time(text):
-    """A stand-alone request for time leaves the current offer unanswered."""
+    """Leave the initiative with the buyer when they reserve the next decision."""
     reply = normalize(text).replace("’", "'")
+    if re.search(r"\b(?:ben (?:size |sana )?(?:geri )?dönerim|geri dönüş (?:yapacağım|yaparım)|"
+                 r"(?:cevabımı|kararımı) (?:ben |kendim )?(?:bildireceğim|ileteceğim)|"
+                 r"(?:karar verince|karar verdiğimde) (?:kendim |ben )?(?:yazacağım|döneceğim)|"
+                 r"(?:i'll|i will|we'll|we will) (?:get back to you|let you know|contact you|reach out)|"
+                 r"(?:şimdi|henüz) karar (?:vermiyorum|vermedim)|(?:i |we )?(?:haven't|have not) decided yet)\b", reply):
+        # A buyer may defer the purchase while requesting content right now.
+        return not (program_request(text) is not None or asks_for_email(text) or asks_for_whatsapp(text))
     if reply in {"şimdilik değil", "not right now", "not for now"}:
         return True
     return bool(re.fullmatch(
@@ -76,6 +88,14 @@ def asks_for_time(text):
         r"|(?:(?:let me|i'll|i (?:need|want) to) (?:think (?:about it|it over)|"
         r"(?:discuss (?:it|this) with|(?:speak|talk) to|check with) my (?:partner|team))"
         r"|i need (?:some )?time to (?:think|decide))(?: first)?", reply))
+
+
+def only_wants_information(text):
+    reply = normalize(text).replace("’", "'")
+    return bool(re.search(
+        r"\b(?:sadece|yalnızca|yalnizca)\b[^.!?]{0,85}\b(?:bilmek|öğrenmek|merak|bilgi|soruyorum)\b|"
+        r"\b(?:başka sorum yok|satış sorusu sormayın|just answer|just (?:want|need) to know|"
+        r"only (?:want to know|asking|need to know)|no follow[- ]?up questions?)\b", reply))
 
 
 def asks_for_email(text):
@@ -110,7 +130,8 @@ def opt_out(text, channel):
     scopes = set()
     if re.search(r"aramayın|bir daha arama|(?:do not|don't|never|stop) call|no (?:more )?(?:phone )?calls", t):
         scopes.add("voice")
-    if re.search(r"(?:e-?posta|e-?mail)(?:yla|dan|den|le| ile)? (?:gönderme|yazma|istemi|atma)|"
+    if re.search(r"(?:e-?posta|e-?mail)(?:ları|larıma|larınızı|larınız|larını|yla|dan|den|le| ile)?"
+                 r"(?: (?:artık|bana|bir daha))* (?:(?:gönderme|yazma|atma)(?:y[ıi]n(?:[ıi]z)?)?\b|istemiyorum\b)|"
                  r"(?:do not|don't|never|stop) e-?mail|no (?:more )?e-?mails", t):
         scopes.add("email")
     if re.search(r"whatsapp.{0,18}(?:yazma|gönderme|atma|istemi)|whatsapp(?:'tan|tan| üzerinden) değil|"
