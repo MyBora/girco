@@ -1,5 +1,9 @@
 # Değişiklik Günlüğü (eval turları)
 
+## 29 Kasım 2026 · Mevcut rezervasyonu devralma
+
+Yerel geçmişi boş ajan geçerli rezervasyonu ve onayı eşleştirerek tek sipariş açtı. CRM önceki siparişlerin numarasını ve durumunu gösteriyor. 708 test geçti. Aktif dev koşusunda resmî skor 7/10. Önceki koşuda 9/10. [Deney raporu](../eval/rounds/inherited-checkout-dev/rapor.md)
+
 > 05 §7.2 biçiminde, her eval turundan sonra en üste eklenir. Kural ihlali düzeltmeleri önce gelir. Yarışma kuralları asla gevşetilmez.
 
 ## 29 Kasım 2026 · 12.26 TSİ, açık Lab yine 9/10

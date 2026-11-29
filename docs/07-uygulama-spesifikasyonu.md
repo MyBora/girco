@@ -478,6 +478,8 @@ evidence: <turn_id|message_id>: "<müşterinin cümlesi, kısa>"
 
 ## 17. Bilinmeyenler: varsayılan davranış ve tespit
 
+Yerel kayıt olmadan başlatılan ajan, ilk satış temasından önce sunucudaki önceki rezervasyonu araştırır. Geçerli teklif, izinli kanalda teslim edilmiş fiyatlı soru, müşterinin güncel açık onayı ve aynı rezervasyon eşleşince mevcut işlem tamamlanır. Uygunluk gerektiren bilette onaylı başvuru aranır. Eksik veya çelişkili işlem ekip incelemesine gider. Başlangıçta mevcut sipariş CRM’de numarası ve durumuyla gösterilir. [Kanıtlar](../eval/rounds/inherited-checkout-dev/rapor.md)
+
 **29 Kasım, Lab dışı yerel deney.** Ses izni baştan kapalı olan, yazılı temasa izinli ve temas geçmişi olmayan uygun müşteri için §8'deki ilk kanal sırası çalışır. Daha önce kaydedilmiş iletişim reddi yeni bir kanaldan soğuk teması engeller. Sadece ses izni olan müşteriye yazılı teklif gitmez. Bir konuşmada fiyatı sormak ile siparişi onaylamak ayrı kararlardır. Yazılı davete yanıt veren müşterinin fiyat talebi teklif oluşturulurken ve gönderilirken güncel olmalıdır. Çelişkili mesaj kaydı ilgili müşteri için incelemeye alınır. Aynı sayfadaki diğer müşterilerin olayları işlenir. Bunlar yerel gözlemlerdir. [Önce ve sonra ölçümleri](../eval/rounds/outside-lab-local/rapor.md)
 
 **29 Kasım, açık sc_08.** Yeni dev koşusunda Elif'in ilk görüşmesini sc_08 ile açtığımızda müşteri fiyat itirazında İngilizceye, WhatsApp isteğinde tekrar Türkçeye geçti. Mevcut ajan davranışıyla hakem hem sc_08'i hem sc_13'ü geçirdi. Açık testi tekrarlarken satış öncesi başlangıç ve seçilen senaryo kaydedilir. Ajanın dil kararı müşterinin sözlerine ve ifade ettiği tercihe dayanır. [Görüşme ve kanıtlar](../eval/rounds/bilingual-open-dev-20261129/rapor.md)
