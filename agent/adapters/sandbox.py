@@ -11,6 +11,7 @@ from agent.config import SANDBOX
 from agent.core.channels import closing_prompt
 from agent.core.compliance import SupersededAnswer, authorize, authorize_evaluation, path_id, require
 from agent.core.idempotency import key
+from agent.core.privacy import redact_fields
 from agent.runtime.limiter import AdaptiveLimiter
 from agent.runtime.event_loop import current_customer_answer
 
@@ -18,6 +19,7 @@ from agent.runtime.event_loop import current_customer_answer
 class SandboxError(Exception):
     def __init__(self, status, code):
         self.status, self.code = status, code
+        self.uncertain = False
         super().__init__(f"Sandbox HTTP {status}: {code}")
 
 
@@ -76,6 +78,7 @@ class Sandbox:
 
     async def _request(self, method, path, *, refresh=None, before=None, **kwargs):
         require(method == "GET" or (refresh is not None and before is not None), "Every write requires compliance")
+        uncertain = False
         for attempt in range(5):
             response = None
             if refresh:
@@ -89,6 +92,7 @@ class Sandbox:
                     response = await self._http.request(method, path, **kwargs)
                 except httpx.TransportError:
                     error = SandboxError(0, "TRANSPORT_ERROR")
+                    uncertain = True
                 else:
                     self.last_request_id = response.headers.get("X-Request-Id")
                     if response.is_success:
@@ -98,17 +102,20 @@ class Sandbox:
                                 self.etags[path] = response.headers["ETag"]
                             else:
                                 self.etags.pop(path, None)
-                        return response.json() if response.content else {}
+                        return redact_fields(response.json()) if response.content else {}
                     try:
                         code = response.json()["error"]["code"]
                     except (KeyError, ValueError, TypeError):
                         code = "UNEXPECTED_RESPONSE"
                     error = SandboxError(response.status_code, code)
+                    uncertain |= response.status_code >= 500 or code == "IDEMPOTENCY_IN_PROGRESS"
+                    error.uncertain = uncertain
                     if response.status_code not in {429, 500, 502, 503, 504} and code != "IDEMPOTENCY_IN_PROGRESS":
                         raise error
             pause = delay(response, attempt)
             self.limiter.observe(True, cooldown=pause if response is not None and response.status_code in {429, 503} else 0)
             if attempt == 4:
+                error.uncertain = uncertain
                 raise error
             await self.sleep(pause)
 
@@ -149,9 +156,11 @@ class Sandbox:
                 headers["If-Match"] = if_match
 
         headers = {"Idempotency-Key": idem}
+        previously_sent = action == "confirm" and self.store.attempted(idem)
         try:
             result = await self._request(method, route, refresh=refresh, before=before, json=body, headers=headers)
         except SandboxError as exc:
+            exc.uncertain |= previously_sent
             if exc.code in {"OPTED_OUT", "CHANNEL_CONSENT_REQUIRED"}:
                 if action in {"approval", "hold", "confirm"}:
                     scope = ctx.state.get("closing_channel", "email")

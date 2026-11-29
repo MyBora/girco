@@ -1,3 +1,6 @@
+community_option: "Community Pass includes the main stage and open sessions. Would you like to explore this option?"
+list_price: "The published price per {ticket} is {price} USD. Your current quote shows any applicable discount."
+budget_question: "Is your concern the ticket price or the total cost including travel and accommodation in Istanbul?"
 market_open:
   EU_AND_UK: "Hi, I’m the AI assistant for Global Connect. I’m calling about our Istanbul event connecting the European and Turkish startup communities. Is now a good time?"
   US: "Hi, I’m the AI assistant for Global Connect. I’m calling about our Istanbul event connecting the US and Turkish startup communities. Is now a good time?"

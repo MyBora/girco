@@ -1,6 +1,7 @@
 """The write boundary accepts only milestone operations, with positive evidence."""
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
+from decimal import Decimal
 import re
 
 from agent.core.acceptance import explicit_yes
@@ -30,8 +31,9 @@ class EligibilityChanged(Blocked):
     pass
 
 
-def check_budget(quote, lead):
-    if quote.final_price_usd > lead.budget_usd:
+def check_budget(quote, lead, state=None):
+    declared = (state or {}).get("budget_evidence")
+    if quote.final_price_usd > lead.budget_usd or (declared and quote.final_price_usd > Decimal(declared["amount"])):
         raise OverBudget("Quote exceeds stated budget")
 
 
@@ -106,8 +108,15 @@ def authorize(action, body, ctx, *, replay_confirm=False):
     if action in {"activity", "patch"}:
         if action == "patch":
             limits = {"notes": 4000, "next_action": 500, "key_objection": 500, "deal_stage": 32}
-            require(body and all(k in limits and isinstance(v, str) and 0 < len(v) <= limits[k]
-                                 for k, v in body.items()), "Unwritable CRM field")
+            for k, v in body.items():
+                if k == "budget_usd":
+                    evidence = s.get("budget_evidence") or {}
+                    require(type(v) in {int, float} and str(v) == evidence.get("crm_value"), "Unverified CRM budget")
+                elif k == "preferred_language":
+                    require(v in {"tr", "en"} and v == s.get("requested_language"), "Unverified CRM language")
+                else:
+                    require(k in limits and isinstance(v, str) and 0 < len(v) <= limits[k], "Unwritable CRM field")
+            require(body, "Empty CRM patch")
             if "deal_stage" in body:
                 require(advance_stage(lead.deal_stage, body["deal_stage"]), "Invalid CRM stage transition")
         else:
@@ -133,7 +142,7 @@ def authorize(action, body, ctx, *, replay_confirm=False):
         if "subject" in body:
             name = TICKET_NAMES[s.get("tier", "pass_founder")]
             require(channel == "email" and body["subject"] in {"Your Istanbul event quote", "İstanbul etkinliği teklifiniz",
-                    "Istanbul event program", "İstanbul etkinlik programı",
+                    "Istanbul event program", "İstanbul etkinlik programı", "Community Pass",
                     name + " application", name + " başvurunuz"}, "Unverified subject")
     if action in {"turn", "message"}:
         act = s.get("act")
@@ -144,15 +153,25 @@ def authorize(action, body, ctx, *, replay_confirm=False):
                     "Invalid eligibility notice")
             if eligibility_state(ctx) not in allowed:
                 raise EligibilityChanged("Eligibility notice no longer current")
+        elif act == "community_option":
+            price = Decimal(s["community_price"])
+            declared = (s.get("budget_evidence") or {}).get("amount", lead.budget_usd)
+            require(action == "message" and s.get("stage") == "budget_option"
+                    and channel == s.get("budget_channel") and s.get("community_version") == ctx.version
+                    and 0 < price * s.get("quantity", 1) <= min(Decimal(declared), lead.budget_usd),
+                    "Alternative no longer available for this budget")
+        elif act == "list_price":
+            require(action == "turn" and s.get("catalog_version") == ctx.version and s.get("list_price"),
+                    "Unverified current list price")
         else:
-            require(act in {"open", "travel", "matching", "fit", "follow", "offer", "clarify", "program"}, "Unknown template")
+            require(act in {"open", "travel", "matching", "fit", "follow", "offer", "clarify", "program", "budget_question"}, "Unknown template")
         if act == "program":
             require(s.get("program_channel") == channel and s.get("program_source"), "Missing program request")
         require(body["text"] == journey_message(act, s, ctx.quote, agenda=ctx.agenda, business_version=ctx.version),
                 "Unverified outgoing text")
         if act in {"offer", "clarify"}:
             require(ctx.quote and ctx.quote.lead_id == lead.id and ctx.quote.valid(ctx.now, ctx.version), "Stale price")
-            check_budget(ctx.quote, lead)
+            check_budget(ctx.quote, lead, s)
         if action == "turn":
             require(s["turns"] < 16 and s.get("repeat", 0) < 3, "Voice turn budget")
             require(s.get("voice_started") and (datetime.now(timezone.utc) - datetime.fromisoformat(s["voice_started"])).total_seconds() < 600,
@@ -177,7 +196,7 @@ def authorize(action, body, ctx, *, replay_confirm=False):
     if action in {"approval", "hold", "confirm"}:
         q = ctx.quote
         if q and not booked_replay:
-            check_budget(q, lead)
+            check_budget(q, lead, s)
         require(channel_allowed(ctx, s.get("closing_channel", "email")), "Consent withdrawn during checkout")
         require(q and q.lead_id == lead.id and q.tier_id == s.get("tier", "pass_founder") and q.quantity == s.get("quantity", 1)
                 and (q.valid(ctx.now, ctx.version) or booked_replay)

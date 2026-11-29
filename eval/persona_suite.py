@@ -188,11 +188,18 @@ async def run(split):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--split", choices=("dev", "holdout", "all"), default="dev")
+    parser.add_argument("--split", choices=("dev", "holdout", "all"))
+    parser.add_argument("--saved", type=Path, help="Read saved case outcomes without running any personas.")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--compare", type=Path, help="Exit nonzero on any lost passing case or new failed check.")
     args = parser.parse_args()
-    report = asyncio.run(run(args.split))
+    if args.saved:
+        report = json.loads(args.saved.read_text(encoding="utf8"))
+        if args.split and args.split != "all":
+            cases = [r for r in report["cases"] if r["split"] == args.split]
+            report = {**report, "cases": cases, "total": len(cases), "passed": sum(not r["failures"] for r in cases)}
+    else:
+        report = asyncio.run(run(args.split or "dev"))
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf8")
@@ -202,6 +209,11 @@ def main():
         print("Remaining checks:", dict(remaining.most_common()))
     if args.compare:
         previous = json.loads(args.compare.read_text(encoding="utf8"))
+        if args.saved:
+            selected = [r for r in previous["cases"] if args.split in {None, "all"} or r["split"] == args.split]
+            ids = [r["id"] for r in report["cases"]]
+            if not ids or len(set(ids)) != len(ids) or sorted(ids) != sorted(r["id"] for r in selected):
+                parser.error("Saved comparisons require the same distinct case IDs in both samples")
         baseline = {row["id"]: set(row["failures"]) for row in previous["cases"]}
         if previous["corpus_sha256"] != report["corpus_sha256"] or not all(r["id"] in baseline for r in report["cases"]):
             parser.error("Baseline must contain these cases and the same corpus")
@@ -209,6 +221,12 @@ def main():
         regressions = {k: v for k, v in regressions.items() if v}
         recovered = [row["id"] for row in report["cases"] if baseline[row["id"]] and not row["failures"]]
         print("Newly passing:", ", ".join(recovered) or "none")
+        if args.saved:
+            for split in sorted({r["split"] for r in report["cases"]}):
+                cases = [r for r in report["cases"] if r["split"] == split]
+                wins = sum(not r["failures"] for r in cases)
+                before = sum(not baseline[r["id"]] for r in cases)
+                print(f"{split}: {before}/{len(cases)} -> {wins}/{len(cases)}")
         if regressions:
             print(json.dumps(regressions))
             raise SystemExit(1)

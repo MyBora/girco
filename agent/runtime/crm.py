@@ -21,6 +21,10 @@ async def publish(api, ctx, lead_id):
         for attempt in range(3):
             ctx.lead = Lead.model_validate(await api.read(route))
             patch = card_patch(ctx.lead, record)
+            if "budget_usd" in patch and str(patch["budget_usd"]) != (ctx.state.get("budget_evidence") or {}).get("crm_value"):
+                del patch["budget_usd"]
+            if "preferred_language" in patch and patch["preferred_language"] != ctx.state.get("requested_language"):
+                del patch["preferred_language"]
             if not patch:
                 break
             etag = api.etags.get(route)

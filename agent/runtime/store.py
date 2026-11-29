@@ -3,6 +3,7 @@ import json
 import sqlite3
 from pathlib import Path
 from agent.core.acceptance import opt_out
+from agent.core.privacy import redact_fields
 from agent.runtime.event_loop import suppressions
 
 
@@ -127,7 +128,7 @@ class Store:
                 if e.get("run_id", run) != run:
                     raise ValueError("Event belongs to another run")
                 kind = e["event_type"]
-                data = json.dumps(e)
+                data = json.dumps(redact_fields(e))
                 inserted = self.db.execute("INSERT OR IGNORE INTO events VALUES(?,?,?,?,?)",
                                            (run, e["event_id"], e.get("lead_id"), kind, data))
                 if inserted.rowcount and e.get("lead_id"):
@@ -173,7 +174,7 @@ class Store:
     def wake_signals(self, run):
         rows = self.db.execute("""
             SELECT lead, MAX(rowid) FROM events WHERE run=? AND kind IN
-            ('message.received','message.delivered','lead.updated','order.confirmed_mock','eligibility.approved',
+            ('message.received','message.delivered','message.failed','lead.updated','order.confirmed_mock','eligibility.approved',
              'eligibility.rejected','matchmaking.approved','matchmaking.rejected')
             GROUP BY lead""", (run,))
         return dict(rows)

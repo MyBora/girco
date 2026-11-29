@@ -1,7 +1,9 @@
 from datetime import datetime
+from decimal import Decimal
 import re
 
 from agent.core.acceptance import normalize
+from agent.core.privacy import MASK
 
 
 STAGES = ("new", "contacted", "interested", "qualified", "proposal_sent")
@@ -15,6 +17,10 @@ def advance_stage(current, requested):
 
 def handoff_reason(text):
     text = normalize(text).replace("’", "'")
+    if MASK in text or re.search(r"kartımdan|ödeme (?:linki|bağlantısı|adımı|bilgileri)|nasıl öde|"
+                                 r"\b(?:how (?:can|do) i pay|payment (?:link|details)|charged my card|"
+                                 r"when (?:will|is) my card)\b", text):
+        return "Ödeme sorusunu ekip değerlendirsin"
     for clause in re.split(r"[.!;]|\b(?:but|ama|ancak)\b", text):
         if re.search(r"\b(?:no|not|never|don't|without)\b|n't\b|istemiyorum|gerekmiyor|gerek yok|istemiyoruz", clause):
             continue
@@ -45,6 +51,10 @@ def card_patch(lead, record):
         current = getattr(lead, field)
         if field == "deal_stage":
             if advance_stage(current, value):
+                changes[field] = value
+        elif field == "budget_usd":
+            baseline = record["baseline"].get(field)
+            if baseline is not None and current == Decimal(str(baseline)) and current != Decimal(str(value)):
                 changes[field] = value
         elif current == record["baseline"].get(field) and current != value:
             changes[field] = value

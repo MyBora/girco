@@ -14,7 +14,8 @@ from agent.runtime.event_loop import inbound
 from agent.runtime import learning
 
 
-WAITING = {"Yanıt veya onay bekliyor", "Uygunluk kararı bekleniyor", "Sipariş onay bekliyor"}
+WAITING = {"Yanıt veya onay bekliyor", "Uygunluk kararı bekleniyor", "Sipariş onay bekliyor",
+           "Sipariş sonucu araştırılıyor", "Teslim bekleniyor"}
 STAGES = {"booked": "Biletli", "contacted": "İletişim kuruldu", "qualified": "Nitelikli müşteri",
           "interested": "İlgileniyor", "not_interested": "İlgilenmiyor", "proposal_sent": "Teklif iletildi",
           "new": "Yeni"}
@@ -38,6 +39,12 @@ def display_time(raw):
 
 
 def status(profile, state, suppressed, initial):
+    if state.get("stage") == "reconcile_order":
+        return "Sipariş sonucu araştırılıyor"
+    if state.get("recovery_review"):
+        return "İnsana devir"
+    if state.get("stage") == "program_delivery":
+        return "Teslim bekleniyor"
     if state.get("order_id") and state.get("order_state") == "pending_approval":
         return "Sipariş onay bekliyor"
     if state.get("order_id"):
@@ -52,7 +59,7 @@ def status(profile, state, suppressed, initial):
         return "Takip kapalı"
     if state.get("stage") == "eligibility_wait":
         return "Uygunluk kararı bekleniyor"
-    if state.get("stage") in {"accept", "wa_reply", "approval"}:
+    if state.get("stage") in {"accept", "wa_reply", "approval", "budget_choice"}:
         return "Yanıt veya onay bekliyor"
     if profile["deal_stage"] == "booked":
         return "CRM’de biletli"
@@ -165,7 +172,9 @@ def card(lid, profile, state, blocked, label, events, trial, deadline):
              "Kayıtlı itiraz": profile.get("key_objection"), "Teklif kaydı": quote.get("quote_id"),
              "Teklif tutarı": str(quote["final_price_usd"]) + " USD" if quote else None,
              "Uygunluk başvurusu": state.get("eligibility_id"), "Onay mesajı": state.get("evidence"),
-             "Sipariş kaydı": state.get("order_id")}
+             "Sipariş kaydı": state.get("order_id"), "Program mesajı": (state.get("program_receipt") or {}).get("message_id")}
+    if budget := state.get("budget_evidence"):
+        facts["Müşterinin toplam bütçesi"] = f'{budget["amount"]} USD · {budget["channel"]} · {budget["source"]}'
     fields = "".join(f"<div><dt>{key}</dt><dd>{escape(value)}</dd></div>" for key, value in facts.items() if value)
     group = ("handoff" if label == "İnsana devir" else "waiting" if label in WAITING
              else "sales" if label == "Bu çalıştırmada satış" else "other")

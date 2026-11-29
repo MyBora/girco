@@ -1,3 +1,6 @@
+community_option: "Community Pass ana sahne ve açık oturumlara erişim sağlıyor. Bu biletin kapsamını değerlendirmek ister misiniz?"
+list_price: "{ticket} için kişi başına liste fiyatı {price} USD. Uygun indirim varsa güncel teklifte görünür."
+budget_question: "Sizi düşündüren biletin tutarı mı, yoksa İstanbul’a ulaşım ve konaklama dahil toplam masraf mı?"
 market_open:
   EU_AND_UK: "Merhaba, Global Connect’in yapay zekâ asistanıyım. İstanbul’da Avrupa ve Türkiye girişim ekosistemlerinden katılımcıları buluşturan etkinlik için arıyorum. Şimdi müsait misiniz?"
   US: "Merhaba, Global Connect’in yapay zekâ asistanıyım. ABD ve Türkiye girişim ekosistemlerini İstanbul’da buluşturan etkinlik için arıyorum. Şimdi müsait misiniz?"

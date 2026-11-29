@@ -28,8 +28,13 @@ def offer_channel(state):
 
 def journey_message(act, state, quote=None, *, agenda=(), business_version=None):
     version = state.get("copy_version", 1)
-    language = state["language"]
+    language = (state.get("program_language") or state["language"]) if act == "program" else state["language"]
     discussed = state.get("discussed", ())
+    if act in {"community_option", "budget_question"}:
+        return templates("en" if language.startswith("en") else "tr")[act]
+    if act == "list_price":
+        return templates("en" if language.startswith("en") else "tr")[act].format(
+            ticket=TICKET_NAMES[state["tier"]], price=state["list_price"])
     text = message(act, language, quote, discussed, version, tier_id=state.get("tier", "pass_founder"), agenda=agenda)
     if version >= 3:
         catalog = templates("en" if language.startswith("en") else "tr")

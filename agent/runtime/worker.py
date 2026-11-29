@@ -2,6 +2,7 @@
 import asyncio
 from collections import Counter
 from datetime import datetime
+from decimal import Decimal
 from time import monotonic
 
 from agent.adapters.sandbox import SandboxError
@@ -27,7 +28,7 @@ class Worker:
         if stage in {"done", "stopped"}:
             return None
         # A lost confirm receipt or post-order CRM write still needs reconciliation.
-        if stage in {"confirm", "crm", "end_voice"}:
+        if stage in {"confirm", "reconcile_order", "crm", "end_voice", "program_delivery"}:
             return 0
         if lead.deal_stage in {"booked", "not_interested"} or lead.permissions.opted_out_all:
             return None
@@ -64,6 +65,7 @@ class Worker:
         now = datetime.fromisoformat(run["clock"]["now"]).timestamp()
         schedule = api.store.schedule(api.run)
         ready = []
+        prices = {t["id"]: Decimal(str(t["price_usd"])) for t in self.tickets}
         pending = {row[0] for row in api.store.db.execute(
             "SELECT DISTINCT lead FROM crm_records WHERE run=? AND synced=0", (api.run,))}
         for lid, lead in self.leads.items():
@@ -76,13 +78,16 @@ class Worker:
             state = api.store.state(api.run, lid)
             priority = 0 if lid in pending else self.priority(lead, state, signal > seen)
             if priority is not None:
-                ready.append((priority, due, -lead.intent_score, lid, signal))
+                # Use the CRM's own tier/goal/budget only to break ties between new leads.
+                fit = priority == 2 and lead.interested_tier in prices and lead.budget_usd >= prices[lead.interested_tier]
+                goal = priority == 2 and bool((lead.details or {}).get("primary_goal"))
+                ready.append((priority, due, -int(fit), -int(goal), -lead.intent_score, lid, signal))
 
         result = Counter()
         jobs = iter(sorted(ready))
 
         async def consume():
-            for _, _, _, lid, signal in jobs:
+            for *_, lid, signal in jobs:
                 journey = Journey(api, self.model, run, self.leads[lid], self.tickets, self.campaigns,
                                   self.helper, wait_seconds=0)
                 try:

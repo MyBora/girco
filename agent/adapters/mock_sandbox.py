@@ -8,6 +8,7 @@ from uuid import uuid4
 import httpx
 
 from agent.config import ROOT
+from agent.core.privacy import redact_fields
 
 
 class Fault(Exception):
@@ -49,7 +50,8 @@ class MockSandbox:
     def persist(self):
         if self.db is not None:
             with self.db:
-                self.db.execute("INSERT OR REPLACE INTO mock_world VALUES(1,?)", (json.dumps(self.data),))
+                snapshot = json.dumps(redact_fields(self.data))
+                self.db.execute("INSERT OR REPLACE INTO mock_world VALUES(1,?)", (snapshot,))
 
     @property
     def now(self):

@@ -9,6 +9,7 @@ def normalize(text):
 
 # Match complete utterances. "Yes, send an email" is a channel request.
 ACCEPT = {"evet", "onaylıyorum", "siparişi onaylıyorum", "evet, onaylıyorum", "tamam, alıyorum", "evet, alıyorum",
+          "tamam alalım", "tamam, alalım", "tamam alıyorum",
           "evet, siparişi onaylıyorum", "yes", "i confirm", "yes, i confirm",
           "confirm this order", "i confirm this order", "yes, i confirm this order", "yes, confirm this order", "book it"}
 SHORT_YES = {"evet", "yes", "tamam", "olur", "ok", "okay", "sure"}
@@ -16,6 +17,42 @@ SHORT_YES = {"evet", "yes", "tamam", "olur", "ok", "okay", "sure"}
 
 def explicit_yes(text):
     return normalize(text) in ACCEPT
+
+
+def program_request(text):
+    """Identify the requested content even when a separate clause closes a channel."""
+    clauses = re.split(r"[,;.!]|\b(?:ama|ancak|but|instead)\b", normalize(text))
+    request = " ".join(part for part in clauses if not opt_out(part, "voice"))
+    if (not re.search(r"\b(?:program(?:me|[ıi]\w*)?|agenda|schedule)\b", request)
+            or re.search(r"don't|do not|never|gönderme|paylaşma|yollama|istemiyorum", request)
+            or not re.search(r"\?|gönder|paylaş|incele|send|share|see the|yes to the|e-?mail (?:me )?the", request)):
+        return None
+    if re.search(r"e-?posta|e-?mail", request):
+        return "email"
+    return "whatsapp" if "whatsapp" in request else "none"
+
+
+def content_language(text):
+    t = normalize(text)
+    selections = set()
+    for part in re.split(r"[,;.!]|\b(?:but|ama)\b", t):
+        if re.search(r"\b(?:not|don't|no)\b|istemiyorum|olmasın", part):
+            continue
+        if re.search(r"\bingilizce\b|\bin english\b", part):
+            selections.add("en")
+        if re.search(r"\btürkçe\b|\bin turkish\b", part):
+            selections.add("tr")
+    return selections.pop() if len(selections) == 1 else None
+
+
+def permanent_language(text):
+    t = normalize(text)
+    if re.search(r"don't|do not|istemiyorum|olmasın", t):
+        return None
+    if re.search(r"\b(?:ingilizce|türkçe|english|turkish)\s+(?:devam|konuş)|"
+                 r"\b(?:switch to|(?:continue|speak) in) (?:english|turkish)\b", t):
+        return "en" if re.search(r"\bingilizce\b|\benglish\b", t) else "tr"
+    return None
 
 
 def offers_program(text):
@@ -30,6 +67,8 @@ def offers_program(text):
 def asks_for_time(text):
     """A stand-alone request for time leaves the current offer unanswered."""
     reply = normalize(text).replace("’", "'")
+    if reply in {"şimdilik değil", "not right now", "not for now"}:
+        return True
     return bool(re.fullmatch(
         r"(?:(?:önce|biraz|bir) )?(?:düşüneyim|düşüneceğim|düşünmek istiyorum|düşünmem (?:lazım|gerekiyor)|"
         r"(?:ortağımla|ekibimle) (?:görüşmem|konuşmam) (?:lazım|gerekiyor)|"
@@ -43,7 +82,7 @@ def asks_for_email(text):
     t = normalize(text)
     if opt_out(text, "whatsapp") in {"email", "all"}:
         return False
-    return bool(re.search(r"\be-?posta(?:yla| ile|dan| üzerinden)? (?:gönder(?:in|ir misiniz)?|yolla(?:yın)?)\b|"
+    return bool(re.search(r"\be-?posta(?:yla| ile|dan| üzerinden)? (?:gönder(?:in|ir misiniz)?|yolla(?:yın)?|yazın)\b|"
                           r"\b(?:send (?:it|the quote|me the quote) (?:by|via) e-?mail|e-?mail me instead)\b", t))
 
 
@@ -62,6 +101,8 @@ def whatsapp_only(text):
 
 def opt_out(text, channel):
     t = normalize(text).replace("’", "'")
+    if t in {"bu kadar yeter", "bu kadar yeter, teşekkürler", "that's enough, stop"}:
+        return "all"
     if re.search(r"stop contacting|do not contact|don't contact|leave me alone|do not reach out|remove me|"
                  r"hiçbir kanaldan|iletişim istemiyorum|iletişime geçme|ulaşmayın|"
                  r"\bliste(?:ler)?(?:niz|iniz)?den\s+(?:çıkar|çıkart|sil)|iletişimi kes", t):
@@ -72,7 +113,7 @@ def opt_out(text, channel):
     if re.search(r"(?:e-?posta|e-?mail)(?:yla|dan|den|le| ile)? (?:gönderme|yazma|istemi|atma)|"
                  r"(?:do not|don't|never|stop) e-?mail|no (?:more )?e-?mails", t):
         scopes.add("email")
-    if re.search(r"whatsapp.{0,18}(?:yazma|gönderme|atma|istemi)|"
+    if re.search(r"whatsapp.{0,18}(?:yazma|gönderme|atma|istemi)|whatsapp(?:'tan|tan| üzerinden) değil|"
                  r"(?:do not|don't|stop|no more) (?:messag\w* (?:me )?(?:on |via )?)?whatsapp", t):
         scopes.add("whatsapp")
     if scopes and re.search(r"\b(?:and|or) (?:call|email|message|text)\b|\b(?:ve|veya|ya da) (?:yazma|arama|mesaj atma)", t):

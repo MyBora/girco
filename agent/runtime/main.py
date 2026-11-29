@@ -3,6 +3,7 @@ import argparse
 import asyncio
 from datetime import datetime, timezone
 import json
+import subprocess
 from pathlib import Path
 
 from filelock import FileLock, Timeout
@@ -15,6 +16,16 @@ from agent.core.compliance import OPEN_SCENARIOS, Blocked
 from agent.runtime.actor import Journey, bootstrap
 from agent.runtime.store import Store
 from agent.runtime.worker import Worker
+
+
+def evaluation_version(configured):
+    if configured not in {"", "dev"}:
+        return configured
+    try:
+        return subprocess.check_output(["git", "rev-parse", "--verify", "HEAD"], cwd=ROOT,
+                                       stderr=subprocess.DEVNULL, text=True, timeout=3).strip()
+    except (OSError, subprocess.SubprocessError):
+        return configured or "dev"
 
 
 async def execute(args, db):
@@ -61,15 +72,19 @@ async def execute(args, db):
             if not args.live_dev:
                 raise ValueError("The organizer evaluator requires --live-dev.")
             reports = {}
+            version = evaluation_version(cfg.version)
             round_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
             scenarios = ("sc_05", "sc_07") if args.m2 else ("sc_02", "sc_13")
             if args.evaluate != "milestone":
                 scenarios = (None if args.evaluate == "all" else args.evaluate,)
             for scenario in scenarios:
-                reports[scenario or "all"] = await api.evaluate(scenario, cfg.version, round_id)
+                reports[scenario or "all"] = await api.evaluate(scenario, version, round_id)
             folder = ROOT / "eval" / "rounds" / round_id
             folder.mkdir(parents=True)
             (folder / "scores.json").write_text(json.dumps(reports, indent=2), encoding="utf8")
+            metadata = {"source": "organizer_testing_lab", "run_id": api.run, "agent_version": version,
+                        "round": round_id, "scenarios": list(reports), "perception": result["perception"]}
+            (folder / "run.json").write_text(json.dumps(metadata, indent=2), encoding="utf8")
             result["scores"] = str(folder / "scores.json")
         if use_model:
             result["llm_usage"] = model.usage

@@ -43,6 +43,21 @@ def serves(lead):
     return SUPPORTED_TIERS.get(lead.segment) == lead.interested_tier
 
 
+def stated_budget(text):
+    """Only a declared total USD cap, never a ticket price or a currency conversion."""
+    t = normalize(text)
+    if re.search(r"kişi başı|bilet başı|per (?:person|ticket)|each|\?|€|£|\b(?:eur|gbp|try|tl)\b|"
+                 r"\b(?:if|unless|hotel|travel|flight|otel|uçak|seyahat|eğer)\b|değil|\bnot\b", t):
+        return None
+    money = r"(?:\$\s*(\d{1,7}(?:[.,]\d{1,2})?)(?!\d|[.,]\d)|(\d{1,7}(?:[.,]\d{1,2})?)\s*(?:usd|dolar|dollars?)\b)"
+    match = re.search(r"\b(?:(?:toplam )?(?:sınırım|limitim|bütçem(?:iz)?)|"
+                      r"(?:my|our) (?:total )?(?:budget|limit))\s*(?:is\s+|of\s+|en fazla\s+|[:=]\s*)?"
+                      + money, t)
+    if match and len(re.findall(money, t)) == 1:
+        return Decimal((match[1] or match[2]).replace(",", "."))
+    return None
+
+
 def mentions_other_pass(text, tier_id):
     names = re.findall(r"\b(founder|community|student|investor)\s+pass\b", text.casefold())
     return any(f"pass_{name}" != tier_id for name in names)

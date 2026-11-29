@@ -7,8 +7,10 @@ from typing import Literal
 import httpx
 from pydantic import BaseModel, ConfigDict, ValidationError
 
-from agent.core.acceptance import SHORT_YES, asks_for_email, asks_for_time, asks_for_whatsapp, explicit_yes, normalize, opt_out
+from agent.core.acceptance import (SHORT_YES, asks_for_email, asks_for_time, asks_for_whatsapp, explicit_yes,
+                                   normalize, opt_out, program_request)
 from agent.core.idempotency import key
+from agent.core.privacy import redact
 from agent.runtime.limiter import AdaptiveLimiter
 
 
@@ -28,17 +30,16 @@ def local(text, channel, language):
         ch = "email"
     elif "whatsapp" in t:
         ch = "whatsapp"
-    if scope == "whatsapp" and asks_for_email(text):
+    program = program_request(text)
+    if program is not None:
+        intent, ch = "program", program
+    elif scope == "whatsapp" and asks_for_email(text):
         intent, ch = "channel", "email"
     elif scope == "email" and asks_for_whatsapp(text):
         intent, ch = "channel", "whatsapp"
     elif t in {"hayır", "hayir", "hayır, teşekkürler", "no", "no, thanks"} or any(
             p in t for p in ("ilgilenmiyorum", "istemiyorum", "don't want", "not interested", "no thanks")):
         intent = "decline"
-    elif (re.search(r"\b(?:program(?:me|[ıi]\w*)?|agenda|schedule)\b", t)
-          and not re.search(r"don't|do not|never|gönderme|paylaşma|yollama", t)
-          and re.search(r"\?|gönder|paylaş|incele|send|share|see the|yes to the|e-?mail (?:me )?the", t)):
-        intent = "program"
     elif any(p in t for p in ("uçak", "uçuş", "otel", "travel", "flight", "hotel")):
         intent = "travel"
     elif (re.search(r"\b(?:matchmaking|eşleş(?:me|tir)\w*)\b", t)
@@ -86,6 +87,7 @@ class Perception:
             await self.http.aclose()
 
     async def observe(self, text, channel, language, last_act):
+        text = redact(text)
         base = local(text, channel, language)
         if channel in {"whatsapp", "email"} and last_act in {"offer", "clarify"}:
             last_act = "confirm_order"
