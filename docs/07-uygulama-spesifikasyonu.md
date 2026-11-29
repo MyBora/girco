@@ -244,7 +244,7 @@ PATCH kuralları:
 - **Gönder:** `POST /messages {lead_id, channel, text, subject?, thread_id?, in_reply_to?}` → `202 queued`.
   - **Aynı kanaldaki devamlar** mevcut `thread_id` ile gider. Müşteri mesajına cevapta `in_reply_to` kullanılır. E-postada konu 3–4 kelime.
 - **Müşteri cevabı:** `message.received` olayıyla asenkron gelir. NLU'dan geçer, aynı akışın devamıdır.
-- **Teslim hatası:** `message.delivery` fail ya da bounce olabilir. Aynı mesaj aynı anahtarla bir kez tekrar denenir, sonra izinli başka kanala geçilir.
+- **Teslim hatası:** HTTP yanıtı kayıpsa aynı istek anahtarıyla sonucu doğrula. Sunucu mesajı kuyruğa aldıktan sonra aynı anahtar mevcut makbuzu döndürür. Aynı konuşma ve mesaj için son durum `message.failed` ise, daha yeni bir teslim kanıtı veya ilişkili müşteri yanıtı yoksa ekip için bir doğrulama görevi aç. Yeni bir kanal için müşterinin tercihini koru.
 
 ### 9.3 Kanal seçimi ve kadans
 
@@ -474,6 +474,8 @@ evidence: <turn_id|message_id>: "<müşterinin cümlesi, kısa>"
 
 ## 17. Bilinmeyenler: varsayılan davranış ve tespit
 
+**29 Kasım, Lab dışı yerel deney.** Ses izni baştan kapalı olan, yazılı temasa izinli ve temas geçmişi olmayan uygun müşteri için §8'deki ilk kanal sırası çalışır. Daha önce kaydedilmiş iletişim reddi yeni bir kanaldan soğuk teması engeller. Sadece ses izni olan müşteriye yazılı teklif gitmez. Bir konuşmada fiyatı sormak ile siparişi onaylamak ayrı kararlardır. Yazılı davete yanıt veren müşterinin fiyat talebi teklif oluşturulurken ve gönderilirken güncel olmalıdır. Çelişkili mesaj kaydı ilgili müşteri için incelemeye alınır. Aynı sayfadaki diğer müşterilerin olayları işlenir. Bunlar yerel gözlemlerdir. [Önce ve sonra ölçümleri](../eval/rounds/outside-lab-local/rapor.md)
+
 **29 Kasım, açık sc_08.** Yeni dev koşusunda Elif'in ilk görüşmesini sc_08 ile açtığımızda müşteri fiyat itirazında İngilizceye, WhatsApp isteğinde tekrar Türkçeye geçti. Mevcut ajan davranışıyla hakem hem sc_08'i hem sc_13'ü geçirdi. Açık testi tekrarlarken satış öncesi başlangıç ve seçilen senaryo kaydedilir. Ajanın dil kararı müşterinin sözlerine ve ifade ettiği tercihe dayanır. [Görüşme ve kanıtlar](../eval/rounds/bilingual-open-dev-20261129/rapor.md)
 
 **29 Kasım, yeni dev koşusu.** Açık sc_13'te sunucu, persona kimliği verilmeden Elif'e sesli persona atadı. Ses, görüşme özeti ve WhatsApp takibi birlikte geçti. Öncelik sunucu atamasındadır. Kesin ve belirsizlik içermeyen `PERSONA_NOT_FOUND` gelirse yalnızca yayımlanan açık dev örneğinde aynı örneğin açık kimliği bir kez denenebilir. Gizli koşuda kimlik seçilmez. Kesin eşleştirme hatasından sonra daha önce temas görmemiş uygun lead için izinli yazılı başlangıç yerelde sınandı. Eski koşunun 404 nedeni bilinmiyor. [Görüşme, ölçüm ve kapsam](../eval/rounds/fresh-open-dev-20261129/rapor.md)
@@ -532,7 +534,7 @@ Ekip 21 gerçek saat / 21 sanal gün erişim penceresi bildirdi. Teklif kotası 
 |---|---|---|
 | `orders.confirm.response` timeout | Aynı anahtarla tekrar → tek sipariş | sc_07 |
 | `holds.create` sold_out | Satma, alternatif öner, CRM'e not | sc_06 |
-| `message.delivery` fail, bounce, delay | Bir kez tekrar, sonra izinli başka kanal; mesaj tekrar edilmez | sc_04 |
+| `message.delivery` fail, bounce, delay | Son teslim kanıtı ve güncel müşteri yanıtı kontrol edilir. Kesin teslim hatası ekibe bir kez aktarılır. Gecikme kendi başına yeni gönderim başlatmaz. | sc_04 |
 | `event.delivery` duplicate, reorder, delay | `event_id` tekilleştirme; eski olay durumu geri almaz | — |
 | `webhook.delivery` fail | Polling yedeği | — |
 | `persona.reply` delay | Mesaj kanalında bekle; sesli oturumda zaman aşımını yönet | sc_13 |

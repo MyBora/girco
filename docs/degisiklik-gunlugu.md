@@ -2,6 +2,10 @@
 
 > 05 §7.2 biçiminde, her eval turundan sonra en üste eklenir. Kural ihlali düzeltmeleri önce gelir. Yarışma kuralları asla gevşetilmez.
 
+## 29 Kasım 2026 · Lab dışı yerel satış ve dayanıklılık testleri
+
+Aynı 90 yeni kontrolde önceki sürüm 38, yeni sürüm 90 kontrolü geçti. Yalnızca yazılı izni olan müşterilerde 112 uygun teklif iletildi, açık onayı ve bütçesi bulunan 32 müşteri için tek tek sipariş oluştu. Beklenmeyen sipariş sıfır. İzin iptali, adet sınırı, gerçek e-posta talebi, hatalı teslim ve sırası değişen müşteri kararları ayrıca sınandı. Tam pytest koşusu 549/549. [Ayrıntılar ve tekrar çalıştırma](../eval/rounds/outside-lab-local/rapor.md)
+
 ## 29 Kasım 2026 · İki dilli yolculukla resmî Lab 9/10
 
 Elif satın almadan önce açık sc_08 ile başlatılan görüşmede fiyat itirazını İngilizce, WhatsApp isteğini Türkçe dile getirdi. Ajan konu ve dili takip etti, ayrı satın alma onayıyla tek sipariş oluştu. sc_08 ve sc_13 aynı yolculukta geçti. Kalan sc_07'de Onur'un biletli kartına karşılık sipariş defteri hâlâ boş. 459 yerel test geçti. [Hakem sonucu, konuşma ve karar](../eval/rounds/bilingual-open-dev-20261129/rapor.md)

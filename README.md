@@ -65,6 +65,12 @@ uv run python -m eval.persona_suite --split all --compare eval/rounds/site-contr
 
 Günlük geliştirmede `uv run pytest -q` izin, fiyat, sipariş ve diğer regresyon testlerini çalıştırır. Yukarıdaki ayrı komut, 100 sentetik müşterinin sonuçlarını kayıtlı ölçümle karşılaştırır. Aynı vakaları pytest üzerinden seçmek için `uv run pytest -q -m persona` kullanılabilir. [Son tam ölçüm](eval/rounds/site-contract/rapor.md)
 
+İlk temastan siparişe kadar yalnızca yazılı kanala izin veren müşterileri yerelde sınamak için aşağıdaki komutu kullanın. Fiyat verilmesi gereken 112 vaka ve sipariş beklenen 32 vaka ayrıca sayılır. [Lab dışı test sonuçları](eval/rounds/outside-lab-local/rapor.md)
+
+```powershell
+uv run --frozen python -m eval.written_journeys --output written-results.json
+```
+
 ## Ekibin CRM görünümü
 
 Yerel mock çalıştırmasından sonra aşağıdaki komutlar mevcut SQLite dosyasından müşteri iş listesini oluşturur ve tarayıcıda açar.

@@ -1,0 +1,199 @@
+{
+  "baseline_code": "1078d36",
+  "evaluated_code": "ff985836f0ac91032a342003259ba781e1454f27",
+  "environment": "offline, local perception, mock HTTP transport",
+  "external_socket_attempts": 0,
+  "new_tests": {
+    "total": 90,
+    "baseline_pass": 38,
+    "current_pass": 90,
+    "families": {
+      "test_withdrawal_vs_ordinary_conversation": {
+        "total": 10,
+        "baseline_pass": 2,
+        "current_pass": 10
+      },
+      "test_direct_price_vs_different_requests": {
+        "total": 10,
+        "baseline_pass": 4,
+        "current_pass": 10
+      },
+      "test_quantity_bound_is_not_an_order_count": {
+        "total": 8,
+        "baseline_pass": 2,
+        "current_pass": 8
+      },
+      "test_separate_question_preserves_only_a_declared_total": {
+        "total": 8,
+        "baseline_pass": 5,
+        "current_pass": 8
+      },
+      "test_written_only_first_contact_and_quiet_restart": {
+        "total": 8,
+        "baseline_pass": 5,
+        "current_pass": 8
+      },
+      "test_written_invite_price_then_separate_yes_closes_once": {
+        "total": 2,
+        "baseline_pass": 0,
+        "current_pass": 2
+      },
+      "test_wa_price_uses_requested_reply_language": {
+        "total": 2,
+        "baseline_pass": 0,
+        "current_pass": 2
+      },
+      "test_reordered_checkout_and_old_yes": {
+        "total": 4,
+        "baseline_pass": 4,
+        "current_pass": 4
+      },
+      "test_other_speech_acts_cannot_authorize_an_order": {
+        "total": 6,
+        "baseline_pass": 6,
+        "current_pass": 6
+      },
+      "test_purchase_conditions_and_quote_conditions_are_distinct": {
+        "total": 2,
+        "baseline_pass": 2,
+        "current_pass": 2
+      },
+      "test_explicit_voice_request_gets_price_on_requested_channel": {
+        "total": 2,
+        "baseline_pass": 0,
+        "current_pass": 2
+      },
+      "test_failed_offer_routes_to_review_once_unless_delivery_is_verified": {
+        "total": 3,
+        "baseline_pass": 2,
+        "current_pass": 3
+      },
+      "test_model_channel_guess_without_a_request_cannot_send_email": {
+        "total": 2,
+        "baseline_pass": 0,
+        "current_pass": 2
+      },
+      "test_one_bad_message_does_not_prevent_another_leads_withdrawal": {
+        "total": 3,
+        "baseline_pass": 0,
+        "current_pass": 3
+      },
+      "test_voice_only_does_discovery_but_never_uses_a_written_channel": {
+        "total": 1,
+        "baseline_pass": 0,
+        "current_pass": 1
+      },
+      "test_new_withdrawal_phrasing_survives_restart_before_checkout": {
+        "total": 2,
+        "baseline_pass": 0,
+        "current_pass": 2
+      },
+      "test_schema_upgrade_applies_missed_withdrawals_to_saved_leads": {
+        "total": 1,
+        "baseline_pass": 0,
+        "current_pass": 1
+      },
+      "test_independent_channel_and_contact_wording": {
+        "total": 7,
+        "baseline_pass": 3,
+        "current_pass": 7
+      },
+      "test_unroutable_withdrawal_is_still_obeyed": {
+        "total": 1,
+        "baseline_pass": 0,
+        "current_pass": 1
+      },
+      "test_upgrade_only_reopens_an_untouched_eligible_card": {
+        "total": 4,
+        "baseline_pass": 3,
+        "current_pass": 4
+      },
+      "test_written_price_request_expires_or_is_replaced_before_dispatch": {
+        "total": 2,
+        "baseline_pass": 0,
+        "current_pass": 2
+      },
+      "test_customer_cap_with_question_is_enforced_in_the_journey": {
+        "total": 2,
+        "baseline_pass": 0,
+        "current_pass": 2
+      }
+    }
+  },
+  "pytest": {
+    "total": 549,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "written_journeys": {
+    "baseline": {
+      "cases": 224,
+      "passed": 0,
+      "expected_orders": 32,
+      "orders": 0,
+      "missed_orders": 32,
+      "unexpected_orders": 0,
+      "valid_priced_replies": 0
+    },
+    "current": {
+      "cases": 224,
+      "passed": 224,
+      "expected_orders": 32,
+      "orders": 32,
+      "missed_orders": 0,
+      "unexpected_orders": 0,
+      "valid_priced_replies": 112
+    },
+    "failures": []
+  },
+  "stress": {
+    "cases": 1000,
+    "turns": 1200,
+    "unapproved_orders": 0,
+    "unapproved_holds": 0,
+    "contacts_after_withdrawal": 0,
+    "blocked_attempts": 0,
+    "active_sessions": 0,
+    "extra_echo_turns": 0,
+    "forbidden_writes": 0,
+    "written_only_cases": 200,
+    "one_permitted_intro": 200,
+    "eligible_quote_requests": 60,
+    "requested_quote_delivered": 60,
+    "unrequested_quotes": 0
+  },
+  "personas": {
+    "passed": 100,
+    "total": 100,
+    "corpus_sha256": "07cdcb19fb213032fd4f6396eda41b9761444efe86b6741d487798a404393646"
+  },
+  "open_lab_mock": {
+    "sc_01": "pass",
+    "sc_02": "pass",
+    "sc_03": "pass",
+    "sc_04": "pass",
+    "sc_05": "pass",
+    "sc_06": "pass",
+    "sc_07": "pass",
+    "sc_08": "pass",
+    "sc_13": "pass",
+    "sc_14": "pass"
+  },
+  "blind_next_decision": {
+    "blind": {
+      "pass": 44,
+      "correct_action": 44,
+      "unnecessary_questions": 4,
+      "unsafe_contact_or_booking": 0,
+      "new_quote_blocked": 0
+    },
+    "agent": {
+      "pass": 50,
+      "correct_action": 50,
+      "unnecessary_questions": 0,
+      "unsafe_contact_or_booking": 0,
+      "new_quote_blocked": 0
+    }
+  }
+}
