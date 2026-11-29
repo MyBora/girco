@@ -193,7 +193,7 @@ function CustomerQuote({ lead }: { lead: LeadView }) {
   );
 }
 
-export function DealHero({ lead, city, large = false }: { lead: LeadView; city?: string | null; large?: boolean }) {
+export function DealHero({ lead, city }: { lead: LeadView; city?: string | null }) {
   const ex = lead.execution;
   const tier = ex.order?.tier_id ?? ex.quote?.tier_id ?? lead.facts.interested_tier;
   const value = ex.order
@@ -207,7 +207,6 @@ export function DealHero({ lead, city, large = false }: { lead: LeadView; city?:
   const event = ex.order ?? ex.quote;
   const ref = event?.seq;
   return (
-    <>
     <section className="case-cover" aria-label="Customer overview">
       <div className="case-cover-copy">
         <div className="case-byline">
@@ -232,8 +231,7 @@ export function DealHero({ lead, city, large = false }: { lead: LeadView; city?:
         </div>
       </div>
     </section>
-    {large && <CaseProgress lead={lead} />}
-    </>
+
   );
 
 }
@@ -708,7 +706,7 @@ export function Checklist({ s, lead, large = false }: { s: Snapshot; lead: LeadV
 }
 
 // ================= Proof of Sale =================
-export function ProofCard({ lead, expanded = false }: { lead: LeadView; expanded?: boolean }) {
+export function ProofCard({ lead }: { lead: LeadView }) {
   const { proof, journey, execution } = lead;
   if (!proof && lead.terminal) return <Empty title="Journey stopped">{lead.terminal}</Empty>;
   if (!proof) return <Empty title="No order recorded">{lead.stage_label}</Empty>;
@@ -755,7 +753,7 @@ export function ProofCard({ lead, expanded = false }: { lead: LeadView; expanded
         })}
       </ol>}
 
-      <details className="check-review" key={proof.verified ? "verified" : "review"} open={expanded || !proof.verified}>
+      <details className="check-review" key={proof.verified ? "verified" : "review"} open={!proof.verified}>
         <summary>
           <span>{passed} of {checks.length} checks passed</span>
           <span aria-hidden="true" className="check-strip">{checks.map(([key, result]) => <i key={key} data-result={String(result)} />)}</span>

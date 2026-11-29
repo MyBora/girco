@@ -1,4 +1,3 @@
-import { useState } from "react";
 import type { Snapshot } from "./types";
 
 type Check = { name: string; pass: boolean; expected: unknown; actual: unknown };
@@ -39,46 +38,11 @@ const measures = [
 ];
 
 function Result({ report, linkCustomers }: { report: Report; linkCustomers: boolean }) {
-  const [onlyFailures, setOnlyFailures] = useState(false);
   const failed = report.results.filter(sc => !sc.pass);
-  const passed = report.results.length - failed.length;
-  const shown = onlyFailures ? failed : report.results;
-  return <div className="score-sheet">
-    <div className="score-cover">
-      <section className="score-total">
-        <h2>Official evaluation</h2>
-        <p><strong>{passed}</strong><span>/ {report.results.length}</span></p>
-        <div>Scenarios passed</div>
-      </section>
-      <div className="score-breakdown">
-        <div className="score-caption"><h3>Scenario outcomes</h3><span>Recorded dev evaluation</span></div>
-        <div className="outcome-strip">{report.results.map(sc =>
-          <button type="button" key={sc.scenario_id} data-pass={sc.pass}
-            title={`${names[sc.scenario_id] ?? sc.scenario_id} · ${sc.pass ? "Passed" : "Failed"}`}
-            aria-label={`Inspect ${sc.scenario_id}, ${sc.pass ? "passed" : "failed"}`}
-            onClick={() => {
-              setOnlyFailures(false);
-              requestAnimationFrame(() => {
-                const row = document.getElementById(`scenario-${sc.scenario_id}`);
-                if (row instanceof HTMLDetailsElement) { row.open = true; row.querySelector("summary")?.focus(); }
-              });
-            }}><span>{sc.scenario_id.replace("sc_", "")}</span></button>)}</div>
-        <div className="outcome-key"><span>{passed} passed</span><span>{failed.length} failed</span></div>
-        <time dateTime={report.evaluated_at}>{date.format(new Date(report.evaluated_at))} UTC</time>
-      </div>
-    </div>
-    <dl className="report-measures">
-      {measures.map(({ key, label, unit }) => {
-        const value = report.metrics?.[key];
-        return <div key={key}><dt>{label}</dt><dd>{typeof value === "number" && Number.isFinite(value) ? `${value}${unit}` : "Unreported"}</dd></div>;
-      })}
-      <div><dt>Approval source</dt><dd>{report.approval_source?.replaceAll("_", " ") || "Unreported"}</dd></div>
-    </dl>
-    <div className="scenario-register">
-      <div className="register-heading"><h3>Scenario results</h3><button aria-pressed={onlyFailures} onClick={() => setOnlyFailures(!onlyFailures)}>{onlyFailures ? "Show all scenarios" : `Failed only (${failed.length})`}</button></div>
-      {failed.length === 0 && onlyFailures && <p>Every scenario passed.</p>}
-      <div className="scenario-list">{[...shown].sort((a,b) => Number(a.pass) - Number(b.pass)).map(sc => <details key={sc.scenario_id}
-        id={`scenario-${sc.scenario_id}`} className="scenario-line" data-pass={sc.pass} open={!sc.pass || undefined}>
+  const passed = report.results.filter(sc => sc.pass);
+
+  function scenario(sc: Scenario) {
+    return <details key={sc.scenario_id} className="scenario-line" data-pass={sc.pass}>
         <summary><span className="scenario-id">{sc.scenario_id}</span><span>{names[sc.scenario_id] ?? sc.scenario_id}</span><strong>{sc.pass ? "Passed" : "Failed"}</strong></summary>
         <div className="scenario-detail">
           <p>{sc.score} points <span aria-hidden="true">·</span> {linkCustomers ? <a href={`?open=${encodeURIComponent(sc.lead_id)}#/crm`}>{sc.lead_id} ↗</a> : sc.lead_id}</p>
@@ -87,11 +51,34 @@ function Result({ report, linkCustomers }: { report: Report; linkCustomers: bool
             {c.pass ? <span>Passed</span> : <dl><div><dt>Expected</dt><dd>{pretty(c.expected)}</dd></div><div><dt>Observed</dt><dd>{pretty(c.actual)}</dd></div></dl>}
           </div>)}
         </div>
-      </details>)}</div>
-      <footer className="evaluation-footer"><details className="evaluation-source"><summary>Report details</summary><p>POST /dev/evaluate · {report.agent_version} · Run {report.run_id}</p></details>
-        <button type="button" onClick={() => downloadReport(report)}>Download report <span aria-hidden="true">↓</span></button>
+      </details>;
+  }
+
+  return <div className="score-sheet">
+    <header className="score-verdict">
+      <div><h2>Scenarios passed</h2><p><strong>{passed.length}</strong><span> / {report.results.length}</span></p></div>
+      <div className="score-origin">Organizer’s dev evaluation<time dateTime={report.evaluated_at}>{date.format(new Date(report.evaluated_at))} UTC</time></div>
+    </header>
+    {failed.length > 0 && <section className="score-failures" aria-label="Failed scenarios">
+      <h3>Failed scenarios <span>{failed.length}</span></h3>
+      {failed.map(scenario)}
+    </section>}
+    {passed.length > 0 && <details className="score-disclosure">
+      <summary>Passed scenarios <span>{passed.length}</span></summary>{passed.map(scenario)}
+    </details>}
+    <details className="score-disclosure">
+      <summary>Evaluation details</summary>
+      <dl className="report-measures">
+        {measures.map(({ key, label, unit }) => {
+          const value = report.metrics?.[key];
+          return <div key={key}><dt>{label}</dt><dd>{typeof value === "number" && Number.isFinite(value) ? `${value}${unit}` : "Unreported"}</dd></div>;
+        })}
+        <div><dt>Approval source</dt><dd>{report.approval_source?.replaceAll("_", " ") || "Unreported"}</dd></div>
+      </dl>
+      <footer className="evaluation-footer"><p>{report.agent_version} · Run {report.run_id}</p>
+        <button type="button" onClick={() => downloadReport(report)}>Download report ↓</button>
       </footer>
-    </div>
+    </details>
   </div>;
 }
 

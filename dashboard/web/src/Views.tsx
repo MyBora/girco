@@ -11,13 +11,13 @@ export function Presentation({ s }: { s: Snapshot }) {
   if (!lead) return <RunOverview s={s} />;
   return (
     <div className="presentation">
-      <DealHero lead={lead} city={s.crm?.rows.find(row => row.lead_id === lead.lead_id)?.city} large />
+      <DealHero lead={lead} city={s.crm?.rows.find(row => row.lead_id === lead.lead_id)?.city} />
       <div className="stage-body">
         <CaseConversation key={lead.lead_id} lead={lead} large />
         <section className="stage-receipt">
           <h2 className="stage-panel-title">{!lead.proof && lead.terminal ? "Outcome" : "Proof of Sale"}</h2>
           <div key={lead.proof?.order_id ?? lead.lead_id} className="rise">
-            <ProofCard lead={lead} expanded />
+            <ProofCard lead={lead} />
           </div>
         </section>
       </div>
@@ -202,6 +202,7 @@ export function Scoreboard({ s }: { s: Snapshot }) {
               {still.map(c => <li key={c.id}><Mono>{c.id}</Mono> · {c.scenario} · {c.failures.map(f => PERSONA_CHECK[f] ?? f).join(", ")}</li>)}
             </ul></details>}
           </section>
+          {steps.length > 0 && <details className="score-disclosure"><summary>Changes between rounds</summary>
           <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
             {steps.map((st, i) => (
               <Panel key={st.to.file} title={`${st.from.label} → ${st.to.label}`} subtitle="Failure categories fixed in this step" style={{ animationDelay: `${i * 50}ms` }}>
@@ -222,7 +223,7 @@ export function Scoreboard({ s }: { s: Snapshot }) {
                 </ul>
               </Panel>
             ))}
-          </div>
+          </div></details>}
         </>
       ) : (
         <Empty title="Persona reports not found">Expected eval/rounds/persona-review/*.json</Empty>
