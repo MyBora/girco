@@ -6,7 +6,7 @@ KNOWN = {"simulation.started", "simulation.turn", "simulation.completed", "messa
          "message.delivered", "message.received", "message.failed", "quote.created", "ticket_hold.created",
          "ticket_hold.expired", "order.confirmed_mock", "order.cancelled", "lead.updated", "persona.selected",
          "eligibility.approved", "eligibility.rejected", "matchmaking.approved", "matchmaking.rejected",
-         "customer.approval_recorded"}
+         "customer.approval_recorded", "consent.revoked"}
 
 
 async def collect(api):
@@ -150,6 +150,15 @@ def recent_customer_reply(history, message_id, now):
 def suppressions(history):
     blocked = set()
     for e in history:
+        if e.get("event_type") == "consent.revoked":
+            payload = e.get("payload")
+            fields = (e, payload) if isinstance(payload, dict) else (e,)
+            scopes = [item[key] for item in fields for key in ("channel", "scope") if key in item]
+            if scopes and all(ch == scopes[0] and ch in ("voice", "email", "whatsapp") for ch in scopes):
+                blocked.add(scopes[0])
+            else:
+                blocked.add("all")
+            continue
         msg = inbound(e)
         if msg:
             scope = opt_out(msg.get("text", ""), e.get("channel") or msg.get("channel") or "all")

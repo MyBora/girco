@@ -39,19 +39,20 @@ class Store:
             CREATE INDEX IF NOT EXISTS travel_cohort ON travel_trials(run,tier,language,turn_no);
         """)
         # Reapply expanded opt-out recognition to saved evidence. Existing blocks are additive.
-        if self.db.execute("PRAGMA user_version").fetchone()[0] < 5:
+        if self.db.execute("PRAGMA user_version").fetchone()[0] < 6:
             with self.db:
-                for run, lid, raw in self.db.execute("SELECT run,lead,data FROM events WHERE kind='message.received'"):
+                for run, lid, raw in self.db.execute("""SELECT run,lead,data FROM events WHERE lead IS NOT NULL
+                        AND kind IN ('message.received','consent.revoked')"""):
                     self._suppress(run, lid, suppressions([message_event(json.loads(raw))]))
                 for run, lid, raw in self.db.execute("SELECT run,lead,data FROM leads_local"):
                     state = json.loads(raw)
                     self._suppress(run, lid, state.get("dnc", []))
                     turn = state.get("next_turn") or {}
-                    if turn.get("speaker") == "customer":
+                    if isinstance(turn, dict) and turn.get("speaker") == "customer" and isinstance(turn.get("text"), str):
                         scope = opt_out(turn.get("text", ""), "voice")
                         if scope:
                             self._suppress(run, lid, [scope])
-                self.db.execute("PRAGMA user_version=5")
+                self.db.execute("PRAGMA user_version=6")
 
     def state(self, run, lead):
         row = self.db.execute("SELECT data FROM leads_local WHERE run=? AND lead=?", (run, lead)).fetchone()
@@ -175,7 +176,7 @@ class Store:
         rows = self.db.execute("""
             SELECT lead, MAX(rowid) FROM events WHERE run=? AND kind IN
             ('message.received','message.delivered','message.failed','lead.updated','order.confirmed_mock','eligibility.approved',
-             'eligibility.rejected','matchmaking.approved','matchmaking.rejected')
+             'eligibility.rejected','matchmaking.approved','matchmaking.rejected','consent.revoked','customer.approval_recorded')
             GROUP BY lead""", (run,))
         return dict(rows)
 

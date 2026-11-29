@@ -26,11 +26,21 @@ def offer_channel(state):
     return "email" if state.get("wa") else state.get("offer_channel", "whatsapp")
 
 
+def message_language(act, state):
+    if act == "program" and state.get("program_language"):
+        return state["program_language"]
+    if act in {"travel", "matching"} and state.get("pending_fact"):
+        return state["pending_fact"]["language"]
+    request = state.get("quote_translation") or {}
+    if (act in {"offer", "clarify"} and request.get("language") and request.get("round") == state.get("round")
+            and request.get("channel") == state.get("closing_channel", "email")):
+        return request["language"]
+    return state["language"]
+
+
 def journey_message(act, state, quote=None, *, agenda=(), business_version=None):
     version = state.get("copy_version", 1)
-    language = (state.get("program_language") or state["language"]) if act == "program" else state["language"]
-    if act in {"travel", "matching"} and state.get("pending_fact"):
-        language = state["pending_fact"]["language"]
+    language = message_language(act, state)
     discussed = state.get("discussed", ())
     if act == "written_intro":
         catalog = templates("en" if language.startswith("en") else "tr")

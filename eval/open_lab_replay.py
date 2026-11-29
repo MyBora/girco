@@ -188,8 +188,31 @@ async def run_all(output, *, local_only=False):
             print(case, row["status"], row["model_usage"]["completed"], flush=True)
             return row
     rows = await asyncio.gather(*(run_limited(c) for c in OPEN_SCENARIOS))
-    data = dict(model="local_rules" if local_only else cfg.model, business_transport="in-memory mock", official_score=False, cases=rows)
+    control = await booked_seed_control()
+    data = dict(model="local_rules" if local_only else cfg.model, business_transport="in-memory mock",
+                official_score=False, booked_seed_control=control, cases=rows)
     output.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf8")
+
+
+async def booked_seed_control():
+    """Contrast the lost-confirm fixture with the untouched CRM record for the same lead."""
+    lid = LEADS["sc_07"]
+    db = Store(":memory:")
+    world = MockSandbox()
+    api = Sandbox("mock", db, transport=world.transport)
+    model = Perception(db)
+    try:
+        run, leads, tickets, campaigns = await bootstrap(api)
+        journey = Journey(api, model, run, leads[lid], tickets, campaigns, helper=False, wait_seconds=0)
+        state = await journey.run()
+        orders = sum(o.get("lead_id") == lid for o in world.data["orders"].values())
+        return dict(scenario="sc_07", lead=lid, initial_stage=leads[lid].deal_stage, terminal=state.get("terminal"),
+                    writes=sum(method != "GET" for method, _, _, _ in world.calls),
+                    orders=orders, meets_official_order_count=orders == 1)
+    finally:
+        await model.close()
+        await api.close()
+        db.close()
 
 
 if __name__ == "__main__":

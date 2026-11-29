@@ -7,9 +7,10 @@ from typing import Literal
 import httpx
 from pydantic import BaseModel, ConfigDict, ValidationError
 
-from agent.core.acceptance import (SHORT_YES, asks_for_email, asks_for_time, asks_for_whatsapp, explicit_quote_request, explicit_yes,
-                                   mentions_matching, mentions_travel, normalize, opt_out, permanent_language, program_request,
-                                   reply_language, resolution_candidate, ticket_question_topic)
+from agent.core.acceptance import (LANGUAGE_REFUSAL, SHORT_YES, asks_for_email, asks_for_time, asks_for_whatsapp, content_language, explicit_quote_request, explicit_yes,
+                                   is_language_instruction, language_clauses, mentions_matching, mentions_travel,
+                                   normalize, opt_out, permanent_language, program_request,
+                                   reply_language, requested_reply_language, resolution_candidate, ticket_question_topic)
 from agent.core.idempotency import key
 from agent.core.privacy import redact
 from agent.runtime.limiter import AdaptiveLimiter
@@ -25,6 +26,7 @@ class Observation(BaseModel):
 
 def local(text, channel, language):
     t = normalize(text)
+    sale_text = LANGUAGE_REFUSAL.sub("", t.replace("’", "'"))
     scope = opt_out(text, channel)
     ch = "none"
     if re.search(r"e-?posta|e-?mail", t):
@@ -39,7 +41,7 @@ def local(text, channel, language):
     elif scope == "email" and asks_for_whatsapp(text):
         intent, ch = "channel", "whatsapp"
     elif t in {"hayır", "hayir", "hayır, teşekkürler", "no", "no, thanks"} or any(
-            p in t for p in ("ilgilenmiyorum", "istemiyorum", "don't want", "not interested", "no thanks")):
+            p in sale_text for p in ("ilgilenmiyorum", "istemiyorum", "don't want", "not interested", "no thanks")):
         intent = "decline"
     elif mentions_travel(t):
         intent = "travel"
@@ -54,11 +56,6 @@ def local(text, channel, language):
     else:
         intent = "unclear"
     lang = reply_language(text, language)
-    for label, forms in (("tr", "türkçe|turkish"), ("en", "ingilizce|english")):
-        if re.search(rf"\b(?:{forms}) (?:devam edebilir miyiz|konuşabilir miyiz|devam edelim|lütfen|please)\b|"
-                     rf"\b(?:switch to|can we (?:speak|continue in)|let.s (?:speak|continue in)) (?:{forms})\b", t):
-            lang = label
-            break
     return Observation(intent=intent, channel=ch, suppression=scope or "none", language=lang)
 
 
@@ -68,6 +65,7 @@ Only explicit unqualified confirmation of the order after an order question can 
 After an informational answer, resolved means the customer explicitly says the answer settled a concern or reassured them.
 Mere thanks, continuing concerns or a reserved decision are not resolved. Resolution never grants consent to quote or order.
 Read short replies literally in context. Only report objections or conditions expressed by the customer.
+Declining a language is a language preference. Preserve separate questions about the ticket.
 Mark suppression immediately on any request to stop contact. Use all for unclear scope.
 Never infer age or personal traits. Output the specified JSON only."""
 
@@ -101,6 +99,9 @@ class Perception:
             return base
         if not reply or reply in {"merhaba", "selam", "buyurun", "merhaba, buyurun", "hello", "hi"} or asks_for_time(text):
             return base
+        parts = [p for p in language_clauses(text) if p]
+        if parts and all(is_language_instruction(p) for p in parts):
+            return base
         if base.intent == "offer_requested" and explicit_quote_request(text):
             return base
         if reply in SHORT_YES and not (last_act == "confirm_order" and explicit_yes(text)):
@@ -113,11 +114,14 @@ class Perception:
         if base.suppression != "none" or base.intent in {"decline", "program"}:
             return base
         topic = ticket_question_topic(text)
-        if self.http is None or base.language != language:
+        if self.http is None:
             if topic:
                 base.intent = topic
             return base
         obs = await self._classify(text, channel, language, last_act)
+        if (base.language != language or permanent_language(text) or content_language(text)
+                or requested_reply_language(text) or LANGUAGE_REFUSAL.search(reply.replace("’", "'"))):
+            obs.language = base.language
         if topic and obs.suppression == "none" and obs.intent in {"unclear", "question", "accept"}:
             obs.intent = topic
             obs.language = permanent_language(text) or obs.language
@@ -125,7 +129,7 @@ class Perception:
 
     async def _classify(self, text, channel, language, last_act):
         fields = {"channel": channel, "language": language, "previous_action": last_act, "customer_message": text[:4000]}
-        cache_key = key("nlu-v4", self.model, "extract", json.dumps(fields, sort_keys=True))
+        cache_key = key("nlu-v5", self.model, "extract", json.dumps(fields, sort_keys=True))
         cached = self.store.db.execute("SELECT data FROM llm_cache WHERE key=?", (cache_key,)).fetchone()
         if cached:
             self.usage["cache_hits"] += 1

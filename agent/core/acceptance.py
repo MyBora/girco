@@ -66,11 +66,14 @@ def reply_language(text, current):
     """Follow explicit instructions first. Recognize clear requests without guessing from pass names."""
     t = normalize(text)
     choice = permanent_language(text)
-    if not choice and re.search(r"\b(?:in (?:english|turkish)|(?:english|turkish)[, ]+please|"
-                                r"(?:ingilizce|türkçe) (?:olarak |yanıt |cevap )?(?:gönder|yaz|lütfen|paylaş))", t):
-        choice = content_language(text)
     if choice:
         return choice
+    if content_language(t):
+        return "en" if current.startswith("en") else "tr"
+    if requested := requested_reply_language(t):
+        return requested
+    if LANGUAGE_REFUSAL.search(t):
+        return "en" if current.startswith("en") else "tr"
     if re.match(r"^(?:please (?:send|share)|could (?:you|i) |can (?:you|i) |do i |are (?:flights|there) |"
                 r"would (?:you|it) |how (?:much|do|can) |is (?:the|there|it) |i(?:'d|’d| would) like )", t):
         return "en"
@@ -86,7 +89,18 @@ def explicit_quote_request(text):
                r"|(?:(?:please|could you) )?send (?:me )?a quote|i(?:'d| would) like a quote")
     channel = (r"(?:whatsapp|e-?posta|e-?mail) (?:üzerinden |ile )?gönderin"
                r"|(?:by|via|on) (?:e-?mail|whatsapp)")
-    return bool(re.fullmatch(rf"(?:{request})(?:[.!?, ]+(?:{channel}))?[.!?]*", normalize(text)))
+    if re.fullmatch(rf"(?:{request})(?:[.!?, ]+(?:{channel}))?[.!?]*", normalize(text)):
+        return True
+    parts = [p for p in language_clauses(text) if p and not is_language_instruction(p)]
+    if len(parts) != 1:
+        return False
+    lang = r"in (?:english|turkish)"
+    route = r"(?:by|via|on) (?:e-?mail|whatsapp)"
+    return bool(re.fullmatch(rf"(?:(?:please|can you|could you) )?(?:send|share) (?:me )?(?:the|a) quote "
+                             rf"(?:{lang}(?: {route})?|{route}(?: {lang})?)", parts[0])
+                or re.fullmatch(r"(?:lütfen )?teklifi (?:ingilizce|türkçe) "
+                                r"(?:(?:e-?postayla|e-?maille|e-?posta ile|whatsapp üzerinden) )?"
+                                r"(?:gönderin|paylaşın|iletin)", parts[0]))
 
 
 def quote_withheld(text):
@@ -122,7 +136,7 @@ def requires_guarantee(text):
 def program_request(text):
     """Identify the requested content even when a separate clause closes a channel."""
     clauses = re.split(r"(?<=[?!])|[,;.]|\b(?:ama|ancak|but|instead)\b", normalize(text).replace("’", "'"))
-    allowed = [part for part in clauses if not opt_out(part, "voice")]
+    allowed = [LANGUAGE_REFUSAL.sub("", part.strip()) for part in clauses if not opt_out(part, "voice")]
     # A refusal of the offer can accompany a positive request for the agenda.
     request = " ".join(part for part in allowed if not (
         re.search(r"\b(?:teklif\w*|quote|offer)\b", part)
@@ -130,34 +144,77 @@ def program_request(text):
         and not re.search(r"program|agenda|schedule", part)))
     if (not re.search(r"\b(?:program(?:me|[ıi]\w*)?|agenda|schedule)\b", request)
             or re.search(r"don't|do not|never|gönderme|paylaşma|yollama|istemiyorum", request)
-            or not re.search(r"\?|gönder|paylaş|incele|send|share|see the|yes to the|e-?mail (?:me )?the", request)):
+            or not re.search(r"\?|gönder|paylaş|incele|send|share|see the|yes to the|e-?mail (?:me )?the|"
+                             r"i(?:'d| would) like (?:the |an? )?(?:agenda|program|schedule)\b", request)):
         return None
     if re.search(r"e-?posta|e-?mail", request):
         return "email"
     return "whatsapp" if "whatsapp" in request else "none"
 
 
+LANG_NAME = r"(?:ingilizce|türkçe|english|turkish)"
+LANGUAGE_REFUSAL = re.compile(
+    rf"\b(?:(?:lütfen|please) )?(?:{LANG_NAME}(?: (?:konuşmak|devam etmek))? (?:istemiyorum|olmasın)|"
+    rf"(?:do not|don't) (?:want (?:to (?:speak|switch to|continue in) )?|switch to |continue in |speak ){LANG_NAME})"
+    r"(?=$|[.,;!?]|\s+(?:but|and|ama|ve)\b)")
+SPEECH_REQUEST = re.compile(
+    rf"(?:(?:(?:please|let's|can we|could we|i'd like to|i want to) )?"
+    rf"(?:switch to|continue in|speak(?: in)?|keep speaking|keep talking in) ({LANG_NAME})"
+    rf"|(?:lütfen )?({LANG_NAME}) (?:devam (?:edelim|edebilir miyiz)|konuş(?:alım|abilir miyiz|mak istiyorum)))"
+    r"(?: please| lütfen| from now on)?")
+REPLY_REQUEST = re.compile(
+    rf"(?:(?:please )?(?:reply|answer) in |in )?({LANG_NAME})(?: please| lütfen)?"
+    rf"|(?:lütfen )?({LANG_NAME})(?: olarak)? (?:yanıt yazın|cevap yazın|yanıt verin|cevap verin|"
+    r"yanıtlayın|cevaplayın|yazın)(?: lütfen)?")
+
+
+def language_code(word):
+    return "en" if word in {"english", "ingilizce"} else "tr"
+
+
+def language_clauses(text):
+    return [part.strip() for part in re.split(r"[,;.?!]|\b(?:but|ama|ancak)\b|"
+            r"\b(?:and|ve)\s+(?=(?:please |lütfen )?(?:send|share|continue|switch|teklif|program))",
+            normalize(text).replace("’", "'"))]
+
+
+def is_language_instruction(part):
+    return bool(LANGUAGE_REFUSAL.fullmatch(part) or SPEECH_REQUEST.fullmatch(part) or REPLY_REQUEST.fullmatch(part))
+
+
+def requested_reply_language(text):
+    choices = {language_code(m[1] or m[2]) for part in language_clauses(text) if (m := REPLY_REQUEST.fullmatch(part))}
+    return choices.pop() if len(choices) == 1 else None
+
+
 def content_language(text):
-    t = normalize(text)
-    selections = set()
-    for part in re.split(r"[,;.?!]|\b(?:but|ama)\b", t):
-        if re.search(r"\b(?:not|don't|no)\b|istemiyorum|olmasın", part):
+    choices = set()
+    preceding_document = False
+    for part in language_clauses(text):
+        if not part:
             continue
-        if re.search(r"\bingilizce\b|\b(?:in|use) english\b|\benglish,? please\b", part):
-            selections.add("en")
-        if re.search(r"\btürkçe\b|\b(?:in|use) turkish\b|\bturkish,? please\b", part):
-            selections.add("tr")
-    return selections.pop() if len(selections) == 1 else None
+        afterthought = re.fullmatch(rf"(?:in )?({LANG_NAME})(?: please| lütfen)?", part)
+        if preceding_document and afterthought:
+            choices.add(language_code(afterthought[1]))
+        preceding_document = False
+        if not re.search(r"program|agenda|schedule|teklif|fiyat|quote|e-?posta|e-?mail|whatsapp|"
+                         r"send (?:it|this)|share (?:it|this)", part):
+            continue
+        if re.search(r"\b(?:not|don't|no)\b|istemiyorum|olmasın|gönderme", part):
+            continue
+        preceding_document = True
+        for match in re.finditer(r"\b(?:in|use) (english|turkish)\b|\b(english|turkish) (?:version|copy)\b|"
+                                 r"\b(ingilizce|türkçe)\b", part):
+            choices.add(language_code(next(word for word in match.groups() if word)))
+    return choices.pop() if len(choices) == 1 else None
 
 
 def permanent_language(text):
-    t = normalize(text)
-    if re.search(r"don't|do not|istemiyorum|olmasın", t):
-        return None
-    if re.search(r"\b(?:ingilizce|türkçe|english|turkish)\s+(?:devam|konuş)|"
-                 r"\b(?:switch to|(?:continue|speak) in) (?:english|turkish)\b", t):
-        return "en" if re.search(r"\bingilizce\b|\benglish\b", t) else "tr"
-    return None
+    choices = set()
+    for part in language_clauses(text):
+        if request := SPEECH_REQUEST.fullmatch(part):
+            choices.add(language_code(request[1] or request[2]))
+    return choices.pop() if len(choices) == 1 else None
 
 
 def offers_program(text):
@@ -239,6 +296,8 @@ def asks_for_email(text):
     t = normalize(text)
     if opt_out(text, "whatsapp") in {"email", "all"}:
         return False
+    if explicit_quote_request(t) and "whatsapp" not in t and re.search(r"\be-?(?:mail|posta)", t):
+        return True
     return bool(re.search(r"\be-?posta(?:yla| ile|dan| üzerinden)? (?:gönder(?:in|ir misiniz)?|yolla(?:yın)?|yazın)\b|"
                           r"\b(?:send (?:it|the quote|me the quote) (?:by|via) e-?mail|e-?mail me instead)\b", t))
 
@@ -247,6 +306,8 @@ def asks_for_whatsapp(text):
     t = normalize(text)
     if opt_out(t, "whatsapp") in {"whatsapp", "all"}:
         return False
+    if explicit_quote_request(t) and "whatsapp" in t and not re.search(r"\be-?(?:mail|posta)", t):
+        return True
     return bool(re.search(r"\b(?:sadece|yalnızca|only|just) (?:on |via )?whatsapp\b|\bwhatsapp only\b|"
                           r"\b(?:whatsapp(?:['’]?(?:tan|ta)| üzerinden)?|buradan) (?:gönder|paylaş|yolla)|"
                           r"\bsend (?:it|the quote|me the quote) (?:here|(?:on|via) whatsapp)\b", t))

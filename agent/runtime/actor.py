@@ -11,7 +11,7 @@ from agent.core.acceptance import (SHORT_YES, accepts_quote_invitation, asks_abo
                                    asks_for_whatsapp, content_language, explicit_quote_request, explicit_yes, normalize,
                                    offers_program, only_wants_information, opt_out, permanent_language, program_request,
                                    quote_withheld, requires_guarantee, resolution_candidate, whatsapp_only)
-from agent.core.channels import closing_prompt, journey_message, offer_channel
+from agent.core.channels import closing_prompt, journey_message, message_language, offer_channel
 from agent.core.compliance import (Blocked, Context, EligibilityChanged, OverBudget, SupersededAnswer,
                                    TicketPreferenceChanged, budget_limit, can_start_journey, channel_allowed, check_budget, eligibility_state,
                                    path_id, require)
@@ -161,6 +161,7 @@ class Journey:
             facts.append(f"Müşterinin belirttiği toplam bütçe {budget} USD")
         language = permanent_language(text)
         if language and type(sequence) is int and sequence > s.get("language_sequence", -1):
+            s.pop("quote_translation", None)
             changes["preferred_language"] = language
             s.update(requested_language=language, language_sequence=sequence, language=language)
             facts.append("Görüşme dili " + language)
@@ -297,11 +298,16 @@ class Journey:
                 channel = "whatsapp" if channel_allowed(self.ctx, "whatsapp") else "email"
                 self.save("written_intro", voice_failure=exc.code, intro_channel=channel)
                 return
-            self.save("voice", session_id=path_id(result["simulation_id"]), next_turn=result["next"],
+            self.save("voice", session_id=path_id(result["simulation_id"]), next_turn=result.get("next"),
                       voice_input_sequence=self.latest_sequence(),
                       voice_started=datetime.now(timezone.utc).isoformat())
         while s["stage"] == "voice":
             turn = s["next_turn"]
+            if (not isinstance(turn, dict) or turn.get("speaker") != "customer"
+                    or not isinstance(turn.get("text"), str) or not turn["text"].strip()):
+                self.save("end_voice", after_voice="stopped", disposition="completed",
+                          terminal="voice reply lacks customer evidence")
+                break
             if s.get("voice_echoes", 0) >= 2:
                 self.save("end_voice", after_voice="stopped", disposition="completed", terminal="voice echo loop")
                 break
@@ -390,7 +396,11 @@ class Journey:
                 break
             direct_request = s["turns"] >= 1 and explicit_quote_request(turn["text"])
             if not response_act and (s["turns"] >= 3 or (asked and (direct_request or s["turns"] >= 2 or obs.channel in {"email", "whatsapp"}))):
-                direct_wa = requested == "whatsapp" and (not channel_allowed(self.ctx, "email") or whatsapp_only(turn["text"]))
+                translated_wa = content_language(turn["text"]) and direct_request and asks_for_whatsapp(turn["text"])
+                direct_wa = requested == "whatsapp" and (
+                    not channel_allowed(self.ctx, "email") or whatsapp_only(turn["text"]) or translated_wa)
+                if asked:
+                    self.request_quote_language(turn["text"], requested)
                 self.save("end_voice", after_voice="quote" if asked else "stopped",
                           disposition="follow_up_requested" if asked else "completed", interest=asked, open_issue=not asked,
                           offer_channel=requested, closing_channel="whatsapp" if direct_wa else "email")
@@ -422,9 +432,10 @@ class Journey:
             except TimeoutError:
                 self.save("stopped", terminal="voice turn timed out; inspect transcript")
                 return
-            reply = result["next"]
-            echo = normalize(reply.get("text", "")) == normalize(text)
-            if s.get("travel_trial", {}).get("turn") == turn_no and reply.get("speaker") == "customer" and reply.get("text"):
+            reply = result.get("next")
+            customer_text = reply.get("text") if isinstance(reply, dict) and reply.get("speaker") == "customer" else None
+            echo = isinstance(customer_text, str) and normalize(customer_text) == normalize(text)
+            if s.get("travel_trial", {}).get("turn") == turn_no and isinstance(customer_text, str) and customer_text:
                 s["travel_trial"]["outcome"] = "missing" if echo else learning.outcome(reply["text"], s["language"])
                 learning.finish(self.api.store.db, self.api.run, self.lead_id, turn_no, reply["text"],
                                 s["travel_trial"]["outcome"], sent=text, reply_id=reply.get("turn_id"))
@@ -451,7 +462,11 @@ class Journey:
                     fields["deal_stage"] = "not_interested"
                 elif stage == "quote":
                     fields["deal_stage"] = "interested"
-                summary = f'{discussed + ". " if discussed else ""}Son müşteri sözü: {s["next_turn"]["text"][:800]}'
+                if s.get("terminal") == "voice reply lacks customer evidence" or s.get("voice_echoes"):
+                    last_reply = "Son turda doğrulanabilir müşteri yanıtı alınamadı."
+                else:
+                    last_reply = "Son müşteri sözü: " + s["next_turn"]["text"][:800]
+                summary = (discussed + ". " if discussed else "") + last_reply
                 if trial := s.get("travel_trial"):
                     observed = learning.OUTCOMES.get(trial.get("outcome"), "Yanıt kaydı yok")
                     summary += f' · Seyahat itirazı deneyi ({learning.ARMS[trial["arm"]]}). Sonraki tur: {observed}.'
@@ -562,12 +577,11 @@ class Journey:
                 "text": journey_message(act, s, self.ctx.quote, agenda=self.ctx.agenda,
                                         business_version=self.ctx.version)}
         if channel == "email":
-            language = (s.get("pending_fact") or {}).get("language", s["language"])
+            language = message_language(act, s)
             body["subject"] = "Your Istanbul event quote" if language.startswith("en") else "İstanbul etkinliği teklifiniz"
             if act == "written_intro":
                 body["subject"] = "Global Connect Istanbul" if language.startswith("en") else "Global Connect İstanbul"
             elif act == "program":
-                language = s.get("program_language") or s["language"]
                 body["subject"] = "Istanbul event program" if language.startswith("en") else "İstanbul etkinlik programı"
             elif act == "community_option":
                 body["subject"] = "Community Pass"
@@ -607,6 +621,12 @@ class Journey:
         if act in {"follow", "offer"} and "travel" in s.get("discussed", ()) and s.get("copy_version", 1) >= 3:
             s["travel_recap_sent"] = True
         return result
+
+    def request_quote_language(self, text, channel, *, round_no=None):
+        language = content_language(text)
+        if language:
+            self.s["quote_translation"] = dict(language=language, round=self.s["round"] if round_no is None else round_no,
+                                               channel=channel)
 
     def request_program(self, msg, source_channel, requested_channel):
         source = path_id(msg["message_id"])
@@ -660,6 +680,7 @@ class Journey:
             if s["touches"] >= 3 and (not s.get("quote_invitation") or channel != route):
                 self.handoff("İstenen fiyatı izinli kanaldan ekip iletsin", text, source, route)
                 return
+            self.request_quote_language(text, route)
             self.save("quote", interest=True, open_issue=False, facts_only=False, quantity=quantity or 1, quantity_text=text,
                       invited_request=source if s.get("quote_invitation") else None,
                       offer_channel=route, closing_channel=route, reply_to=source, reply_channel=channel)
@@ -691,6 +712,7 @@ class Journey:
         if not 1 <= quantity <= 10 or s["touches"] >= 3:
             self.handoff("Grup bilet talebini ekip ile netleştir", msg["text"], source)
         elif channel_allowed(self.ctx, route):
+            self.request_quote_language(msg["text"], route, round_no=s["round"] + 1)
             self.save("quote", quantity=quantity, quantity_text=msg["text"], round=s["round"] + 1,
                       closing_channel=route, offer_channel=route, reply_to=source, reply_channel=channel,
                       asked_quote=None, accept_quote=None, evidence="", approval_id=None, accepted_label=False)
@@ -875,6 +897,7 @@ class Journey:
             return False
         if self.revise_quantity(msg, channel, channel):
             return False
+        self.request_quote_language(msg["text"], channel)
         self.save("reconfirm", closing_channel=channel, offer_channel=channel, channel_clarified_quote=s["asked_quote"],
                   cross_channel_source=source,
                   reply_to=source, reply_channel=channel, accepted_label=False, accept_quote=None, evidence="")
@@ -917,8 +940,10 @@ class Journey:
             if self.revise_quantity(msg, "whatsapp", obs.channel):
                 return
             if asks_for_whatsapp(msg["text"]) and channel_allowed(self.ctx, "whatsapp"):
+                self.request_quote_language(msg["text"], "whatsapp")
                 self.save("wa_close", closing_channel="whatsapp", reply_to=path_id(msg["message_id"]), reply_channel="whatsapp")
             elif obs.intent in {"channel", "offer_requested"} and obs.channel == "email" and channel_allowed(self.ctx, "email"):
+                self.request_quote_language(msg["text"], "email")
                 record = self.record(path_id(msg["message_id"]), "touchpoint",
                                      f'WhatsApp üzerinden e-posta takibi istendi: {msg["text"][:800]}',
                                      "Güncel teklifi e-posta ile gönder")
@@ -980,7 +1005,10 @@ class Journey:
                 return
             if self.revise_quantity(msg, channel, obs.channel):
                 return
+            if explicit_quote_request(msg["text"]):
+                self.request_quote_language(msg["text"], obs.channel if obs.channel in {"email", "whatsapp"} else channel)
             if switch(msg["text"]) and channel_allowed(self.ctx, other) and s["touches"] < 3:
+                self.request_quote_language(msg["text"], other)
                 self.save("wa_close" if other == "whatsapp" else "email", closing_channel=other, switch_source=path_id(msg["message_id"]),
                           accepted_label=False, accept_quote=None, reply_to=None)
                 await self.ask_order("offer")
