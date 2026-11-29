@@ -12,6 +12,7 @@ from agent.core.acceptance import (LANGUAGE_REFUSAL, SHORT_YES, asks_for_email, 
                                    normalize, opt_out, permanent_language, program_request,
                                    reply_language, requested_reply_language, resolution_candidate, ticket_question_topic)
 from agent.core.idempotency import key
+from agent.core.event_facts import event_questions
 from agent.core.privacy import redact
 from agent.runtime.limiter import AdaptiveLimiter
 
@@ -112,6 +113,10 @@ class Perception:
                 base.intent, base.channel = "channel", "email"
             return base
         if base.suppression != "none" or base.intent in {"decline", "program"}:
+            return base
+        sentences = [part.strip() for part in re.split(r"[.?!;]", reply) if part.strip()]
+        if event_questions(text) and all(event_questions(part) or is_language_instruction(part) for part in sentences):
+            base.intent = "question"
             return base
         topic = ticket_question_topic(text)
         if self.http is None:

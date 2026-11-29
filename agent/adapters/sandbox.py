@@ -213,6 +213,10 @@ class Sandbox:
                     if attempted:
                         raise SandboxError(0, "MESSAGE_RECEIPT_UNKNOWN")
                     raise SupersededAnswer("Ticket question no longer current")
+                fact = ctx.state.get("pending_fact") or {}
+                if ctx.state["stage"] == "answer_fact" and fact.get("topic") == "event_info":
+                    require(any(m.get("message_id") == source and m["text"] == fact["text"]
+                                for e in history if (m := customer_inbound(e))), "Unverified event question")
             if action in {"approval", "hold", "confirm"}:
                 history = self.store.history(self.run, ctx.lead.id)
                 evidence = ctx.state.get("evidence")
@@ -221,9 +225,13 @@ class Sandbox:
                                    for e in history if (m := customer_inbound(e)))):
                     raise SupersededAnswer("Customer answer no longer current")
             requested_price = False
-            invitation = ctx.state.get("quote_invitation") or ctx.state.get("intro_message")
-            if (invitation and ctx.state.get("invited_request") == ctx.state.get("reply_to")
-                    and ctx.state.get("invited_request") and (action == "quote" or action == "message" and ctx.state.get("act") == "offer")):
+            follow_request = ctx.state.get("follow_price_request")
+            after_follow = follow_request and follow_request == ctx.state.get("reply_to")
+            invitation = (ctx.state.get("follow_fact") if after_follow else
+                          ctx.state.get("quote_invitation") or ctx.state.get("intro_message"))
+            price_request = follow_request if after_follow else ctx.state.get("invited_request")
+            if (invitation and price_request and price_request == ctx.state.get("reply_to")
+                    and (action == "quote" or action == "message" and ctx.state.get("act") == "offer")):
                 source = ctx.state.get("reply_to")
                 history = self.store.history(self.run, ctx.lead.id)
                 attempted = self.store.attempted(idem)

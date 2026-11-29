@@ -65,6 +65,7 @@ class Context:
     dev_helper: bool = False
     expected_kind: str = "dev"
     agenda: list[dict] = field(default_factory=list)
+    event_facts: dict = field(default_factory=dict)
 
 
 def path_id(value):
@@ -214,10 +215,10 @@ def authorize(action, body, ctx, *, replay_confirm=False, requested_price_reply=
             require(action == "turn" and s.get("catalog_version") == ctx.version and s.get("list_price"),
                     "Unverified current list price")
         else:
-            require(act in {"open", "travel", "matching", "fit", "follow", "offer", "clarify", "program", "budget_question"}, "Unknown template")
+            require(act in {"open", "travel", "matching", "event_info", "fit", "follow", "offer", "clarify", "program", "budget_question"}, "Unknown template")
         if act == "program":
             require(s.get("program_channel") == channel and s.get("program_source"), "Missing program request")
-        if action == "message" and act in {"travel", "matching"}:
+        if action == "message" and act in {"travel", "matching", "event_info"}:
             fact = s.get("pending_fact") or {}
             parent = fact.get("parent") or {}
             requested = asks_for_whatsapp if channel == "whatsapp" else asks_for_email
@@ -227,7 +228,8 @@ def authorize(action, body, ctx, *, replay_confirm=False, requested_price_reply=
             require(s.get("stage") == "answer_fact" and fact.get("topic") == act and s.get("facts_only")
                     and parent.get("channel") == s.get("reply_channel") and s.get("reply_to")
                     and channel == fact.get("target") and destination_ok, "Missing written ticket question")
-        require(body["text"] == journey_message(act, s, ctx.quote, agenda=ctx.agenda, business_version=ctx.version),
+        require(body["text"] == journey_message(act, s, ctx.quote, agenda=ctx.agenda, business_version=ctx.version,
+                                                event_facts=ctx.event_facts),
                 "Unverified outgoing text")
         if act in {"offer", "clarify"}:
             require(ctx.quote and ctx.quote.lead_id == lead.id and ctx.quote.valid(ctx.now, ctx.version), "Stale price")

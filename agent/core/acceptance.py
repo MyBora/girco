@@ -104,6 +104,12 @@ def reply_language(text, current):
         return requested
     if LANGUAGE_REFUSAL.search(t):
         return "en" if current.startswith("en") else "tr"
+    if re.search(r"(?:^|[.!?]\s*)(?:when (?:is|and where)|where (?:is|will)|what (?:are the event dates|is the (?:ticket )?refund)"
+                 r"|which city|has the venue|if i cancel my ticket)\b", t):
+        return "en"
+    if re.search(r"(?:^|[.!?]\s*)(?:etkinli(?:k|ğin) (?:ne zaman|nerede|hangi|tarihleri)|"
+                 r"(?:bilet )?iade (?:politika\w*|koşulları|şartları|edilebilir))\b", t):
+        return "tr"
     if re.match(r"^(?:please (?:send|share)|could (?:you|i) |can (?:you|i) |do i |are (?:flights|there) |"
                 r"would (?:you|it) |how (?:much|do|can) |is (?:the|there|it) |i(?:'d|’d| would) like )", t):
         return "en"

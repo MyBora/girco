@@ -3,6 +3,7 @@ from decimal import Decimal
 import re
 
 from agent.core.acceptance import normalize
+from agent.core.event_facts import event_service_review, refund_question
 from agent.core.privacy import MASK
 
 
@@ -43,6 +44,8 @@ def advance_stage(current, requested):
 
 def handoff_reason(text):
     text = normalize(text).replace("’", "'")
+    if reason := event_service_review(text):
+        return reason
     if MASK in text or re.search(r"kartımdan|ödeme (?:linki|bağlantısı|adımı|bilgileri)|nasıl öde|"
                                  r"\b(?:how (?:can|do) i pay|payment (?:link|details)|charged my card|"
                                  r"when (?:will|is) my card)\b", text):
@@ -66,9 +69,14 @@ def handoff_reason(text):
                  r"müşteri temsilcisi istiyorum|(?:speak|talk|connect me)\s+(?:to|with)\s+(?:a |an )?"
                  r"(?:human|person|representative)\b|human agent please", text):
         return "Müşteri bir ekip üyesi istedi"
-    if any(phrase in text for phrase in ("iade istiyorum", "iptal etmek istiyorum", "cancel my order",
-                                         "cancel my ticket", "i want a refund", "refund my order")):
-        return "Müşteri iade veya iptal işlemi istedi"
+    for clause in re.split(r"[.?!;]", text):
+        clause = clause.strip()
+        if refund_question(clause):
+            continue
+        if (any(phrase in clause for phrase in ("iade istiyorum", "iptal etmek istiyorum", "cancel my order",
+                                                "cancel my ticket", "i want a refund", "refund my order"))
+                or re.fullmatch(r"(?:lütfen )?(?:biletimi|siparişimi) iptal (?:et|edin)(?: lütfen)?", clause)):
+            return "Müşteri iade veya iptal işlemi istedi"
     return None
 
 
