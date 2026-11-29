@@ -35,6 +35,21 @@ Yazma yolları `PATCH /leads/{id}` ve `POST /activities`. Doğrulama için `GET 
 1. **İş listesi.** İnsana devredilenler ve yanıt bekleyenler üstte. Her satırda müşteri, sonraki adım ve durum var. Üst özet yeni siparişleri, devirleri ve CRM kuyruğundaki kayıt sayısını gösteriyor. İsim, müşteri kodu ve durumla filtrelenebilir.
 2. **Müşteri kartı.** Üstte profil, kanal izinleri ve yerel engeller. Ortada üç kanalın tek zaman çizelgesi. Yanında güncel teklif, açık onayın kaynağı ve sipariş sonucu. Kaynak etiketleri müşterinin söylediği bilgi, platform hesabı ve ajanın önerisini ayırt etmeli.
 
+## Sunum ve ekip görünümü için alınan kararlar
+
+Satış takibinde iki soru ayrı yer tutuyor. Jüri, ajanın bir müşteriyi dinlediğini ve hangi sonuca ulaştığını görmek istiyor. Ekibin gündelik sorusu ise hangi kaydın takip gerektirdiği. İki görünüm aynı çalıştırmanın aynı SQLite anlık görüntüsünü okuyor.
+
+| Birincil kaynakta öne çıkan fikir | Bilet satışına uygulaması |
+| --- | --- |
+| Eric Migicovsky, müşterinin geçmişte yaşadığı somut örneği ve ne yaptığını sormayı öneriyor. [YC Startup School](https://www.ycombinator.com/blog/startup-school-week-1-recap-kevin-hale-and-eric-migicovsky/) | Sunumda aynı görüşmedeki soru, gönderilmiş yanıt ve müşterinin hemen sonraki sözü yan yana. Pilot örneği atama sırasındaki ilk tam kayıttan gelir. Seçimde müşterinin olumlu cevap vermesi aranmaz. |
+| Leadfeeder’dan Carol Luong, B2B görüşmesinde alıcının önceliklerini ve satın alma zamanını anlamayı, indirimden önce itirazın kaynağını dinlemeyi öneriyor. [YC’de yayımlanan satış rehberi](https://www.ycombinator.com/blog/sales-advice-for-technical-founders/) | Ekip listedeki sonraki adımı, kartta ise itirazı ve eldeki görüşme kaydını görür. Örneğin otel bütçesi sorusunun ardından teklif isteyen kişinin kullandığı kanal talebi de görünür. |
+| Salesforce, aşama tanımlarken bir sonraki aşamaya geçmek için hangi koşulun gerçekleşmesi gerektiğini soruyor. [Salesforce Trailhead](https://trailhead.salesforce.com/content/learn/projects/create-an-opportunity-record-type-for-npsp/create-and-manage-stages-and-sales-processes) | Yeni doğrulanan sipariş, yanıt veya onay bekleyen müşteri ve ekibe devredilen iş ayrı sayılır. Önceden biletli müşteri ekip listesinde kendi durumuyla yer alır. |
+| HubSpot, kayıt kartlarında etkinlikleri kısa gösterebiliyor ve sayılardan ilgili etkinliklerin ayrıntısına inmeye izin veriyor. [HubSpot CRM kayıt kartları](https://knowledge.hubspot.com/records/use-cards-on-records) | Özetteki sayaç ilgili müşterilere filtre uygular. Müşteri kartında en yeni temas üstte yer alır. Sunumdaki görüşmeden aynı kayda doğrudan geçilir. |
+
+Standart yanıt ile otel örneği aynı tabloda karşılaştırılır. Tablo her grup için açık teklif talebini yanıt sayısıyla birlikte, ayrıca olumsuz veya eksik gözlemleri gösterir. Tamamlanan çift sayısı karar için gereken sekiz çiftle birlikte yazılır. Bunlar pilotun ölçümleridir. Satış sayacı kendi sipariş kaynağını kullanır.
+
+HubSpot'un tarih temelli görev görünümlerinden devir takibini uyarladık. Ekip listesindeki açık devirler kayıtlı takip zamanına göre sıralanır. Süresi geçen devir, ilgili çalıştırmanın son gözlenen saatine göre işaretlenir. Takip zamanı kayıtta yoksa panel tarih üretmez. [HubSpot görev görünümleri](https://knowledge.hubspot.com/tasks/filter-tasks-and-manage-task-views)
+
 ## Final öncesi açık noktalar
 
 - Çalıştırıcı şu anda dev türünü ve Founder satışını destekliyor. Final için önce diğer biletlerin uygunluk ve onay akışları, ardından dev yardımcıları kapalı bir değerlendirme çalıştırması gerekiyor.

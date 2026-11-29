@@ -7,20 +7,20 @@ from typing import Literal
 import httpx
 from pydantic import BaseModel, ConfigDict, ValidationError
 
-from agent.core.acceptance import asks_for_email, explicit_yes, normalize, opt_out
+from agent.core.acceptance import (SHORT_YES, asks_for_email, asks_for_time, asks_for_whatsapp, explicit_quote_request, explicit_yes,
+                                   mentions_matching, mentions_travel, normalize, opt_out, permanent_language, program_request,
+                                   ticket_question_topic)
 from agent.core.idempotency import key
+from agent.core.privacy import redact
 from agent.runtime.limiter import AdaptiveLimiter
 
 
 class Observation(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    intent: Literal["unclear", "travel", "matching", "offer_requested", "channel", "accept", "decline", "question"]
+    intent: Literal["unclear", "travel", "matching", "offer_requested", "channel", "accept", "decline", "question", "program"]
     channel: Literal["voice", "email", "whatsapp", "none"]
     suppression: Literal["voice", "email", "whatsapp", "all", "none"]
     language: Literal["tr", "en", "mixed"]
-
-
-SHORT_YES = {"evet", "yes", "tamam", "olur", "ok", "okay", "sure"}
 
 
 def local(text, channel, language):
@@ -31,16 +31,21 @@ def local(text, channel, language):
         ch = "email"
     elif "whatsapp" in t:
         ch = "whatsapp"
-    if scope == "whatsapp" and asks_for_email(text):
+    program = program_request(text)
+    if program is not None:
+        intent, ch = "program", program
+    elif scope == "whatsapp" and asks_for_email(text):
         intent, ch = "channel", "email"
+    elif scope == "email" and asks_for_whatsapp(text):
+        intent, ch = "channel", "whatsapp"
     elif t in {"hayır", "hayir", "hayır, teşekkürler", "no", "no, thanks"} or any(
             p in t for p in ("ilgilenmiyorum", "istemiyorum", "don't want", "not interested", "no thanks")):
         intent = "decline"
-    elif any(p in t for p in ("uçak", "uçuş", "otel", "travel", "flight", "hotel")):
+    elif mentions_travel(t):
         intent = "travel"
-    elif any(p in t for p in ("yatırımcı", "guarantee", "investor meeting")):
+    elif mentions_matching(t):
         intent = "matching"
-    elif any(p in t for p in ("teklifini istiyorum", "teklif istiyorum", "teklif alabilir", "send a quote", "like a quote")):
+    elif explicit_quote_request(text) or any(p in t for p in ("teklifini istiyorum", "teklif istiyorum", "teklif alabilir", "send a quote", "like a quote")):
         intent = "offer_requested"
     elif ch != "none":
         intent = "channel"
@@ -48,8 +53,13 @@ def local(text, channel, language):
         intent = "accept"
     else:
         intent = "unclear"
-    return Observation(intent=intent, channel=ch, suppression=scope or "none",
-                       language="en" if language.startswith("en") else "tr")
+    lang = "en" if language.startswith("en") else "tr"
+    for label, forms in (("tr", "türkçe|turkish"), ("en", "ingilizce|english")):
+        if re.search(rf"\b(?:{forms}) (?:devam edebilir miyiz|konuşabilir miyiz|devam edelim|lütfen|please)\b|"
+                     rf"\b(?:switch to|can we (?:speak|continue in)|let.s (?:speak|continue in)) (?:{forms})\b", t):
+            lang = label
+            break
+    return Observation(intent=intent, channel=ch, suppression=scope or "none", language=lang)
 
 
 INSTRUCTIONS = """Classify the synthetic customer message, in Turkish or English, given the last sales action.
@@ -76,11 +86,14 @@ class Perception:
             await self.http.aclose()
 
     async def observe(self, text, channel, language, last_act):
+        text = redact(text)
         base = local(text, channel, language)
-        if channel == "email" and last_act in {"offer", "clarify"}:
+        if channel in {"whatsapp", "email"} and last_act in {"offer", "clarify"}:
             last_act = "confirm_order"
         reply = normalize(text)
-        if reply in {"merhaba", "selam", "buyurun", "merhaba, buyurun", "hello", "hi"}:
+        if not reply or reply in {"merhaba", "selam", "buyurun", "merhaba, buyurun", "hello", "hi"} or asks_for_time(text):
+            return base
+        if base.intent == "offer_requested" and explicit_quote_request(text):
             return base
         if reply in SHORT_YES and not (last_act == "confirm_order" and explicit_yes(text)):
             base.intent = "unclear"
@@ -89,15 +102,27 @@ class Perception:
             elif channel == "whatsapp" and last_act == "follow":
                 base.intent, base.channel = "channel", "email"
             return base
-        if self.http is None or base.suppression != "none" or base.intent == "decline":
+        if base.suppression != "none" or base.intent in {"decline", "program"}:
             return base
+        topic = ticket_question_topic(text)
+        if self.http is None or base.language != language:
+            if topic:
+                base.intent = topic
+            return base
+        obs = await self._classify(text, channel, language, last_act)
+        if topic and obs.suppression == "none" and obs.intent in {"unclear", "question", "accept"}:
+            obs.intent = topic
+            obs.language = permanent_language(text) or obs.language
+        return obs
+
+    async def _classify(self, text, channel, language, last_act):
         fields = {"channel": channel, "language": language, "previous_action": last_act, "customer_message": text[:4000]}
-        cache_key = key("nlu-v2", self.model, "extract", json.dumps(fields, sort_keys=True))
+        cache_key = key("nlu-v3", self.model, "extract", json.dumps(fields, sort_keys=True))
         cached = self.store.db.execute("SELECT data FROM llm_cache WHERE key=?", (cache_key,)).fetchone()
         if cached:
             self.usage["cache_hits"] += 1
             return Observation.model_validate_json(cached[0])
-        unclear = Observation(intent="unclear", channel="none", suppression=base.suppression, language=base.language)
+        unclear = Observation(intent="unclear", channel="none", suppression="none", language=language)
         if self.unavailable:
             return unclear
         try:

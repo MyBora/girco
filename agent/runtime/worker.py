@@ -2,11 +2,11 @@
 import asyncio
 from collections import Counter
 from datetime import datetime
+from decimal import Decimal
 from time import monotonic
 
 from agent.adapters.sandbox import SandboxError
-from agent.core.compliance import Blocked, require
-from agent.core.offers import serves
+from agent.core.compliance import Blocked, can_start_journey, require
 from agent.runtime.actor import Journey, bootstrap, load_leads
 from agent.runtime.event_loop import collect
 
@@ -28,7 +28,7 @@ class Worker:
         if stage in {"done", "stopped"}:
             return None
         # A lost confirm receipt or post-order CRM write still needs reconciliation.
-        if stage in {"confirm", "crm", "end_voice"}:
+        if stage in {"confirm", "reconcile_order", "crm", "end_voice", "program_delivery"}:
             return 0
         if lead.deal_stage in {"booked", "not_interested"} or lead.permissions.opted_out_all:
             return None
@@ -39,8 +39,7 @@ class Worker:
             return None
         if stage != "start":
             return 0 if new_event else 1
-        if (not dnc and serves(lead)
-                and all(getattr(lead.permissions, c) and c not in dnc for c in ("voice", "email"))):
+        if can_start_journey(lead, dnc):
             return 2
         return None
 
@@ -66,6 +65,7 @@ class Worker:
         now = datetime.fromisoformat(run["clock"]["now"]).timestamp()
         schedule = api.store.schedule(api.run)
         ready = []
+        prices = {t["id"]: Decimal(str(t["price_usd"])) for t in self.tickets}
         pending = {row[0] for row in api.store.db.execute(
             "SELECT DISTINCT lead FROM crm_records WHERE run=? AND synced=0", (api.run,))}
         for lid, lead in self.leads.items():
@@ -78,18 +78,25 @@ class Worker:
             state = api.store.state(api.run, lid)
             priority = 0 if lid in pending else self.priority(lead, state, signal > seen)
             if priority is not None:
-                ready.append((priority, due, -lead.intent_score, lid, signal))
+                # Use the CRM's own tier/goal/budget only to break ties between new leads.
+                fit = (priority == 2 and lead.interested_tier in prices and lead.budget_usd is not None
+                       and lead.budget_usd >= prices[lead.interested_tier])
+                goal = priority == 2 and bool((lead.details or {}).get("primary_goal"))
+                ready.append((priority, due, -int(fit), -int(goal), -lead.intent_score, lid, signal))
 
         result = Counter()
         jobs = iter(sorted(ready))
 
         async def consume():
-            for _, _, _, lid, signal in jobs:
+            for *_, lid, signal in jobs:
                 journey = Journey(api, self.model, run, self.leads[lid], self.tickets, self.campaigns,
                                   self.helper, wait_seconds=0)
+                previous_stage = journey.s["stage"]
+                waiting_for_reply = False
                 try:
                     state = await journey.run()
                     result[state["stage"]] += 1
+                    waiting_for_reply = previous_stage == state["stage"] and state["stage"] in {"wa_reply", "accept", "budget_choice"}
                 except Blocked as exc:
                     if str(exc) == "Active run changed":
                         raise
@@ -105,8 +112,10 @@ class Worker:
                         result["stopped"] += 1
                 # Use the pre-dispatch signal. Replies arriving during a dispatch wake
                 # the next sweep, even across a crash. No repeated outbound on timeout.
-                finished = journey.s["stage"] in {"done", "stopped"} and not api.store.pending_crm(api.run, lid)
-                due = float("inf") if finished else now + 60
+                # Written replies are read from the durable event stream. Only park after a successful
+                # dispatch. Approvals, uncertain writes and CRM sync still need timed reconciliation.
+                park = (waiting_for_reply or journey.s["stage"] in {"done", "stopped"}) and not api.store.pending_crm(api.run, lid)
+                due = float("inf") if park else now + 60
                 api.store.defer(api.run, lid, due, signal)
 
         tasks = [asyncio.create_task(consume()) for _ in range(min(api.limiter.limit, len(ready)))]

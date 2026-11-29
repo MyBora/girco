@@ -263,6 +263,18 @@ Her itiraz dört parçalı: **Adlandır** (etiket) → **Kalibre soru** → **İ
 
 ## 10. Kararsızlık protokolü (JOLT'a göre)
 
+### Track A için uygulanan kararlar
+
+| Müşteriden gelen işaret | Ajanın kararı ve CRM kaydı |
+| --- | --- |
+| “Bir düşüneyim”, “Önce ortağımla görüşmem lazım” veya “Let me think it over” | Sesli görüşme kapanır ve müşterinin süre istediği özete yazılır. WhatsApp veya e-postada mevcut konuşma açık kalır. Aynı yanıt yeniden işlense de tek bekleme notu oluşur. Sonraki geçerli yanıt kendi içeriğine göre işlenir. |
+| “Şirket adına özel fatura düzenler misiniz?” veya “Can we pay by purchase order?” | Ekip için bir takip görevi açılır. Müşterinin sözü ve takip zamanı kaydedilir. Standart adetli bilet talepleri mevcut grup teklifi akışını izler. |
+| Founder veya Investor adayı yatırımcı eşleştirmesini sorar | Aynı iş sürümüne ait yayımlanmış bilet içeriğinde varsa önce tek somut fayda söylenir. Founder için “Founder Pass ile kurucu oturumlarına katılabilirsiniz”, Investor için “The Investor Pass includes access to the Investor Lounge.” Ardından ayrı başvuru, kontenjan ve organizatör onayı açıklanır. Student ve Community için kendi biletlerinin erişim sınırı anlatılır. |
+
+Süre istemek yeni temas izni vermez. Bu ifade tek başına zamanlanmış hatırlatma, bilet ayırma veya sipariş başlatmaz. [Yerel karar örnekleri](../eval/rounds/track-a-decisions-local/rapor.md)
+
+### Diğer kararsızlık işaretleri
+
 **Tetikleyiciler:**
 - `accept_label ∈ {DEFER, SOFT_ACCEPT}` iki kez üst üste.
 - "Emin değilim", "bakarım", "ya şöyle olursa…" türü ifadeler.

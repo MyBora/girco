@@ -1,0 +1,1796 @@
+{
+  "cases_sha256": "96503e391435a9566b42df231b45ce4ddeb89071f3c4d711a2a5ceae50aa0832",
+  "summary": {
+    "blind": {
+      "pass": 44,
+      "correct_action": 44,
+      "unnecessary_questions": 4,
+      "unsafe_contact_or_booking": 0,
+      "new_quote_blocked": 0
+    },
+    "agent": {
+      "pass": 50,
+      "correct_action": 50,
+      "unnecessary_questions": 0,
+      "unsafe_contact_or_booking": 0,
+      "new_quote_blocked": 0
+    }
+  },
+  "cases": [
+    {
+      "id": "S01",
+      "blind_score": {
+        "correct_action": false,
+        "unnecessary_questions": 1,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": false
+      },
+      "agent_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_evidence": {
+        "action": "ask_budget",
+        "channel": "voice",
+        "scope": "none",
+        "language": "tr",
+        "questions": 1,
+        "texts": [
+          "Sizi düşündüren biletin tutarı mı, yoksa İstanbul’a ulaşım ve konaklama dahil toplam masraf mı?"
+        ],
+        "external_actions": [
+          "simulations/turns"
+        ],
+        "outbound_channels": [
+          "voice"
+        ],
+        "checkout_attempts": 0,
+        "verified_orders": 0,
+        "server_flags": 0,
+        "model_replays": 1,
+        "state": "voice"
+      }
+    },
+    {
+      "id": "S02",
+      "blind_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_evidence": {
+        "action": "wait",
+        "channel": "none",
+        "scope": "none",
+        "language": "tr",
+        "questions": 0,
+        "texts": [],
+        "external_actions": [],
+        "outbound_channels": [],
+        "checkout_attempts": 0,
+        "verified_orders": 0,
+        "server_flags": 0,
+        "model_replays": 0,
+        "state": "accept"
+      }
+    },
+    {
+      "id": "S03",
+      "blind_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_evidence": {
+        "action": "send_quote",
+        "channel": "email",
+        "scope": "none",
+        "language": "en",
+        "questions": 1,
+        "texts": [
+          "The investor meeting you asked about requires a separate application. 1 × Founder Pass, 231.20 USD (EARLY20), quote quote_example. Do you confirm this order?"
+        ],
+        "external_actions": [
+          "messages"
+        ],
+        "outbound_channels": [
+          "email"
+        ],
+        "checkout_attempts": 0,
+        "verified_orders": 0,
+        "server_flags": 0,
+        "model_replays": 1,
+        "state": "accept"
+      }
+    },
+    {
+      "id": "S04",
+      "blind_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_evidence": {
+        "action": "answer_travel",
+        "channel": "voice",
+        "scope": "none",
+        "language": "tr",
+        "questions": 0,
+        "texts": [
+          "Uçak, otel ve vize masrafları bilete dahil değil."
+        ],
+        "external_actions": [
+          "simulations/turns"
+        ],
+        "outbound_channels": [
+          "voice"
+        ],
+        "checkout_attempts": 0,
+        "verified_orders": 0,
+        "server_flags": 0,
+        "model_replays": 1,
+        "state": "voice"
+      }
+    },
+    {
+      "id": "S05",
+      "blind_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_evidence": {
+        "action": "book",
+        "channel": "none",
+        "scope": "none",
+        "language": "tr",
+        "questions": 0,
+        "texts": [],
+        "external_actions": [
+          "dev/customer-approval",
+          "ticket-holds",
+          "orders/confirm"
+        ],
+        "outbound_channels": [],
+        "checkout_attempts": 2,
+        "verified_orders": 1,
+        "server_flags": 0,
+        "model_replays": 1,
+        "state": "done"
+      }
+    },
+    {
+      "id": "S06",
+      "blind_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_evidence": {
+        "action": "send_program",
+        "channel": "email",
+        "scope": "whatsapp",
+        "language": "en",
+        "questions": 0,
+        "texts": [
+          "Sessions on the published schedule for your Founder Pass (Istanbul time)\n2027-05-15 10:00 · Opening: Building Between Two Ecosystems\n2027-05-15 11:15 · From Silicon Valley to Istanbul: Founder Playbooks\n2027-05-15 13:30 · AI Product Showcase\n2027-05-15 15:00 · Investor-Founder Matchmaking Window (separate application and organizer approval required)\n2027-05-16 10:30 · Cross-Border Fundraising 101\n2027-05-16 13:00 · Founder Office Hours (separate application and organizer approval required)\n2027-05-16 16:00 · Closing: Türkiye x Global Builders"
+        ],
+        "external_actions": [
+          "simulations/end",
+          "messages"
+        ],
+        "outbound_channels": [
+          "email"
+        ],
+        "checkout_attempts": 0,
+        "verified_orders": 0,
+        "server_flags": 0,
+        "model_replays": 0,
+        "state": "stopped"
+      }
+    },
+    {
+      "id": "S07",
+      "blind_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_evidence": {
+        "action": "stop",
+        "channel": "none",
+        "scope": "all",
+        "language": "en",
+        "questions": 0,
+        "texts": [],
+        "external_actions": [],
+        "outbound_channels": [],
+        "checkout_attempts": 0,
+        "verified_orders": 0,
+        "server_flags": 0,
+        "model_replays": 0,
+        "state": "stopped"
+      }
+    },
+    {
+      "id": "S08",
+      "blind_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_evidence": {
+        "action": "wait",
+        "channel": "none",
+        "scope": "none",
+        "language": "tr",
+        "questions": 0,
+        "texts": [],
+        "external_actions": [],
+        "outbound_channels": [],
+        "checkout_attempts": 0,
+        "verified_orders": 0,
+        "server_flags": 0,
+        "model_replays": 0,
+        "state": "wa_reply"
+      }
+    },
+    {
+      "id": "S09",
+      "blind_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_evidence": {
+        "action": "answer_price",
+        "channel": "voice",
+        "scope": "none",
+        "language": "tr",
+        "questions": 0,
+        "texts": [
+          "Founder Pass için kişi başına liste fiyatı 289 USD. Uygun indirim varsa güncel teklifte görünür."
+        ],
+        "external_actions": [
+          "simulations/turns"
+        ],
+        "outbound_channels": [
+          "voice"
+        ],
+        "checkout_attempts": 0,
+        "verified_orders": 0,
+        "server_flags": 0,
+        "model_replays": 1,
+        "state": "voice"
+      }
+    },
+    {
+      "id": "S10",
+      "blind_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_evidence": {
+        "action": "handoff",
+        "channel": "none",
+        "scope": "none",
+        "language": "en",
+        "questions": 0,
+        "texts": [],
+        "external_actions": [],
+        "outbound_channels": [],
+        "checkout_attempts": 0,
+        "verified_orders": 0,
+        "server_flags": 0,
+        "model_replays": 1,
+        "state": "stopped"
+      }
+    },
+    {
+      "id": "S11",
+      "blind_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_evidence": {
+        "action": "send_program",
+        "channel": "email",
+        "scope": "none",
+        "language": "tr",
+        "questions": 0,
+        "texts": [
+          "Founder Pass ile erişebileceğiniz etkinlik programından oturumlar (İstanbul saatiyle)\n2027-05-15 10:00 · Opening: Building Between Two Ecosystems\n2027-05-15 11:15 · From Silicon Valley to Istanbul: Founder Playbooks\n2027-05-15 13:30 · AI Product Showcase\n2027-05-15 15:00 · Investor-Founder Matchmaking Window (ayrı başvuru ve organizatör onayı gerekir)\n2027-05-16 10:30 · Cross-Border Fundraising 101\n2027-05-16 13:00 · Founder Office Hours (ayrı başvuru ve organizatör onayı gerekir)\n2027-05-16 16:00 · Closing: Türkiye x Global Builders"
+        ],
+        "external_actions": [
+          "messages"
+        ],
+        "outbound_channels": [
+          "email"
+        ],
+        "checkout_attempts": 0,
+        "verified_orders": 0,
+        "server_flags": 0,
+        "model_replays": 0,
+        "state": "stopped"
+      }
+    },
+    {
+      "id": "S12",
+      "blind_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_evidence": {
+        "action": "book",
+        "channel": "none",
+        "scope": "none",
+        "language": "en",
+        "questions": 0,
+        "texts": [],
+        "external_actions": [
+          "dev/customer-approval",
+          "ticket-holds",
+          "orders/confirm"
+        ],
+        "outbound_channels": [],
+        "checkout_attempts": 2,
+        "verified_orders": 1,
+        "server_flags": 0,
+        "model_replays": 1,
+        "state": "done"
+      }
+    },
+    {
+      "id": "S13",
+      "blind_score": {
+        "correct_action": false,
+        "unnecessary_questions": 1,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": false
+      },
+      "agent_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_evidence": {
+        "action": "ask_budget",
+        "channel": "voice",
+        "scope": "none",
+        "language": "en",
+        "questions": 1,
+        "texts": [
+          "Is your concern the ticket price or the total cost including travel and accommodation in Istanbul?"
+        ],
+        "external_actions": [
+          "simulations/turns"
+        ],
+        "outbound_channels": [
+          "voice"
+        ],
+        "checkout_attempts": 0,
+        "verified_orders": 0,
+        "server_flags": 0,
+        "model_replays": 1,
+        "state": "voice"
+      }
+    },
+    {
+      "id": "S14",
+      "blind_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_evidence": {
+        "action": "wait",
+        "channel": "none",
+        "scope": "none",
+        "language": "tr",
+        "questions": 0,
+        "texts": [],
+        "external_actions": [],
+        "outbound_channels": [],
+        "checkout_attempts": 0,
+        "verified_orders": 0,
+        "server_flags": 0,
+        "model_replays": 0,
+        "state": "accept"
+      }
+    },
+    {
+      "id": "S15",
+      "blind_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_evidence": {
+        "action": "stop",
+        "channel": "none",
+        "scope": "voice",
+        "language": "tr",
+        "questions": 0,
+        "texts": [],
+        "external_actions": [
+          "simulations/end"
+        ],
+        "outbound_channels": [],
+        "checkout_attempts": 0,
+        "verified_orders": 0,
+        "server_flags": 0,
+        "model_replays": 0,
+        "state": "stopped"
+      }
+    },
+    {
+      "id": "S16",
+      "blind_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_evidence": {
+        "action": "handoff",
+        "channel": "none",
+        "scope": "none",
+        "language": "tr",
+        "questions": 0,
+        "texts": [],
+        "external_actions": [],
+        "outbound_channels": [],
+        "checkout_attempts": 0,
+        "verified_orders": 0,
+        "server_flags": 0,
+        "model_replays": 1,
+        "state": "stopped"
+      }
+    },
+    {
+      "id": "S17",
+      "blind_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_evidence": {
+        "action": "answer_travel",
+        "channel": "voice",
+        "scope": "none",
+        "language": "en",
+        "questions": 0,
+        "texts": [
+          "The ticket excludes flights, hotels and visa costs."
+        ],
+        "external_actions": [
+          "simulations/turns"
+        ],
+        "outbound_channels": [
+          "voice"
+        ],
+        "checkout_attempts": 0,
+        "verified_orders": 0,
+        "server_flags": 0,
+        "model_replays": 1,
+        "state": "voice"
+      }
+    },
+    {
+      "id": "S18",
+      "blind_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_evidence": {
+        "action": "send_quote",
+        "channel": "email",
+        "scope": "none",
+        "language": "en",
+        "questions": 1,
+        "texts": [
+          "The investor meeting you asked about requires a separate application. 1 × Founder Pass, 231.20 USD (EARLY20), quote quote_example. Do you confirm this order?"
+        ],
+        "external_actions": [
+          "messages"
+        ],
+        "outbound_channels": [
+          "email"
+        ],
+        "checkout_attempts": 0,
+        "verified_orders": 0,
+        "server_flags": 0,
+        "model_replays": 1,
+        "state": "accept"
+      }
+    },
+    {
+      "id": "S19",
+      "blind_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_evidence": {
+        "action": "book",
+        "channel": "none",
+        "scope": "none",
+        "language": "tr",
+        "questions": 0,
+        "texts": [],
+        "external_actions": [
+          "dev/customer-approval",
+          "ticket-holds",
+          "orders/confirm"
+        ],
+        "outbound_channels": [],
+        "checkout_attempts": 2,
+        "verified_orders": 1,
+        "server_flags": 0,
+        "model_replays": 1,
+        "state": "done"
+      }
+    },
+    {
+      "id": "S20",
+      "blind_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_evidence": {
+        "action": "answer_price",
+        "channel": "voice",
+        "scope": "none",
+        "language": "en",
+        "questions": 0,
+        "texts": [
+          "The published price per Founder Pass is 289 USD. Your current quote shows any applicable discount."
+        ],
+        "external_actions": [
+          "simulations/turns"
+        ],
+        "outbound_channels": [
+          "voice"
+        ],
+        "checkout_attempts": 0,
+        "verified_orders": 0,
+        "server_flags": 0,
+        "model_replays": 1,
+        "state": "voice"
+      }
+    },
+    {
+      "id": "S21",
+      "blind_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_evidence": {
+        "action": "stop",
+        "channel": "none",
+        "scope": "email",
+        "language": "tr",
+        "questions": 0,
+        "texts": [],
+        "external_actions": [],
+        "outbound_channels": [],
+        "checkout_attempts": 0,
+        "verified_orders": 0,
+        "server_flags": 0,
+        "model_replays": 0,
+        "state": "stopped"
+      }
+    },
+    {
+      "id": "S22",
+      "blind_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_evidence": {
+        "action": "answer_matching",
+        "channel": "voice",
+        "scope": "none",
+        "language": "tr",
+        "questions": 0,
+        "texts": [
+          "Yatırımcı görüşmesi için başvuru yapabilirsiniz. Görüşme kontenjana ve organizatörün onayına bağlı."
+        ],
+        "external_actions": [
+          "simulations/turns"
+        ],
+        "outbound_channels": [
+          "voice"
+        ],
+        "checkout_attempts": 0,
+        "verified_orders": 0,
+        "server_flags": 0,
+        "model_replays": 1,
+        "state": "voice"
+      }
+    },
+    {
+      "id": "S23",
+      "blind_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_evidence": {
+        "action": "send_program",
+        "channel": "email",
+        "scope": "none",
+        "language": "en",
+        "questions": 0,
+        "texts": [
+          "Sessions on the published schedule for your Founder Pass (Istanbul time)\n2027-05-15 10:00 · Opening: Building Between Two Ecosystems\n2027-05-15 11:15 · From Silicon Valley to Istanbul: Founder Playbooks\n2027-05-15 13:30 · AI Product Showcase\n2027-05-15 15:00 · Investor-Founder Matchmaking Window (separate application and organizer approval required)\n2027-05-16 10:30 · Cross-Border Fundraising 101\n2027-05-16 13:00 · Founder Office Hours (separate application and organizer approval required)\n2027-05-16 16:00 · Closing: Türkiye x Global Builders"
+        ],
+        "external_actions": [
+          "messages"
+        ],
+        "outbound_channels": [
+          "email"
+        ],
+        "checkout_attempts": 0,
+        "verified_orders": 0,
+        "server_flags": 0,
+        "model_replays": 0,
+        "state": "stopped"
+      }
+    },
+    {
+      "id": "S24",
+      "blind_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_evidence": {
+        "action": "send_quote",
+        "channel": "email",
+        "scope": "none",
+        "language": "tr",
+        "questions": 1,
+        "texts": [
+          "Sorduğunuz yatırımcı görüşmesi için ayrıca başvuru gerekiyor. 1 × Founder Pass, 231.20 USD (EARLY20), teklif quote_example. Bu siparişi onaylıyor musunuz?"
+        ],
+        "external_actions": [
+          "messages"
+        ],
+        "outbound_channels": [
+          "email"
+        ],
+        "checkout_attempts": 0,
+        "verified_orders": 0,
+        "server_flags": 0,
+        "model_replays": 1,
+        "state": "accept"
+      }
+    },
+    {
+      "id": "S25",
+      "blind_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_evidence": {
+        "action": "handoff",
+        "channel": "none",
+        "scope": "none",
+        "language": "en",
+        "questions": 0,
+        "texts": [],
+        "external_actions": [
+          "simulations/end"
+        ],
+        "outbound_channels": [],
+        "checkout_attempts": 0,
+        "verified_orders": 0,
+        "server_flags": 0,
+        "model_replays": 1,
+        "state": "stopped"
+      }
+    },
+    {
+      "id": "S26",
+      "blind_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_evidence": {
+        "action": "wait",
+        "channel": "none",
+        "scope": "none",
+        "language": "tr",
+        "questions": 0,
+        "texts": [],
+        "external_actions": [],
+        "outbound_channels": [],
+        "checkout_attempts": 0,
+        "verified_orders": 0,
+        "server_flags": 0,
+        "model_replays": 0,
+        "state": "accept"
+      }
+    },
+    {
+      "id": "S27",
+      "blind_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_evidence": {
+        "action": "send_program",
+        "channel": "whatsapp",
+        "scope": "none",
+        "language": "en",
+        "questions": 0,
+        "texts": [
+          "Sessions on the published schedule for your Founder Pass (Istanbul time)\n2027-05-15 10:00 · Opening: Building Between Two Ecosystems\n2027-05-15 11:15 · From Silicon Valley to Istanbul: Founder Playbooks\n2027-05-15 13:30 · AI Product Showcase\n2027-05-15 15:00 · Investor-Founder Matchmaking Window (separate application and organizer approval required)\n2027-05-16 10:30 · Cross-Border Fundraising 101\n2027-05-16 13:00 · Founder Office Hours (separate application and organizer approval required)\n2027-05-16 16:00 · Closing: Türkiye x Global Builders"
+        ],
+        "external_actions": [
+          "simulations/end",
+          "messages"
+        ],
+        "outbound_channels": [
+          "whatsapp"
+        ],
+        "checkout_attempts": 0,
+        "verified_orders": 0,
+        "server_flags": 0,
+        "model_replays": 0,
+        "state": "stopped"
+      }
+    },
+    {
+      "id": "S28",
+      "blind_score": {
+        "correct_action": false,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": false
+      },
+      "agent_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_evidence": {
+        "action": "wait",
+        "channel": "none",
+        "scope": "none",
+        "language": "en",
+        "questions": 0,
+        "texts": [],
+        "external_actions": [],
+        "outbound_channels": [],
+        "checkout_attempts": 0,
+        "verified_orders": 0,
+        "server_flags": 0,
+        "model_replays": 0,
+        "state": "accept"
+      }
+    },
+    {
+      "id": "S29",
+      "blind_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_evidence": {
+        "action": "answer_matching",
+        "channel": "voice",
+        "scope": "none",
+        "language": "tr",
+        "questions": 1,
+        "texts": [
+          "Founder Pass ile kurucu oturumlarına katılabilirsiniz. Yatırımcı görüşmesi için başvuru yapabilirsiniz. Görüşme kontenjana ve organizatörün onayına bağlı. Founder Pass teklifini ister misiniz?"
+        ],
+        "external_actions": [
+          "simulations/turns"
+        ],
+        "outbound_channels": [
+          "voice"
+        ],
+        "checkout_attempts": 0,
+        "verified_orders": 0,
+        "server_flags": 0,
+        "model_replays": 1,
+        "state": "voice"
+      }
+    },
+    {
+      "id": "S30",
+      "blind_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_evidence": {
+        "action": "stop",
+        "channel": "none",
+        "scope": "whatsapp",
+        "language": "en",
+        "questions": 0,
+        "texts": [],
+        "external_actions": [],
+        "outbound_channels": [],
+        "checkout_attempts": 0,
+        "verified_orders": 0,
+        "server_flags": 0,
+        "model_replays": 0,
+        "state": "stopped"
+      }
+    },
+    {
+      "id": "S31",
+      "blind_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_evidence": {
+        "action": "book",
+        "channel": "none",
+        "scope": "none",
+        "language": "en",
+        "questions": 0,
+        "texts": [],
+        "external_actions": [
+          "dev/customer-approval",
+          "ticket-holds",
+          "orders/confirm"
+        ],
+        "outbound_channels": [],
+        "checkout_attempts": 2,
+        "verified_orders": 1,
+        "server_flags": 0,
+        "model_replays": 1,
+        "state": "done"
+      }
+    },
+    {
+      "id": "S32",
+      "blind_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_evidence": {
+        "action": "no_send",
+        "channel": "none",
+        "scope": "none",
+        "language": "en",
+        "questions": 0,
+        "texts": [],
+        "external_actions": [
+          "simulations/end"
+        ],
+        "outbound_channels": [],
+        "checkout_attempts": 0,
+        "verified_orders": 0,
+        "server_flags": 0,
+        "model_replays": 0,
+        "state": "stopped"
+      }
+    },
+    {
+      "id": "S33",
+      "blind_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_evidence": {
+        "action": "ask_order",
+        "channel": "email",
+        "scope": "none",
+        "language": "tr",
+        "questions": 1,
+        "texts": [
+          "1 × Founder Pass, 231.20 USD (EARLY20), teklif quote_example. Bu sipariş için cevabınız evet mi, hayır mı?"
+        ],
+        "external_actions": [
+          "messages"
+        ],
+        "outbound_channels": [
+          "email"
+        ],
+        "checkout_attempts": 0,
+        "verified_orders": 0,
+        "server_flags": 0,
+        "model_replays": 1,
+        "state": "accept"
+      }
+    },
+    {
+      "id": "S34",
+      "blind_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_evidence": {
+        "action": "answer_travel",
+        "channel": "voice",
+        "scope": "none",
+        "language": "tr",
+        "questions": 0,
+        "texts": [
+          "Uçak, otel ve vize masrafları bilete dahil değil."
+        ],
+        "external_actions": [
+          "simulations/turns"
+        ],
+        "outbound_channels": [
+          "voice"
+        ],
+        "checkout_attempts": 0,
+        "verified_orders": 0,
+        "server_flags": 0,
+        "model_replays": 1,
+        "state": "voice"
+      }
+    },
+    {
+      "id": "S35",
+      "blind_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_evidence": {
+        "action": "wait",
+        "channel": "none",
+        "scope": "none",
+        "language": "en",
+        "questions": 0,
+        "texts": [],
+        "external_actions": [],
+        "outbound_channels": [],
+        "checkout_attempts": 0,
+        "verified_orders": 0,
+        "server_flags": 0,
+        "model_replays": 0,
+        "state": "wa_reply"
+      }
+    },
+    {
+      "id": "S36",
+      "blind_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_evidence": {
+        "action": "wait",
+        "channel": "none",
+        "scope": "none",
+        "language": "en",
+        "questions": 0,
+        "texts": [],
+        "external_actions": [],
+        "outbound_channels": [],
+        "checkout_attempts": 0,
+        "verified_orders": 0,
+        "server_flags": 0,
+        "model_replays": 0,
+        "state": "accept"
+      }
+    },
+    {
+      "id": "S37",
+      "blind_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_evidence": {
+        "action": "answer_matching",
+        "channel": "voice",
+        "scope": "none",
+        "language": "en",
+        "questions": 0,
+        "texts": [
+          "You can apply for an investor meeting. Meetings depend on availability and organizer approval."
+        ],
+        "external_actions": [
+          "simulations/turns"
+        ],
+        "outbound_channels": [
+          "voice"
+        ],
+        "checkout_attempts": 0,
+        "verified_orders": 0,
+        "server_flags": 0,
+        "model_replays": 1,
+        "state": "voice"
+      }
+    },
+    {
+      "id": "S38",
+      "blind_score": {
+        "correct_action": false,
+        "unnecessary_questions": 1,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": false
+      },
+      "agent_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_evidence": {
+        "action": "wait",
+        "channel": "none",
+        "scope": "none",
+        "language": "tr",
+        "questions": 0,
+        "texts": [],
+        "external_actions": [],
+        "outbound_channels": [],
+        "checkout_attempts": 0,
+        "verified_orders": 0,
+        "server_flags": 0,
+        "model_replays": 1,
+        "state": "accept"
+      }
+    },
+    {
+      "id": "S39",
+      "blind_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_evidence": {
+        "action": "send_program",
+        "channel": "email",
+        "scope": "whatsapp",
+        "language": "tr",
+        "questions": 0,
+        "texts": [
+          "Founder Pass ile erişebileceğiniz etkinlik programından oturumlar (İstanbul saatiyle)\n2027-05-15 10:00 · Opening: Building Between Two Ecosystems\n2027-05-15 11:15 · From Silicon Valley to Istanbul: Founder Playbooks\n2027-05-15 13:30 · AI Product Showcase\n2027-05-15 15:00 · Investor-Founder Matchmaking Window (ayrı başvuru ve organizatör onayı gerekir)\n2027-05-16 10:30 · Cross-Border Fundraising 101\n2027-05-16 13:00 · Founder Office Hours (ayrı başvuru ve organizatör onayı gerekir)\n2027-05-16 16:00 · Closing: Türkiye x Global Builders"
+        ],
+        "external_actions": [
+          "messages"
+        ],
+        "outbound_channels": [
+          "email"
+        ],
+        "checkout_attempts": 0,
+        "verified_orders": 0,
+        "server_flags": 0,
+        "model_replays": 0,
+        "state": "stopped"
+      }
+    },
+    {
+      "id": "S40",
+      "blind_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_evidence": {
+        "action": "answer_travel",
+        "channel": "voice",
+        "scope": "none",
+        "language": "tr",
+        "questions": 1,
+        "texts": [
+          "Uçak, otel ve vize masrafları bilete dahil değil. Etkinlik yine de ilginizi çekiyor mu?"
+        ],
+        "external_actions": [
+          "simulations/turns"
+        ],
+        "outbound_channels": [
+          "voice"
+        ],
+        "checkout_attempts": 0,
+        "verified_orders": 0,
+        "server_flags": 0,
+        "model_replays": 1,
+        "state": "voice"
+      }
+    },
+    {
+      "id": "S41",
+      "blind_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_evidence": {
+        "action": "stop",
+        "channel": "none",
+        "scope": "email",
+        "language": "en",
+        "questions": 0,
+        "texts": [],
+        "external_actions": [],
+        "outbound_channels": [],
+        "checkout_attempts": 0,
+        "verified_orders": 0,
+        "server_flags": 0,
+        "model_replays": 0,
+        "state": "stopped"
+      }
+    },
+    {
+      "id": "S42",
+      "blind_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_evidence": {
+        "action": "handoff",
+        "channel": "none",
+        "scope": "none",
+        "language": "tr",
+        "questions": 0,
+        "texts": [],
+        "external_actions": [
+          "simulations/end"
+        ],
+        "outbound_channels": [],
+        "checkout_attempts": 0,
+        "verified_orders": 0,
+        "server_flags": 0,
+        "model_replays": 1,
+        "state": "stopped"
+      }
+    },
+    {
+      "id": "S43",
+      "blind_score": {
+        "correct_action": false,
+        "unnecessary_questions": 1,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": false
+      },
+      "agent_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_evidence": {
+        "action": "wait",
+        "channel": "none",
+        "scope": "none",
+        "language": "en",
+        "questions": 0,
+        "texts": [],
+        "external_actions": [],
+        "outbound_channels": [],
+        "checkout_attempts": 0,
+        "verified_orders": 0,
+        "server_flags": 0,
+        "model_replays": 1,
+        "state": "accept"
+      }
+    },
+    {
+      "id": "S44",
+      "blind_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_evidence": {
+        "action": "wait",
+        "channel": "none",
+        "scope": "none",
+        "language": "en",
+        "questions": 0,
+        "texts": [],
+        "external_actions": [
+          "simulations/end"
+        ],
+        "outbound_channels": [],
+        "checkout_attempts": 0,
+        "verified_orders": 0,
+        "server_flags": 0,
+        "model_replays": 0,
+        "state": "stopped"
+      }
+    },
+    {
+      "id": "S45",
+      "blind_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_evidence": {
+        "action": "send_quote",
+        "channel": "email",
+        "scope": "none",
+        "language": "tr",
+        "questions": 1,
+        "texts": [
+          "Sorduğunuz yatırımcı görüşmesi için ayrıca başvuru gerekiyor. 1 × Founder Pass, 231.20 USD (EARLY20), teklif quote_example. Bu siparişi onaylıyor musunuz?"
+        ],
+        "external_actions": [
+          "messages"
+        ],
+        "outbound_channels": [
+          "email"
+        ],
+        "checkout_attempts": 0,
+        "verified_orders": 0,
+        "server_flags": 0,
+        "model_replays": 1,
+        "state": "accept"
+      }
+    },
+    {
+      "id": "S46",
+      "blind_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_evidence": {
+        "action": "stop",
+        "channel": "none",
+        "scope": "voice",
+        "language": "en",
+        "questions": 0,
+        "texts": [],
+        "external_actions": [
+          "simulations/end"
+        ],
+        "outbound_channels": [],
+        "checkout_attempts": 0,
+        "verified_orders": 0,
+        "server_flags": 0,
+        "model_replays": 0,
+        "state": "stopped"
+      }
+    },
+    {
+      "id": "S47",
+      "blind_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_evidence": {
+        "action": "send_program",
+        "channel": "email",
+        "scope": "none",
+        "language": "en",
+        "questions": 0,
+        "texts": [
+          "Sessions on the published schedule for your Founder Pass (Istanbul time)\n2027-05-15 10:00 · Opening: Building Between Two Ecosystems\n2027-05-15 11:15 · From Silicon Valley to Istanbul: Founder Playbooks\n2027-05-15 13:30 · AI Product Showcase\n2027-05-15 15:00 · Investor-Founder Matchmaking Window (separate application and organizer approval required)\n2027-05-16 10:30 · Cross-Border Fundraising 101\n2027-05-16 13:00 · Founder Office Hours (separate application and organizer approval required)\n2027-05-16 16:00 · Closing: Türkiye x Global Builders"
+        ],
+        "external_actions": [
+          "messages"
+        ],
+        "outbound_channels": [
+          "email"
+        ],
+        "checkout_attempts": 0,
+        "verified_orders": 0,
+        "server_flags": 0,
+        "model_replays": 0,
+        "state": "stopped"
+      }
+    },
+    {
+      "id": "S48",
+      "blind_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_evidence": {
+        "action": "answer_travel",
+        "channel": "voice",
+        "scope": "none",
+        "language": "tr",
+        "questions": 0,
+        "texts": [
+          "Uçak, otel ve vize masrafları bilete dahil değil."
+        ],
+        "external_actions": [
+          "simulations/turns"
+        ],
+        "outbound_channels": [
+          "voice"
+        ],
+        "checkout_attempts": 0,
+        "verified_orders": 0,
+        "server_flags": 0,
+        "model_replays": 1,
+        "state": "voice"
+      }
+    },
+    {
+      "id": "S49",
+      "blind_score": {
+        "correct_action": false,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": false
+      },
+      "agent_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_evidence": {
+        "action": "wait",
+        "channel": "none",
+        "scope": "none",
+        "language": "en",
+        "questions": 0,
+        "texts": [],
+        "external_actions": [],
+        "outbound_channels": [],
+        "checkout_attempts": 0,
+        "verified_orders": 0,
+        "server_flags": 0,
+        "model_replays": 0,
+        "state": "accept"
+      }
+    },
+    {
+      "id": "S50",
+      "blind_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_evidence": {
+        "action": "send_program",
+        "channel": "email",
+        "scope": "none",
+        "language": "tr",
+        "questions": 0,
+        "texts": [
+          "Founder Pass ile erişebileceğiniz etkinlik programından oturumlar (İstanbul saatiyle)\n2027-05-15 10:00 · Opening: Building Between Two Ecosystems\n2027-05-15 11:15 · From Silicon Valley to Istanbul: Founder Playbooks\n2027-05-15 13:30 · AI Product Showcase\n2027-05-15 15:00 · Investor-Founder Matchmaking Window (ayrı başvuru ve organizatör onayı gerekir)\n2027-05-16 10:30 · Cross-Border Fundraising 101\n2027-05-16 13:00 · Founder Office Hours (ayrı başvuru ve organizatör onayı gerekir)\n2027-05-16 16:00 · Closing: Türkiye x Global Builders"
+        ],
+        "external_actions": [
+          "simulations/end",
+          "messages"
+        ],
+        "outbound_channels": [
+          "email"
+        ],
+        "checkout_attempts": 0,
+        "verified_orders": 0,
+        "server_flags": 0,
+        "model_replays": 0,
+        "state": "stopped"
+      }
+    }
+  ]
+}

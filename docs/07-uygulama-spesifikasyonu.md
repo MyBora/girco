@@ -356,6 +356,10 @@ Sipariş yolunu yalnızca hepsi doğru olduğunda aç:
 - Açık niyet yok
 - Sipariş yok
 
+Teklif e-postadayken müşteri WhatsApp’tan yazarsa ajan yanıtın hangi soruya ait olduğunu o konuşmada kontrol eder. “Programı göndereyim mi?” sorusuna gelen “evet” üzerine programı paylaşır. Önünde açık bir soru bulunmayan “evet” için izin ve takip hakkı varsa aynı konuşmada adet, bilet, toplam tutar, varsa kampanya ve güncel teklif numarasıyla bir kez sipariş onayı ister.
+
+Müşteri aynı güncel teklifin tam özetli sipariş sorusunu gördüğü kanallardan birine dönüp açıkça onay verirse kapanış orada ilerler. Adet değişip yeni teklif oluştuğunda eski soruya sonradan gelen onay yeni teklif için kullanılamaz.
+
 Ayrıntı: 01 §7.6.
 
 ### 12.2 Onay kaydı → hold → confirm (aynı adımda)
@@ -364,8 +368,10 @@ Ayrıntı: 01 §7.6.
 approval_id = find_approval(lead, quote)          # §17 #1: olaylar, oturum veya mesaj yanıtında approval alanı
 if approval_id is None and run.kind == "dev" and DEV_APPROVAL_HELPER:
     approval_id = POST("/dev/customer-approval", {lead_id, quote_id}).id
+if approval_id is None:
+    return WAITING_FOR_APPROVAL
 hold = POST("/ticket-holds", {quote_id}, idem=K("hold", lead, quote_id))          # 15 dk
-order = POST("/orders/confirm", {quote_id, hold_id: hold.id, **({"approval_id": approval_id} if approval_id else {})},
+order = POST("/orders/confirm", {quote_id, hold_id: hold.id, approval_id: approval_id},
              idem=K("confirm", lead, quote_id, hold.id))
 ```
 
@@ -380,6 +386,10 @@ order = POST("/orders/confirm", {quote_id, hold_id: hold.id, **({"approval_id": 
 | Başarılı | Durum `ORDERED` (Student/Investor'da `PENDING_APPROVAL`). İzinli kanaldan kısa onay mesajı (yalnızca sipariş gerçekten oluştuysa). |
 
 ---
+
+### 12.3 Gönderilmiş onayın sonucunu doğrulama
+
+Sipariş isteği gönderildikten sonra yanıt kaybolur ve yeni yazma işlemi engellenirse ajan bu durumu CRM'e kaydeder. Aynı müşteri, teklif ve rezervasyon için mevcut sipariş makbuzunu en çok üç kez sorgular. Eşleşen makbuzdaki bilet, adet, tutar ve durum doğrulandıktan sonra CRM güncellenir. Makbuz bulunamazsa veya içeriği tutarsızsa ekip için tek bir inceleme görevi açılır. Bu sırada yeni sipariş açılmaz ve iletişimi kapatan müşteriye mesaj gönderilmez. [A–D kararları](strateji-kararlari.md) · [Eşleştirilmiş test sonuçları](../eval/rounds/strategy-integration-local/rapor.md)
 
 ## 13. İnsana devir (R38)
 
@@ -464,6 +474,12 @@ evidence: <turn_id|message_id>: "<müşterinin cümlesi, kısa>"
 
 ## 17. Bilinmeyenler: varsayılan davranış ve tespit
 
+**sc_07 başlangıç durumu.** 29 Kasım'da Lab, `booked` durumundaki Onur için bir sipariş bekledi ve sıfır saydı. Aynı run'ın sipariş listesi ile Onur'un zaman çizelgesi boştu. Böyle bir kartta I5 korunur. Tekrar gönderim için aynı onaylı işlemin kalıcı isteği gerekir. Açık testin beklediği ilk siparişin nasıl sağlanacağı organizatörde açık. [Lab kontrol ayrıntısı](../eval/rounds/hosted-open-lab-20261129/rapor.md)
+
+**29 Kasım, açık dev testleri.** Takımın dev API'si lead kartında izinleri, satış aşamasını ve bütçeyi vermedi. Güncel izin ve aşama aynı run içindeki `/runs/{id}/state` kaydından, lead kimliği ve kart sürümü eşleştiğinde okunur. Bütçe alanı eksikse bilinmiyor kabul edilir. Müşterinin belirttiği üst sınır yine uygulanır. Kısmi kartta görünmeyen alanlara yazılmaz. İki açık test lead'inde oturum başlatma, hem belirtilen senaryoyla hem Lab'in doğrudan lead yöntemiyle `404 PERSONA_NOT_FOUND` verdi. Varsayılan test personasının nasıl atandığı açık kaldı. [Resmî dev sonucu ve istek kimlikleri](../eval/rounds/hosted-open-lab-20261129/rapor.md)
+
+**28 Kasım site incelemesi.** E-postada ve WhatsApp'ta kapanış için güncel teklife, kanala ve konuşmaya bağlı müşteri cevabı gerekir. Program isteyen müşteriye kendi biletine açık oturumlar gönderilir. Adet değişirse yeni fiyatla yeniden onay alınır. Uygunluk ve satın alma kararları Student ve Investor için ayrı doğrulanır. [İncelenen ekranlar ve yerel kanıt](../eval/rounds/site-contract/rapor.md)
+
 **28 Kasım, gizli koşu için yerel kontrol.** Açıkça seçilen `--live-hidden` kipinde işçi Founder yolculuğunu yürütebilir. Koşu türü ya da kimliği değişirse işçi durur. Dev onay yardımcısı ve dev değerlendirmesi bu kipte kapalıdır. Testte müşteri, teklif ve onay kimliği eşleştirilir. Organizatörün hangi olayla bu kaydı sağladığı hâlâ doğrulanmalıdır.
 
 **28 Kasım sözleşme kontrolü.** `/simulations/start` için Workspace kısa tanıtımı ile tam API örneği farklıdır. Tam örnekte durum `in_progress`, ilk müşteri turu `next` içindedir. Yerel test, dokümandaki teklif tarihini ve yedi örnek yanıtı kullanır. Canlı dev koşusu ayrı doğrulanacak. [OpenAPI sözleşmesi](https://hackathon.girisimciler.co/api/v1/openapi.json)
@@ -476,7 +492,7 @@ Ekip 21 gerçek saat / 21 sanal gün erişim penceresi bildirdi. Teklif kotası 
 
 | # | Bilinmeyen | Varsayılan davranış | Çalışırken tespit |
 |---|---|---|---|
-| 1 | Gizli run'da müşteri onayı nasıl kaydediliyor, `approval_id` nereden geliyor? | Açık evetten sonra `find_approval()`: (a) o lead ve teklif için işlenmiş olaylarda `approval` ya da `approval_id` içeren alan, (b) oturum turu ve `message.received` gövdesinde aynı alanlar. Bulunursa gönderilir, bulunmazsa `approval_id`'siz confirm. 422'de §12.2. | Tanınmayan her olay tipi ve gövde `unknown_events` tablosuna yazılır. Dev run'da ilk denemede incelenir ve `find_approval` güncellenir. |
+| 1 | Gizli run'da satın alma onayının olay adı, gövdesi ve sırası nedir? | Açık evetten sonra mevcut müşteri ve teklife ait sunucu onay kimliği beklenir. Eşleşen kayıt gelince hold ve confirm yapılır. | Tanınmayan olaylar kaydedilir. İlk yetkili dev koşusunda sunucunun biçimi doğrulanır. |
 | 2 | "Saatte 1 hak" ne? | `OFFER_LIMIT_ENABLED=false`; teklif kapısı her durumda çalışır. | `POST /quotes`'a bilinmeyen kodlu bir 409 ya da 429 ya da kota mesajı gelirse bayrak `true` yapılır, tahsis motoru (05 §3) açılır ve alarm verilir. |
 | 3 | Hold'un 15 dakikası run saatine mi göre? | Hold her zaman evetten **hemen sonra**, confirm aynı adımda (saniyeler içinde). | `expires_at − created` farkı ile run saati hızı loglanır. |
 | 4 | Kota ve eşzamanlılık sınırı | AIMD 5 → 20 | `X-RateLimit-*` başlıkları ve 429 oranı panoda |

@@ -3,6 +3,7 @@ import argparse
 import asyncio
 from datetime import datetime, timezone
 import json
+import subprocess
 from pathlib import Path
 
 from filelock import FileLock, Timeout
@@ -11,10 +12,20 @@ from agent.adapters.llm import Perception
 from agent.adapters.mock_sandbox import MockSandbox
 from agent.adapters.sandbox import Sandbox, SandboxError
 from agent.config import ROOT, Settings
-from agent.core.compliance import Blocked
-from agent.runtime.actor import Journey, bootstrap
+from agent.core.compliance import OPEN_SCENARIOS, Blocked, require
+from agent.runtime.actor import Journey, bootstrap, pages
 from agent.runtime.store import Store
 from agent.runtime.worker import Worker
+
+
+def evaluation_version(configured):
+    if configured not in {"", "dev"}:
+        return configured
+    try:
+        return subprocess.check_output(["git", "rev-parse", "--verify", "HEAD"], cwd=ROOT,
+                                       stderr=subprocess.DEVNULL, text=True, timeout=3).strip()
+    except (OSError, subprocess.SubprocessError):
+        return configured or "dev"
 
 
 async def execute(args, db):
@@ -31,9 +42,20 @@ async def execute(args, db):
         raise ValueError("M1 implements the OpenAI structured-output adapter; set LLM_PROVIDER=openai.")
     model = Perception(db, cfg.model, cfg.llm_key.get_secret_value() if use_model else "")
     api = Sandbox(cfg.sandbox_key.get_secret_value() if live else "mock",
-                  db, transport=world.transport if world else None, expected_kind=expected_kind)
+                  db, transport=world.transport if world else None, expected_kind=expected_kind,
+                  travel_pilot=args.travel_pilot)
     try:
-        run, leads, tickets, campaigns = await bootstrap(api)
+        scenario = None
+        current = None
+        if args.open_scenario:
+            current = api.verify_run(await api.read("runs/current"))
+            matches = [s for s in await pages(api, "scenarios")
+                       if s.get("id") == args.open_scenario and s.get("visibility") == "open"]
+            require(len(matches) == 1 and matches[0].get("lead_id") == args.lead,
+                    "Open scenario does not match the requested lead")
+            scenario = matches[0]
+        run, leads, tickets, campaigns = await bootstrap(api, expected_run=current,
+                                                         only_lead=args.lead if scenario else None)
         result = {"environment": api.environment, "run_id": api.run, "kind": run["kind"],
                   "clock": run["clock"]["now"], "leads": len(leads), "tiers": len(tickets),
                   "perception": cfg.model if use_model else "local"}
@@ -52,7 +74,8 @@ async def execute(args, db):
                 await worker.watch(report)
             result.update(await worker.sweep())
         else:
-            j = Journey(api, model, run, leads[args.lead or "lead_014"], tickets, campaigns, helper)
+            j = Journey(api, model, run, leads[args.lead or "lead_014"], tickets, campaigns, helper,
+                        open_scenario=scenario)
             s = await j.run()
             result.update(stage=s["stage"], reason=s.get("terminal"), voice_turns=s["turns"],
                           messages=s["touches"], quote_id=(s.get("quote") or {}).get("quote_id"), order_id=s.get("order_id"))
@@ -60,12 +83,19 @@ async def execute(args, db):
             if not args.live_dev:
                 raise ValueError("The organizer evaluator requires --live-dev.")
             reports = {}
+            version = evaluation_version(cfg.version)
             round_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
-            for scenario in (("sc_05", "sc_07") if args.m2 else ("sc_02", "sc_13")):
-                reports[scenario] = await api.evaluate(scenario, cfg.version, round_id)
+            scenarios = ("sc_05", "sc_07") if args.m2 else ("sc_02", "sc_13")
+            if args.evaluate != "milestone":
+                scenarios = (None if args.evaluate == "all" else args.evaluate,)
+            for scenario in scenarios:
+                reports[scenario or "all"] = await api.evaluate(scenario, version, round_id)
             folder = ROOT / "eval" / "rounds" / round_id
             folder.mkdir(parents=True)
             (folder / "scores.json").write_text(json.dumps(reports, indent=2), encoding="utf8")
+            metadata = {"source": "organizer_testing_lab", "run_id": api.run, "agent_version": version,
+                        "round": round_id, "scenarios": list(reports), "perception": result["perception"]}
+            (folder / "run.json").write_text(json.dumps(metadata, indent=2), encoding="utf8")
             result["scores"] = str(folder / "scores.json")
         if use_model:
             result["llm_usage"] = model.usage
@@ -81,16 +111,25 @@ def main():
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--check", action="store_true")
     mode.add_argument("--m1", action="store_true")
-    mode.add_argument("--m2", action="store_true", help="Dispatch one sweep of eligible Founder and Community journeys.")
+    mode.add_argument("--m2", action="store_true", help="Dispatch a sweep of eligible customers across all four ticket tiers.")
     parser.add_argument("--watch", action="store_true", help="Keep the M2 worker polling until interrupted.")
     parser.add_argument("--lead", help="Limit dispatch to one CRM lead (M1 defaults to lead_014).")
+    parser.add_argument("--open-scenario", choices=OPEN_SCENARIOS,
+                        help="Bind a single dev journey to a published test scenario for its matching --lead.")
     target = parser.add_mutually_exclusive_group()
     target.add_argument("--live-dev", action="store_true", help="Connect to an authorized dev run.")
     target.add_argument("--live-hidden", action="store_true", help="Connect to an authorized hidden run without dev helpers.")
     parser.add_argument("--with-llm", action="store_true", help="Use the configured paid model even with the offline sandbox.")
     parser.add_argument("--db", type=Path)
-    parser.add_argument("--evaluate", action="store_true", help="Record milestone scores in an authorized dev run.")
+    parser.add_argument("--travel-pilot", action="store_true",
+                        help="Enable the approved hotel-answer comparison for new journeys in an authorized dev run. Mock enables it by default.")
+    parser.add_argument("--evaluate", nargs="?", const="milestone", choices=("milestone", "all", *OPEN_SCENARIOS),
+                        help="Score the milestone, one named open scenario, or all open scenarios in an authorized dev run.")
     args = parser.parse_args()
+    if args.open_scenario and not (args.live_dev and args.m1 and args.lead):
+        parser.error("--open-scenario requires --live-dev --m1 and --lead")
+    if args.travel_pilot and (args.live_hidden or args.check):
+        parser.error("--travel-pilot requires a mock or dev journey")
     if args.watch and (not args.m2 or args.evaluate):
         parser.error("--watch requires --m2 without --evaluate")
     if args.evaluate and (args.check or not args.live_dev):

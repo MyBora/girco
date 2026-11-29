@@ -96,7 +96,9 @@ async def test_pool_sc05_and_sc07_with_lost_confirm_and_restart(tmp_path):
         w.data["orders"]["order_existing"] = existing.copy()
         w.calls.clear()
         w.lose_confirm = True
-        assert await worker.sweep() == {"dispatched": 11, "stages": {"done": 11}}
+        assert await worker.sweep() == {"dispatched": 19, "stages": {"done": 11, "eligibility_wait": 8}}
+        assert {r["lead_id"] for r in w.data["eligibility-requests"].values()} == {
+            "lead_002", "lead_005", "lead_007", "lead_013", "lead_017", "lead_018", "lead_023", "lead_024"}
         counts = Counter(o["lead_id"] for o in w.data["orders"].values())
         assert counts["lead_010"] == 1 and w.data["orders"]["order_existing"] == existing
         assert len(counts) == 12 and set(counts.values()) == {1}
@@ -110,7 +112,7 @@ async def test_pool_sc05_and_sc07_with_lost_confirm_and_restart(tmp_path):
         assert not w.data["audit"]
     async with setup(path) as (w, worker):
         w.calls.clear()
-        assert (await worker.sweep())["dispatched"] == 0
+        assert (await worker.sweep())["stages"] == {"eligibility_wait": 8}
         assert not [r for r in w.calls if r[0] != "GET"] and not w.data["audit"]
 
 
@@ -154,6 +156,25 @@ async def test_optout_then_crash_before_session_close_resumes_without_contact(tm
         assert not w.data["messages"] and not w.data["orders"] and not w.data["audit"]
 
 
+async def test_informal_voice_optout_ends_session_before_next_turn(monkeypatch):
+    async with setup() as (world, worker):
+        post = world.post
+
+        def withdraw(path, body, headers, method):
+            status, result = post(path, body, headers, method)
+            if path == "simulations/start":
+                result["next"]["text"] = "Beni artık arama."
+            return status, result
+
+        monkeypatch.setattr(world, "post", withdraw)
+        actor = elif_actor(worker)
+        await actor.run()
+        assert not any(path.endswith("/turns") for _, path, _, _ in world.calls)
+        assert worker.api.store.suppressed(worker.api.run, actor.lead_id) == {"voice"}
+        assert not any(s["active"] for s in world.data["sessions"].values())
+        assert not world.data["messages"] and not world.data["orders"]
+
+
 async def test_late_inbound_wakes_waiter_after_restart(tmp_path):
     path = tmp_path / "waiter.db"
     async with setup(path) as (w, worker):
@@ -162,6 +183,11 @@ async def test_late_inbound_wakes_waiter_after_restart(tmp_path):
         assert (await worker.sweep())["stages"] == {"accept": 1}
         await worker.sweep()  # consume the earlier WhatsApp signal
         assert (await worker.sweep())["dispatched"] == 0
+        w.calls.clear()
+        for _ in range(6):
+            w.data["now"] = (w.now + timedelta(minutes=1)).isoformat()
+            assert (await worker.sweep())["dispatched"] == 0
+        assert not any(route.startswith("leads/") or method != "GET" for method, route, _, _ in w.calls)
         email = next(m for m in w.data["messages"].values() if m["channel"] == "email")
         w.event("message.received", "lead_014", channel="email", thread_id=email["thread_id"],
                 message=dict(message_id="late_reply", text="I confirm this order", direction="inbound",
@@ -255,15 +281,16 @@ async def test_paged_thousand_lead_intake_excludes_optouts_and_stale_booked_crm(
         assert len(w.data["orders"]) == 2 and not w.data["audit"]
 
 
-def test_old_m1_database_backfills_optouts_atomically(tmp_path):
+@pytest.mark.parametrize("version", [0, 2])
+def test_old_database_backfills_optouts_atomically(tmp_path, version):
     path = tmp_path / "old.db"
     db = Store(path)
     event = {"event_id": "old", "lead_id": "lead", "event_type": "message.received", "channel": "email",
-             "message": {"text": "Do not call me"}}
+             "message": {"text": "Beni artık arama."}}
     with db.db:
         db.db.execute("INSERT INTO events VALUES(?,?,?,?,?)", ("run", "old", "lead", "message.received", json.dumps(event)))
         db.db.execute("INSERT INTO leads_local VALUES(?,?,?)", ("run", "lead", json.dumps({"dnc": ["email"]})))
-        db.db.execute("PRAGMA user_version=0")
+        db.db.execute(f"PRAGMA user_version={version}")
     db.close()
     db = Store(path)
     assert db.suppressed("run", "lead") == {"voice", "email"}
@@ -292,6 +319,9 @@ async def test_dev_evaluation_does_not_touch_a_lead_and_refuses_hidden(monkeypat
     ("WhatsApp'tan yazmayın", "whatsapp"), ("Stop calling me", "voice"),
     ("Don't email or call me, please.", "all"), ("Stop emailing me", "email"),
     ("Please stop", "all"), ("Bana ulaşmayın", "all"), ("Send me an email", None),
+    ("Please do not send me any more emails.", "email"), ("Stop sending me emails.", "email"),
+    ("Is there a bus stop near the venue?", None), ("Arama motorunda buldum.", None),
+    ("We're at the bus stop. Stop contacting me.", "all"),
 ])
 def test_opt_out_scope_across_channels(utterance, scope):
     assert opt_out(utterance, "email") == scope

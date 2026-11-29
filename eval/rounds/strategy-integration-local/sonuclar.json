@@ -1,0 +1,35 @@
+{
+  "environment": "local_mock",
+  "baseline_commit": "e179afed3bc61773e128eb38c84e370dc1bdfaf6",
+  "candidate_commit": "353546e2ecf87e4bb2a496e3201277776896c382",
+  "cases": {
+    "before": [
+      {
+        "case": "test_reconcile_after_consent_is_withdrawn[late_receipt]",
+        "passed": false
+      },
+      {
+        "case": "test_reconcile_after_consent_is_withdrawn[unresolved_receipt]",
+        "passed": false
+      },
+      {
+        "case": "test_two_approved_buyers_compete_for_one_remaining_seat",
+        "passed": true
+      }
+    ],
+    "after": [
+      {
+        "case": "test_reconcile_after_consent_is_withdrawn[late_receipt]",
+        "passed": true
+      },
+      {
+        "case": "test_reconcile_after_consent_is_withdrawn[unresolved_receipt]",
+        "passed": true
+      },
+      {
+        "case": "test_two_approved_buyers_compete_for_one_remaining_seat",
+        "passed": true
+      }
+    ]
+  }
+}

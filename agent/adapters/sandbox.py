@@ -8,8 +8,10 @@ from collections import defaultdict
 import httpx
 
 from agent.config import SANDBOX
+from agent.core.channels import closing_prompt
 from agent.core.compliance import SupersededAnswer, authorize, authorize_evaluation, path_id, require
 from agent.core.idempotency import key
+from agent.core.privacy import redact_fields
 from agent.runtime.limiter import AdaptiveLimiter
 from agent.runtime.event_loop import current_customer_answer
 
@@ -17,18 +19,20 @@ from agent.runtime.event_loop import current_customer_answer
 class SandboxError(Exception):
     def __init__(self, status, code):
         self.status, self.code = status, code
+        self.uncertain = False
         super().__init__(f"Sandbox HTTP {status}: {code}")
 
 
 # A new writable endpoint must declare its purpose and pass core.compliance.
 WRITES = {"start": ("POST", "simulations/start"), "turn": ("POST", "simulations/{session}/turns"),
           "end": ("POST", "simulations/{session}/end"), "quote": ("POST", "quotes"),
+          "eligibility": ("POST", "eligibility-requests"),
           "message": ("POST", "messages"), "approval": ("POST", "dev/customer-approval"),
           "hold": ("POST", "ticket-holds"), "confirm": ("POST", "orders/confirm"),
           "release": ("DELETE", "ticket-holds/{hold}"),
           "patch": ("PATCH", "leads/{lead}"), "activity": ("POST", "activities")}
 READS = {"me", "runs/current", "event", "tickets", "campaigns", "leads", "events", "orders",
-         "policies", "agenda", "faq", "meeting-slots", "scenarios"}
+         "policies", "agenda", "faq", "meeting-slots", "scenarios", "eligibility-requests"}
 
 
 def delay(response, attempt):
@@ -47,7 +51,7 @@ def delay(response, attempt):
 
 
 class Sandbox:
-    def __init__(self, api_key, store, *, transport=None, sleep=asyncio.sleep, expected_kind="dev"):
+    def __init__(self, api_key, store, *, transport=None, sleep=asyncio.sleep, expected_kind="dev", travel_pilot=False):
         require(expected_kind in {"dev", "hidden"}, "Unsupported run kind")
         self.expected_kind = expected_kind
         self._http = httpx.AsyncClient(base_url=SANDBOX + "/", transport=transport, timeout=10,
@@ -62,6 +66,7 @@ class Sandbox:
         self.etags = {}
         self.last_request_id = None
         self.environment = "mock" if transport is not None else expected_kind
+        self.travel_pilot = expected_kind == "dev" and (self.environment == "mock" or travel_pilot)
 
     def verify_run(self, run):
         current = path_id(run.get("run_id") or run.get("id"))
@@ -73,6 +78,7 @@ class Sandbox:
 
     async def _request(self, method, path, *, refresh=None, before=None, **kwargs):
         require(method == "GET" or (refresh is not None and before is not None), "Every write requires compliance")
+        uncertain = False
         for attempt in range(5):
             response = None
             if refresh:
@@ -86,6 +92,7 @@ class Sandbox:
                     response = await self._http.request(method, path, **kwargs)
                 except httpx.TransportError:
                     error = SandboxError(0, "TRANSPORT_ERROR")
+                    uncertain = True
                 else:
                     self.last_request_id = response.headers.get("X-Request-Id")
                     if response.is_success:
@@ -95,17 +102,20 @@ class Sandbox:
                                 self.etags[path] = response.headers["ETag"]
                             else:
                                 self.etags.pop(path, None)
-                        return response.json() if response.content else {}
+                        return redact_fields(response.json()) if response.content else {}
                     try:
                         code = response.json()["error"]["code"]
                     except (KeyError, ValueError, TypeError):
                         code = "UNEXPECTED_RESPONSE"
                     error = SandboxError(response.status_code, code)
+                    uncertain |= response.status_code >= 500 or code == "IDEMPOTENCY_IN_PROGRESS"
+                    error.uncertain = uncertain
                     if response.status_code not in {429, 500, 502, 503, 504} and code != "IDEMPOTENCY_IN_PROGRESS":
                         raise error
             pause = delay(response, attempt)
             self.limiter.observe(True, cooldown=pause if response is not None and response.status_code in {429, 503} else 0)
             if attempt == 4:
+                error.uncertain = uncertain
                 raise error
             await self.sleep(pause)
 
@@ -116,7 +126,27 @@ class Sandbox:
                     or len(parts) == 3 and parts[0] == "leads" and parts[2] == "timeline"
                     or len(parts) == 3 and parts[0] == "runs" and parts[2] in {"state", "audit"}, "Unknown GET")
             path_id(parts[1])
-        return await self._request("GET", path, params={k: v for k, v in params.items() if v is not None})
+        data = await self._request("GET", path, params={k: v for k, v in params.items() if v is not None})
+        if parts[0] == "leads" and len(parts) <= 2:
+            if len(parts) == 2:
+                require(data.get("id") == parts[1], "Lead response belongs to another lead")
+            rows = (data if isinstance(data, list) else data["data"]) if path == "leads" else [data]
+            partial = [row for row in rows if "permissions" not in row or "deal_stage" not in row]
+            if partial:
+                snapshot = await self.read("runs/" + path_id(self.run) + "/state")
+                self.verify_run(snapshot["run"])
+                by_id = {row["lead_id"]: row for row in snapshot["leads"]}
+                require(len(by_id) == len(snapshot["leads"]), "Ambiguous lead state")
+                for row in partial:
+                    state = by_id.get(row["id"])
+                    require(state and row.get("version") is not None and row["version"] == state.get("version"),
+                            "No matching current lead state")
+                    for field in ("deal_stage", "permissions"):
+                        require(field in state and (field not in row or row[field] == state[field]),
+                                "Conflicting or missing lead state")
+                        row[field] = state[field]
+                    row["partial_crm"] = True
+        return data
 
     async def write(self, action, body, ctx, intent, *, refresh, if_match=None):
         method, pattern = WRITES[action]
@@ -135,8 +165,17 @@ class Sandbox:
             if self.store.booking_observed(self.run, ctx.lead.id):
                 ctx.state["booking_observed"] = True
             replay = action == "confirm" and self.store.attempted(idem)
+            if action == "message" and ctx.state.get("stage") == "answer_fact":
+                # After dispatch the new message itself may be the last outbound.
+                # Replay the same payload only while the original question is current.
+                attempted = self.store.attempted(idem)
+                parent = None if attempted else (ctx.state.get("pending_fact") or {}).get("parent")
+                if not current_customer_answer(self.store.history(self.run, ctx.lead.id), ctx.state.get("reply_to"), parent):
+                    if attempted:
+                        raise SandboxError(0, "MESSAGE_RECEIPT_UNKNOWN")
+                    raise SupersededAnswer("Ticket question no longer current")
             if action in {"approval", "hold", "confirm"} and not current_customer_answer(
-                    self.store.history(self.run, ctx.lead.id), ctx.state.get("evidence"), ctx.state.get("email") or {}):
+                    self.store.history(self.run, ctx.lead.id), ctx.state.get("evidence"), closing_prompt(ctx.state)):
                 raise SupersededAnswer("Customer answer no longer current")
             authorize(action, body, ctx, replay_confirm=replay)
             self.store.mark_sent(idem)
@@ -146,21 +185,27 @@ class Sandbox:
                 headers["If-Match"] = if_match
 
         headers = {"Idempotency-Key": idem}
+        previously_sent = action == "confirm" and self.store.attempted(idem)
         try:
             result = await self._request(method, route, refresh=refresh, before=before, json=body, headers=headers)
         except SandboxError as exc:
-            if exc.code == "OPTED_OUT":
-                self.store.suppress(self.run, ctx.lead.id, "all")
-            elif exc.code == "CHANNEL_CONSENT_REQUIRED":
-                self.store.suppress(self.run, ctx.lead.id, body.get("channel") or ("voice" if action in {"start", "turn"} else "all"))
+            exc.uncertain |= previously_sent
+            if exc.code in {"OPTED_OUT", "CHANNEL_CONSENT_REQUIRED"}:
+                if action in {"approval", "hold", "confirm"}:
+                    scope = ctx.state.get("closing_channel", "email")
+                else:
+                    scope = body.get("channel") or ("voice" if action in {"start", "turn"} else "all")
+                self.store.suppress(self.run, ctx.lead.id, "all" if ctx.lead.permissions.opted_out_all else scope)
             raise
         self.store.finish(idem, result)
         return result
 
     async def evaluate(self, scenario, version, round_id):
         authorize_evaluation(self.expected_kind, scenario)
-        body = {"scenario_id": scenario, "agent_version": version}
-        key_id = key(self.run, scenario, "evaluate", round_id)
+        body = {"agent_version": version}
+        if scenario is not None:
+            body["scenario_id"] = scenario
+        key_id = key(self.run, scenario or "all", "evaluate", round_id)
         cached = self.store.prepare(key_id, "POST", "dev/evaluate", body)
         if cached is not None:
             return cached

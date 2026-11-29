@@ -41,6 +41,28 @@ def customer_inbound(event):
     return {}
 
 
+def outbound_id(event):
+    return event.get("message_id") or (event.get("message") or {}).get("message_id")
+
+
+def reply_on_other_channel(history, prompt):
+    """Only wake a waiting offer for fresh customer input received after that offer was sent."""
+    latest = next(((e, m) for e in reversed(history) if (m := customer_inbound(e))), None)
+    if not latest:
+        return None
+    event, msg = latest
+    channel = event.get("channel")
+    if (channel not in {"email", "whatsapp"} or channel == prompt.get("channel", "email")
+            or not event.get("thread_id") or type(event.get("sequence")) is not int):
+        return None
+    sent_before_reply = any(e.get("event_type") == "message.queued" and outbound_id(e) == prompt["message_id"]
+                            and e.get("channel") == prompt.get("channel", "email") and e.get("thread_id") == prompt["thread_id"]
+                            and type(e.get("sequence")) is int and e["sequence"] < event["sequence"] for e in history)
+    if sent_before_reply and current_customer_answer(history, msg.get("message_id")):
+        return latest
+    return None
+
+
 def current_customer_answer(history, message_id, prompt=None):
     """A positive answer must still be the latest unambiguous customer input across channels."""
     if not message_id:
@@ -50,26 +72,35 @@ def current_customer_answer(history, message_id, prompt=None):
     if not selected:
         return False
     event, answer = selected[-1]
-    if any(m != answer for _, m in selected):
+    if (any(m != answer or any(e.get(k) != event.get(k) for k in ("channel", "thread_id", "in_reply_to"))
+            for e, m in selected)
+            or any(answer.get(k) and answer[k] != event.get(k) for k in ("channel", "thread_id"))):
         return False
     if prompt is not None:
         outgoing = prompt.get("message_id")
         thread = prompt.get("thread_id")
-        if not outgoing or not thread or event.get("thread_id") != thread or event.get("channel") != "email":
+        channel = prompt.get("channel", "email")
+        if (not outgoing or not thread or channel not in {"email", "whatsapp"}
+                or event.get("thread_id") != thread or event.get("channel") != channel):
             return False
         refs = {v for v in (answer.get("in_reply_to"), event.get("in_reply_to")) if v}
-        queued = [e for e in history if e.get("thread_id") == thread and e.get("channel") == "email"
+        queued = [e for e in history if e.get("thread_id") == thread and e.get("channel") == channel
                   and e.get("event_type") == "message.queued"]
-        def outbound_id(e):
-            return e.get("message_id") or (e.get("message") or {}).get("message_id")
         if refs and refs != {outgoing}:
             return False
         if queued:
-            # A delayed response to a superseded closing question cannot close the sale.
             if outbound_id(queued[-1]) != outgoing:
-                return False
-            if not refs and (type(event.get("sequence")) is not int or type(queued[-1].get("sequence")) is not int
-                             or event["sequence"] <= queued[-1]["sequence"]):
+                # Only an explicit reply to the offer can cross a known, informational
+                # answer in the same thread. A new closing question always supersedes it.
+                facts = {r["message_id"] for r in prompt.get("fact_replies", ())
+                         if r["channel"] == channel and r["thread_id"] == thread}
+                ids = [outbound_id(e) for e in queued]
+                if (refs != {outgoing} or outgoing not in ids or not facts
+                        or type(event.get("sequence")) is not int or any(type(e.get("sequence")) is not int for e in queued)
+                        or any(mid not in facts for mid in ids[ids.index(outgoing) + 1:])):
+                    return False
+            ordered = type(event.get("sequence")) is int and type(queued[-1].get("sequence")) is int
+            if (ordered and event["sequence"] <= queued[-1]["sequence"]) or (not ordered and not refs):
                 return False
         elif not refs:
             return False

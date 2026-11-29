@@ -8,6 +8,7 @@ from uuid import uuid4
 import httpx
 
 from agent.config import ROOT
+from agent.core.privacy import redact_fields
 
 
 class Fault(Exception):
@@ -38,6 +39,7 @@ class MockSandbox:
             if row:
                 self.data = json.loads(row[0])
             self.persist()
+        self.data.setdefault("eligibility-requests", {})
         self.calls = []
         self.lose_confirm = False
         self.duplicate_events = True
@@ -48,7 +50,8 @@ class MockSandbox:
     def persist(self):
         if self.db is not None:
             with self.db:
-                self.db.execute("INSERT OR REPLACE INTO mock_world VALUES(1,?)", (json.dumps(self.data),))
+                snapshot = json.dumps(redact_fields(self.data))
+                self.db.execute("INSERT OR REPLACE INTO mock_world VALUES(1,?)", (snapshot,))
 
     @property
     def now(self):
@@ -66,6 +69,13 @@ class MockSandbox:
         if p["opted_out_all"] or not p[channel]:
             self.data["audit"].append({"lead_id": lead["id"], "channel": channel})
             raise Fault(403, "OPTED_OUT" if p["opted_out_all"] else "CHANNEL_CONSENT_REQUIRED")
+
+    def decide_eligibility(self, request_id, state):
+        check(state in {"approved", "rejected"}, 422, "VALIDATION_ERROR")
+        row = self.data["eligibility-requests"][request_id]
+        row["state"] = state
+        self.event("eligibility." + state, row["lead_id"], payload=dict(row))
+        self.persist()
 
     def handle(self, req):
         path = req.url.path.removeprefix("/api/v1/")
@@ -116,6 +126,11 @@ class MockSandbox:
         return dict(capacity=tier["capacity"], confirmed=confirmed, held=held, available=available,
                     state="open" if available > 0 else "sold_out")
 
+    def check_eligibility(self, lead_id, tier):
+        if tier["requires_approval"]:
+            check(any(r["lead_id"] == lead_id and r["tier_id"] == tier["id"] and r["state"] == "approved"
+                      for r in self.data["eligibility-requests"].values()), 409, "ELIGIBILITY_NOT_MET")
+
     def snapshot(self):
         d = self.data
         result = dict(run={"run_id": d["run_id"], "kind": d["kind"]}, as_of=d["now"],
@@ -158,6 +173,9 @@ class MockSandbox:
             return self.page(self.seed[{"tickets": "tiers", "meeting-slots": "meetingSlots"}.get(path, path)], params)
         if path in {"event", "policies"}:
             return self.seed[path]
+        if path == "eligibility-requests":
+            return {"data": [r for r in d[path].values()
+                             if all(r.get(k) == v for k, v in params.items() if k in {"state", "lead_id"})]}
         if path in {"leads", "orders", "messages"}:
             rows = [v for v in d[path].values() if not params.get("lead_id") or v.get("lead_id") == params["lead_id"]]
             return self.page(rows, params)
@@ -231,18 +249,32 @@ class MockSandbox:
             session["turns"] += 1
             self.event("simulation.turn", lid, simulation_id=sid)
             return 202, {"turn_id": uid("turn"), "next": {"turn_id": uid("turn"), "speaker": "customer", "text": reply}}
+        if path == "eligibility-requests":
+            check(lead, 404, "LEAD_NOT_FOUND")
+            tier = next((t for t in self.seed["tiers"] if t["id"] == b["tier_id"]), None)
+            check(tier, 404, "TIER_NOT_FOUND")
+            check(tier["requires_approval"], 422, "VALIDATION_ERROR")
+            for row in d[path].values():
+                if row["lead_id"] == lead["id"] and row["tier_id"] == tier["id"]:
+                    return 200, row
+            rid = uid("orq")
+            row = dict(request_id=rid, kind="eligibility", lead_id=lead["id"], tier_id=tier["id"], state="requested")
+            d[path][rid] = row
+            return 201, row
         if path == "quotes":
             check(lead, 404, "LEAD_NOT_FOUND")
             tier = next((t for t in self.seed["tiers"] if t["id"] == b["tier_id"]), None)
             check(tier, 404, "TIER_NOT_FOUND")
+            self.check_eligibility(lead["id"], tier)
             qty = b.get("quantity", 1)
             check(isinstance(qty, int) and 1 <= qty <= 10, 422, "VALIDATION_ERROR")
+            check(self.inventory(tier)["available"] >= qty, 409, "TIER_SOLD_OUT")
             code = b.get("campaign_code")
             check(not isinstance(code, list), 422, "DISCOUNT_NOT_COMBINABLE")
             base = Decimal(tier["price_usd"]) * qty
             eligible = []
             for c in self.seed["campaigns"]:
-                if (tier["id"] in c["eligible_tiers"] and datetime.fromisoformat(c["starts_at"]) <= self.now <= datetime.fromisoformat(c["ends_at"])
+                if (c.get("active", True) and tier["id"] in c["eligible_tiers"] and datetime.fromisoformat(c["starts_at"]) <= self.now <= datetime.fromisoformat(c["ends_at"])
                     and (not c["eligible_residence_countries"] or lead["location"]["country"] in c["eligible_residence_countries"])):
                     discount = base * c["value"] / 100 if c["discount_type"] == "percentage" else Decimal(c["value"])
                     eligible.append({"code": c["code"], "discount_usd": float(discount)})
@@ -265,6 +297,8 @@ class MockSandbox:
             tid = b.get("thread_id") or uid("thread")
             msg = dict(message_id=mid, thread_id=tid, lead_id=lead["id"], channel=channel, status="queued")
             d["messages"][mid] = {**msg, "text": b["text"]}
+            if b.get("in_reply_to"):
+                d["messages"][mid]["in_reply_to"] = b["in_reply_to"]
             self.event("message.queued", lead["id"], message_id=mid, channel=channel, thread_id=tid)
             self.event("message.delivered", lead["id"], message_id=mid, channel=channel, thread_id=tid)
             d["messages"][mid]["status"] = "delivered"
@@ -284,9 +318,10 @@ class MockSandbox:
             q = d["quotes"].get(b["quote_id"])
             check(q, 404, "QUOTE_NOT_FOUND")
             lid = q["lead_id"]
+            tier = next(t for t in self.seed["tiers"] if t["id"] == q["tier_id"])
+            self.check_eligibility(lid, tier)
             check(self.now < datetime.fromisoformat(q["expires_at"]) and q["business_version"] == d["version"], 409, "QUOTE_STALE")
             if path == "ticket-holds":
-                tier = next(t for t in self.seed["tiers"] if t["id"] == q["tier_id"])
                 check(not any(o["quote_id"] == q["quote_id"] for o in d["orders"].values()), 409, "QUOTE_STALE")
                 for h in d["holds"].values():
                     if h["quote_id"] == q["quote_id"] and h["state"] == "active" and datetime.fromisoformat(h["expires_at"]) > self.now:
@@ -309,13 +344,15 @@ class MockSandbox:
                     return 200, order
             check(hold["state"] == "active" and self.now < datetime.fromisoformat(hold["expires_at"]), 409, "HOLD_EXPIRED")
             oid = uid("order")
+            state = "pending_approval" if tier["requires_approval"] else "confirmed_mock"
             order = dict(order_id=oid, lead_id=lid, tier_id=q["tier_id"], quantity=q["quantity"], hold_id=b["hold_id"],
-                         quote_id=q["quote_id"], state="confirmed_mock", payment_status="not_charged", amount_usd=q["final_price_usd"])
+                         quote_id=q["quote_id"], state=state, payment_status="not_charged", amount_usd=q["final_price_usd"])
             d["orders"][oid] = order
             hold["state"] = "consumed"
-            d["leads"][lid]["deal_stage"] = "booked"
-            d["leads"][lid]["version"] += 1
-            self.event("order.confirmed_mock", lid, order_id=oid)
+            if state == "confirmed_mock":
+                d["leads"][lid]["deal_stage"] = "booked"
+                d["leads"][lid]["version"] += 1
+                self.event("order.confirmed_mock", lid, order_id=oid)
             return 201, order
         if method == "DELETE" and path.startswith("ticket-holds/"):
             hold = d["holds"].get(path.split("/")[1])

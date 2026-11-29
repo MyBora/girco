@@ -2,9 +2,11 @@
 
 Girişimciler Global Connect hackathonu için outbound satış ajanı. Ajan, organizatörün sandbox'ında dünyadaki Türk girişimcilere kurgusal bir İstanbul startup etkinliğinin (15–16 Mayıs 2027) biletlerini satar. Kanallar: simüle sesli oturum (AI↔AI, metin), sanal WhatsApp ve sanal e-posta. Başarı, sandbox durumunda doğrulanabilir sonuçla ölçülür: doğru bilet ve fiyat, tek sipariş, izinlere uyum, kanallar arası bağlam.
 
-> Yerel sandbox'ta ajan Founder Pass ve Community Pass yolculuklarını işliyor. 100 persona karşılaştırmasında 96 vaka bütün davranış kontrollerini geçti. Ana track **C · Reliable Booking & Recovery**. [Community Pass test raporu](eval/rounds/community-mock/rapor.md) · [M2 test raporu](eval/rounds/m2-mock/rapor.md)
+> Ajan yerelde dört bilet türünü işliyor. Student ve Investor Pass için organizatörün uygunluk kararını, ardından müşterinin güncel teklife onayını bekliyor. 28 Kasım’daki `5d8de97` sürümünde 100/100 persona davranış testi geçti ve 21 mock sipariş oluştu. Ana track **C · Reliable Booking & Recovery**. [Site incelemesi ve yerel test raporu](eval/rounds/site-contract/rapor.md)
 
 ## Belgeler
+
+Satış, kanal geçişi, sipariş ve ölçüm için hangi kararların kodda çalıştığını [A–D strateji kararlarından](docs/strateji-kararlari.md) inceleyebilirsiniz. [Son yerel test ve sürüm karşılaştırması](eval/rounds/strategy-integration-local/rapor.md)
 
 Projeyi devralan ekip üyesi [güncel durum ve devir belgesinden](docs/devir/DEVIR.md) başlayabilir. [Yeni ajana gönderilecek prompt](docs/devir/sonraki-ajana-prompt.txt)
 
@@ -53,16 +55,15 @@ Ekip gizli koşu için izin verdiğinde `--live-hidden` seçeneği kullanılabil
 
 Dev testinde kayıt yardımcısı isteniyorsa yerel `.env` içinde `DEV_APPROVAL_HELPER=true` gerekir. Yardımcı ancak güncel teklife bağlı açık müşteri cevabından sonra çalışır. Skorlar `eval/rounds/<UTC>/scores.json` içine yazılır. Aynı takım run'ında tek uygulayıcı kullanın. Yerel kilit aynı SQLite dosyasını paylaşan iki süreci engeller. Başka bir makineden aynı müşteriye bağımsız bir ajan başlatılması ayrı koordinasyon gerektirir. Organizatör aynı run kimliğini sıfırlamışsa yerel durumu yeni bir `--db` dosyasında başlatın.
 
-M1 komutu sc_02 ve sc_13, M2 komutu sc_05 ve sc_07 için organizatörün değerlendirmesini ister. Yukarıdaki M2 komutu kuyruğu yalnızca opt-out yapan lead_009 ile sınırlar. E-postanın aynı thread'de hangi mesaja yanıt olduğunu ve sunucunun açık onayı nasıl kaydettiğini ilk dev denemesinde doğrulayın.
+Yetkili dev koşusunda `--evaluate` tek başına M1 için sc_02 ve sc_13, M2 için sc_05 ve sc_07 skorunu ister. Bir açık senaryo seçmek için örneğin `--evaluate sc_08`, on açık senaryoyu birlikte ölçmek için `--evaluate all` kullanılır. Yukarıdaki M2 komutu kuyruğu opt-out yapan lead_009 ile sınırlar. Sunucunun gerçek satın alma onayını hangi olayla bildirdiği ilk yetkili koşuda doğrulanacak.
 
-## 100 persona ile yerel değerlendirme
+## İsteğe bağlı 100 persona değerlendirmesi
 
 ```powershell
-uv run python -m eval.persona_suite --split dev --compare eval/rounds/persona-review/reviewed.json
-uv run python -m eval.persona_suite --split all --compare eval/rounds/persona-review/reviewed.json
+uv run python -m eval.persona_suite --split all --compare eval/rounds/site-contract/sonuclar.json
 ```
 
-İlk komut geliştirme grubunu, ikincisi 100 kişilik sabit karşılaştırma grubunun tamamını çalıştırır. Her komut yalnızca yerel mock kullanır ve vaka bazında yeni bir hata bulursa sıfırdan farklı çıkış kodu verir. Normal pytest çalıştırması da bu kontrolleri içerir. [Ölçüm, kod incelemesi ve bilinen açıklar](eval/rounds/persona-review/rapor.md)
+Günlük geliştirmede `uv run pytest -q` izin, fiyat, sipariş ve diğer regresyon testlerini çalıştırır. Yukarıdaki ayrı komut, 100 sentetik müşterinin sonuçlarını kayıtlı ölçümle karşılaştırır. Aynı vakaları pytest üzerinden seçmek için `uv run pytest -q -m persona` kullanılabilir. [Son tam ölçüm](eval/rounds/site-contract/rapor.md)
 
 ## Ekibin CRM görünümü
 
@@ -73,4 +74,8 @@ uv run python -m agent.runtime.crm_view
 Start-Process .runtime/crm.html
 ```
 
+Sunum için aynı kaydı büyük metin ve görüşme örneğiyle açmak üzere `uv run python -m agent.runtime.crm_view --presentation --output .runtime/crm-sunum.html` komutunu kullanın. Mevcut bir kayıt dosyasını `--db` ile seçebilirsiniz. Panelde **Sunum görünümü** düğmesi iki görünüm arasında geçiş yapar. Bir sayaca tıklamak ilgili müşteri listesini, **Müşteri kaydını aç** bağlantısı ise örneğin kaynak kaydını açar.
+
 Önce devralınacak işler ve yanıt bekleyen müşteriler görünür. Bir kartı açınca görüşme özeti, müşterinin mesajı, kanal izinleri, teklif ve doğrulanan sipariş görülebilir. Sayaç yalnızca bu çalıştırmada ajanın doğruladığı siparişleri içerir. Kartlar sayfanın oluşturulduğu andaki durumu gösterir. Yenilemek için komutu tekrar çalıştırın. Başka bir kayıt dosyası için `--db`, dosyada birden çok çalıştırma varsa `--run`, çıktı konumu için `--output` kullanılabilir. [Tasarım ve doğrulama](docs/crm-tasarimi.md)
+
+**Seyahat itirazı deneyi.** Müşteri otelin fiyata dahil olup olmadığını sorar ve standart yanıtın ardından seyahat konusunu tekrar açarsa ajan bir sonraki benzer görüşmeden itibaren iki onaylı metni karşılaştırır. CRM kartında soru, dayanak, gönderilen metin ve hemen sonraki müşteri sözü görünür. Üst panelde iki yanıtın açık teklif talepleri, tekrarlar, retler ve iletişimden çıkışları ayrı sayılır. Karar için aynı çalıştırma, bilet, dil ve sesli turda sekiz çiftin gözlemi gerekir. Bu sayı bir test çalıştırma talimatı değildir. Deney yeni yerel mock görüşmelerinde açıktır. Yetkili dev çalıştırmasında yeni görüşmeler için ayrıca `--travel-pilot` seçilir. Hidden çalıştırmasında deney kapalıdır. [Karar kuralı ve yerel örnek](eval/rounds/travel-pilot-local/rapor.md)

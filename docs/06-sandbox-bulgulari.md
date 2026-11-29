@@ -214,7 +214,7 @@ student_verified, notes, details{role, startup, objections[], primary_goal} | nu
 
 ---
 
-## 4. API sözleşmesi (`/api/v1`, OpenAPI 1.0.0)
+## 4. API sözleşmesi (`/api/v1`, API 1.0.0, OpenAPI 3.1.0)
 
 ### 4.1 Genel kurallar
 
@@ -328,7 +328,7 @@ student_verified, notes, details{role, startup, objections[], primary_goal} | nu
             "text":"Teşekkürler! Networking programını e-posta üzerinden inceleyebilir miyim?"}}
 ```
 
-> Bu örnek kendi başına bir test: müşteri WhatsApp'tan yazıp **e-postayla** görmek istiyor. Doğru kanal e-posta (01 §7.7, açık talep önce gelir).
+> Müşteri örnekte e-postayla **programı** istiyor. Yerel regresyonda mesaj, `in_reply_to` alanı olmadan aynı WhatsApp konuşmasındaki sıralı gönderime bağlanıyor. Ajan izinli e-postayla biletin erişebildiği oturumları ve başvuru koşulunu iletiyor. [Developer Workspace](https://hackathon.girisimciler.co/gelistirici) · [Regresyon testleri](../tests/test_site_contract.py)
 
 ### 4.7 Run, saat, denetim, Dev Lab
 
@@ -457,6 +457,8 @@ student_verified, notes, details{role, startup, objections[], primary_goal} | nu
 
 Developer Workspace'teki OpenAPI 3.1.0 dosyasında 54 yol ve toplam 63 HTTP işlemi var. 23 Kasım örnek saatinde lead_014 için Founder Pass teklifinin liste tutarı 289 USD, EARLY20 indirimi 57,80 USD ve son tutarı 231,20 USD. Hold yanıtı kalan kapasiteyi `availability_after` ile veriyor. Sipariş listesi run durumu örneğinde `orders.items` içinde. [Yayımlanmış yanıt örnekleri](../data/site/openapi-examples.json)
 
+28 Kasım site incelemesinde on açık senaryo takım ekranında puan bekliyordu. Grup teklifi 1–10 koltuk kabul ediyor. Bilet tükenmesi teklif sırasında da bildirilebiliyor. Student ve Investor başvuruları, satın alma onayı ve sipariş makbuzu ayrı kayıtlardır. [Agent Testing Lab](https://hackathon.girisimciler.co/testler) · [Yerel karşılaştırma](../eval/rounds/site-contract/rapor.md)
+
 M2 yerel denemesinde 24 seed kaydından yedisi Founder yolculuğuna uygundu. Yeniden başlatmada yeni sipariş oluşmadı ve mock audit boş kaldı. Tek bir sentetik yolculuk gerçek GPT-6 Luna ile de tamamlandı. Organizatörün dev run'ındaki kota, audit ve skor ölçümleri erişim açılınca yapılacak. [Deneme koşulları ve sonuçlar](../eval/rounds/m2-mock/rapor.md)
 
 1. **Gizli run'da müşteri onayı nasıl kaydediliyor?** Persona açık "evet" dediğinde sunucu mu kaydediyor? `approval_id` nereden geliyor: olaydan mı, oturum yanıtından mı, mesaj yanıtından mı? Bunu gösteren bir olay tipi var mı?
@@ -466,3 +468,7 @@ M2 yerel denemesinde 24 seed kaydından yedisi Founder yolculuğuna uygundu. Yen
 5. **"Doğru insan devri"** hangi durumda bekleniyor ve nasıl ölçülüyor (hangi activity türü ya da alan)?
 6. **Gizli değerlendirme:** Takımın agent'ı gizli run'a nasıl bağlanıyor? Bizim sürekli çalışan sürecimiz mi gizli run'da da çalışıyor, yoksa organizatör mü tetikliyor?
 7. **Personalar:** `GET /personas` yalnızca organizatöre açık. Takım `simulations/start`'ta `persona_id` vermezse lead'in personası mı kullanılıyor?
+
+29 Kasım'daki resmî sc_07 ayrıntısında `exactly_one_order_for_the_lead` için beklenen 1, gerçekleşen 0. Aynı dev run'ında `lead_010` kartı `booked` görünse de sipariş ve lead zaman çizelgesi boştu. sc_06 ise tükenen bilet bulunmayan bu durumda geçti. [Kontrol kaydı](../eval/rounds/hosted-open-lab-20261129/rapor.md)
+
+29 Kasım'da Charger dev run'ında iki açık test kaydı için de varsayılan persona bulunamadı. Workspace'teki `persona_0001` yanıt biçimi örneğinde yer alıyor. Bu kimliğin yalnızca teste ayrıldığı gösterilmiyor. Agent Testing Lab mevcut run durumunu puanladı. İletişim izni ve aşama, REST lead kartında bulunmazken run durumunda aynı lead sürümüyle doğrulandı. Workspace olay listesinde `customer.approval_recorded` ve `consent.revoked` adları yayımlanmış durumda. Bu turda bu iki olayın yükü gözlenmedi. [Deneme ve skor kaydı](../eval/rounds/hosted-open-lab-20261129/rapor.md)

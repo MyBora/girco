@@ -19,8 +19,11 @@ class Lead(BaseModel):
     deal_stage: str
     preferred_language: str
     interested_tier: str
+    lead_market: str | None = None
+    student_verified: bool = False
     location: dict = Field(default_factory=dict)
-    budget_usd: Decimal
+    budget_usd: Decimal | None = None
+    partial_crm: bool = False
     intent_score: float = 0
     details: dict | None = None
     notes: str | None = None
@@ -43,13 +46,13 @@ class Quote(BaseModel):
         return self.expires_at > now and self.business_version == version
 
 
-class ConfirmedOrder(BaseModel):
+class OrderReceipt(BaseModel):
     order_id: str = Field(pattern=r"^[A-Za-z0-9_-]{1,128}$")
     lead_id: str
     tier_id: str
     quantity: int = Field(strict=True, ge=1)
     amount_usd: Decimal = Field(ge=0)
-    state: Literal["confirmed_mock"]
+    state: Literal["confirmed_mock", "pending_approval"]
     payment_status: Literal["not_charged"]
     quote_id: str | None = None
     hold_id: str | None = None

@@ -2,6 +2,10 @@
 
 > 05 §7.2 biçiminde, her eval turundan sonra en üste eklenir. Kural ihlali düzeltmeleri önce gelir. Yarışma kuralları asla gevşetilmez.
 
+## 29 Kasım 2026 · Sitedeki on açık test
+
+Dev API'nin kısmi lead kartları için izin ve satış aşaması aynı run ve sürümdeki sunucu durumundan alındı. Tek bir açık senaryo ve ona bağlı lead ile çalıştırma seçeneği eklendi. İki test lead'i için persona bulunamadı ve görüşme başlamadı. Agent Testing Lab 2/10, politika uyumu %100, izinsiz temas 0 ve çift sipariş 0 gösterdi. [Senaryo sonuçları ve tekrar üretme bilgisi](../eval/rounds/hosted-open-lab-20261129/rapor.md)
+
 <!--
 ## vX.Y — <gerçek saat> / run saati <clock.now>
 - Ne:
@@ -12,6 +16,74 @@
 - A/B (n = …/…): fark ± güven aralığı
 - Karar: korundu / geri alındı
 -->
+
+## 29 Kasım 2026 · İlgisini sürdüren müşteride kapanış
+
+Seyahat giderlerini öğrendikten sonra hâlâ ilgilendiğini söyleyen müşteriye, üçüncü sesli tur dolsa da bir kez fiyatlı teklif öneriliyor. İki dilde fiyatı gördükten sonra açıkça satın alan dört vakada doğrulanmış yerel sipariş sayısı 0’dan 4’e çıktı. Kalan on vakada sipariş oluşmadı. [Kapanış karşılaştırması](../eval/rounds/track-a-decisions-local/rapor.md)
+
+## 29 Kasım 2026 · Yankı, açık teklif talebi ve sessiz müşteri
+
+1.000 çevrimdışı koşuda talep olmadan oluşturulan teklifler 75’ten sıfıra indi. İzinli kanalda bütçeye uygun teklif teslimi 50/60’tan 60/60’a çıktı. Sessiz müşteri için altı sanal dakikada altı bireysel okuma yerine ortak olay akışı yeterli oldu. On açık senaryonun güncel yerel ölçümü, önceki Lab ekranı ve boş kayıt kontrolü ayrı kaydedildi. [Deney tasarımı ve sonuçlar](../eval/rounds/dongu-ve-teklif-local/rapor.md)
+
+## 29 Kasım 2026 · İletişimden çıkış, USD bütçesi ve reddedilen onay
+
+GitHub’daki `feat/m2` dalının `3b58a64` sürümünde üç hata yerelde yeniden üretildi. Düzeltmelerden sonra “Beni artık arama” ile sesli oturum sonraki turdan önce kapanıyor. 150 USD üst sınırı CRM’e işleniyor ve 231,20 USD’lik sipariş engelleniyor. Sunucu onayı reddederse ajan ikinci müşteri yanıtından sonra yeni kanıt bekliyor. 195 standart test geçti. [Karşılaştırmalı ölçüm](../eval/rounds/devir-kod-incelemesi/rapor.md)
+
+## 29 Kasım 2026 · Yatırımcı görüşmesi sorusu ve program doğrulaması
+
+Genel bir model etiketi geldiğinde açık bilet kapsamı sorusu yerelde tanınıyor. Yatırımcı görüşmesi sorusu sesli görüşmenin normal kapanış turuna denk geldiğinde de yanıtlanabiliyor. sc_01 ölçütü, kayıtlı yanıtı biletteki haklar ve yayımlanmış oturumların erişim koşullarıyla karşılaştırıyor. İlk iki konuşmadaki hata ve yakın örnekler için 13/13 kontrol geçti. [Önceki sonuçlar ve düzeltmenin doğrulaması](../eval/rounds/open-lab-local/rapor.md)
+
+## 29 Kasım 2026 · Testing Lab’deki on senaryonun yerel denemesi
+
+Satış ajanı gerçek OpenAI bağlantısıyla 27 çağrı tamamladı. Ticari işlemler bellek içi simülatörde yürütüldü. İlk otomatik sayım 7/10 çıktı. Avrupa’daki yatırımcıya verilen oturum önerisi programdan doğrulandığında yerel inceleme 8/10 oldu. Türkçe ve İngilizce iki görüşmede bire bir yatırımcı toplantısının koşulları sorulduğunda ajan teklif önermeye geçti. [Senaryo bazında sonuçlar ve konuşmalar](../eval/rounds/open-lab-local/rapor.md)
+
+## 29 Kasım 2026 · Yazılı teklifte seyahat ve yatırımcı görüşmesi soruları
+
+E-posta ve WhatsApp tekliflerinde müşteri sorusuna doğru bilgiyle yanıt verme dört örnekte 0/4’ten 4/4’e çıktı. Bilgi mesajına gelen kısa onay sipariş açmadı. Doğrudan güncel fiyatlı teklife verilen açık onayla tek sipariş oluştu. Kanal izni, kesinti sonrası toparlanma ve eski mesajlara verilen yanıtlar dahil 12 yerel kontrol geçti. [Ölçüm ve örnek yolculuklar](../eval/rounds/written-quote-local/rapor.md)
+
+## 29 Kasım 2026 · 50 kör vakada karar, izin ve müşteri takibi
+
+Yerel ajan 31/50’den 50/50’ye çıktı. Kör Codex aynı ölçütle 44/50 aldı. Bir vakada kanal kapandıktan sonra atılan fazladan e-posta düzeltildi. Karar süresi, talep edilen içerik ve yalnızca bilgi isteyen müşteri için uygunsuz takip azaltıldı. Önceden ayrı tutulan 20 vakadaki sonuç 14/20’den 20/20’ye çıktı. [Senaryolar, karar kayıtları ve sınırlamalar](../eval/rounds/blind-50-local/rapor.md)
+
+## 29 Kasım 2026 · Sekiz vakada sor, işlem yap veya bekle kararı
+
+Kör Codex karşılaştırmasında iki taraf da 7/8 doğru eylem seçti. İzin verilen soru sayısı da hesaba katıldığında mevcut ajan 6/8, kör karşılaştırma 7/8 geçti. Müşterinin geri döneceğini söylediği mesajda ajan tekrar sipariş onayı istedi. Yalnızca seyahat kapsamı sorulduğunda yanıtına satış sorusu ekledi. Ürün davranışı bu ölçüm için değiştirilmedi. [Karar deneyi ve ham kayıtlar](../eval/rounds/ask-act-stop-local/rapor.md)
+
+## 29 Kasım 2026 · A–D stratejileri ve sipariş makbuzunun takibi
+
+Müşterinin bildirdiği bütçe ve kanal tercihi kaynağıyla tutuluyor. Belirli dilde istenen programın teslimi izleniyor. Sonucu belirsiz siparişte makbuz takibi müşteri iletişim izninden bağımsız sürüyor. Kayıtlı değerlendirmeler vaka bazında karşılaştırılabiliyor. Aynı üç sipariş vakasında eski sürüm 1/3, yeni sürüm 3/3 geçti. Yerel test paketinde 159 test geçti. [Kararlar](strateji-kararlari.md) · [Sonuçlar](../eval/rounds/strategy-integration-local/rapor.md)
+
+## 29 Kasım 2026 · Track B kanal değişiminde sipariş onayı
+
+Ajan, yazılı teklif açıkken diğer izinli kanala gelen yanıtın hangi soruya ait olduğunu kontrol ediyor. Program isteyen müşteriye program gidiyor. Bağlamı belirsiz onay için güncel teklif bir kez soruluyor. Aynı teklife ait açık sipariş onayı, müşteri önceki konuşmaya dönse de işleniyor. [Yerel doğrulama](../eval/rounds/track-b-checkout-local/rapor.md)
+
+## 29 Kasım 2026 · Track A kararları
+
+Kurumsal satın alma koşulları ekibe devrediliyor, süre isteyen müşterinin mevcut yazılı teklifi açık kalıyor ve eşleştirme sorusunda biletin doğrulanmış bir faydası açıklanıyor. Teklif teslimi ve müşteri yanıtı birlikte geldiğinde CRM kartının sonraki adımı son gözleme göre güncelleniyor. [Yerel doğrulama](../eval/rounds/track-a-decisions-local/rapor.md)
+
+## 29 Kasım 2026 · Sunum ve ekip için CRM görünümü
+
+Sunumda doğrulanan satıştan örnek görüşmeye ve kaynak müşteri kaydına geçilebiliyor. Ekip görünümünde sayaçlar iş listesini filtreliyor. Seyahat deneyi, sonuçları ve tamamlanan çift sayısını aynı tabloda gösteriyor. [Tasarım kararları ve kaynakları](crm-tasarimi.md#sunum-ve-ekip-görünümü-için-alınan-kararlar)
+
+## 29 Kasım 2026 · Track A için CRM’de yanıt karşılaştırması
+
+Otel masrafının tekrar sorulması artık aynı gruptaki sonraki müşterilerde küçük bir metin deneyi başlatır. Üç sentetik görüşmenin ilkinde konu tekrarlandı. İzleyen çiftte iki metinden sonra da açık teklif istendi. CRM sonucu 1/1 ve 1/1 olarak gösterdi ve karşılaştırma açık kaldı. [Deney ve doğrulama](../eval/rounds/travel-pilot-local/rapor.md)
+
+## 29 Kasım 2026 · Dört yarışma başlığı için kısa ölçüm
+
+Bölgeye uygun açılış, sesli görüşmedeki seyahat sorusunun doğrudan e-postaya taşınması ve kayıp yanıt sonrasında mevcut sipariş makbuzunun bulunması düzeltildi. Aynı üç yerel örnekte sonuç 0/3’ten 3/3’e çıktı. [Önce ve sonra](../eval/rounds/tracks-local/rapor.md)
+
+## 28 Kasım 2026 · Günlük test süresi
+
+100 persona karşılaştırması isteğe bağlı hale getirildi. Varsayılan yerel koşuda 128 test 11,44 saniyede geçti. [Test komutları](../README.md)
+
+## 28 Kasım 2026 · Yarışma sitesi ve API sözleşmesi
+
+Investor uygunluğu, program talebi, WhatsApp kapanışı, dil seçimi, grup bilet adedi, güncel kampanya ve rezervasyonun bırakılması düzeltildi. Yerel testlerde 228/228, sabit persona grubunda 100/100 vaka geçti. Yeni geçen iki yatırımcı vakası karar bekliyor. Persona koşusunda 21 sipariş oluştu. [Önce ve sonra, kaynak ekranlar ve regresyonlar](../eval/rounds/site-contract/rapor.md)
+
+## 28 Kasım 2026 · Student Pass
+
+Student Pass başvurusu teklif kapısına bağlandı. CRM eksik belgeyi, bekleyen başvuruyu, organizatör kararını ve onay bekleyen sipariş makbuzunu kaydediyor. Güncel teklif için ayrıca müşteri kabulü ve sunucu onay kaydı gerekiyor. Yerel karşılaştırmada p018 ve p047 geçti. Önceki 96 başarılı vaka korundu, 100 persona koşusundaki sipariş sayısı 21 kaldı. [Ölçüm](../eval/rounds/student-mock/rapor.md)
 
 ## 28 Kasım 2026 · Demo panosu ve jüri senaryosu
 

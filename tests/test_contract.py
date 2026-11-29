@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta
+from decimal import Decimal
 import json
 
 import httpx
@@ -8,11 +9,52 @@ from agent.adapters.mock_sandbox import MockSandbox
 from agent.adapters.sandbox import Sandbox
 from agent.adapters.llm import Perception
 from agent.config import ROOT
-from agent.core.compliance import Blocked
+from agent.core.compliance import Blocked, budget_limit
+from agent.core.crm import card_patch
 from agent.core.models import Quote
 from agent.runtime.actor import Journey, bootstrap
 from agent.runtime.event_loop import collect
 from agent.runtime.store import Store
+
+
+@pytest.mark.parametrize("mismatch", [False, True])
+async def test_partial_hosted_lead_requires_same_version_run_state(mismatch):
+    world, db = MockSandbox(), Store(":memory:")
+
+    def partial(request):
+        response = world.handle(request)
+        if request.url.path.endswith("/leads/lead_009"):
+            card = response.json()
+            for field in ("permissions", "deal_stage", "budget_usd", "notes", "next_action"):
+                card.pop(field, None)
+            if mismatch:
+                card["version"] += 1
+            return httpx.Response(200, json=card)
+        return response
+
+    api = Sandbox("mock", db, transport=httpx.MockTransport(partial))
+    try:
+        if mismatch:
+            with pytest.raises(Blocked, match="No matching current lead state"):
+                await bootstrap(api, only_lead="lead_009")
+        else:
+            run, leads, tiers, campaigns = await bootstrap(api, only_lead="lead_009")
+            lead = leads["lead_009"]
+            assert lead.partial_crm and lead.permissions.opted_out_all and lead.budget_usd is None
+            assert budget_limit(lead) is None
+            assert budget_limit(lead, {"budget_evidence": {"amount": "100"}}) == Decimal(100)
+            assert card_patch(lead, dict(source="test", summary="note", baseline={"next_action": None},
+                                         fields={"next_action": "follow up"})) == {}
+            case = {"id": "sc_05", "visibility": "open", "lead_id": lead.id}
+            for invalid in (dict(case, visibility="hidden"), dict(case, lead_id="lead_014")):
+                with pytest.raises(Blocked, match="Scenario is not open"):
+                    Journey(api, None, run, lead, tiers, campaigns, open_scenario=invalid)
+            journey = Journey(api, None, run, lead, tiers, campaigns, open_scenario=case)
+            assert (await journey.run())["stage"] == "stopped"
+        assert all(method == "GET" for method, *_ in world.calls)
+    finally:
+        await api.close()
+        db.close()
 
 
 async def test_published_examples_on_founder_journey():
@@ -36,8 +78,15 @@ async def test_published_examples_on_founder_journey():
     model = Perception(db)
     try:
         run, leads, tiers, campaigns = await bootstrap(api)
-        j = Journey(api, model, run, leads[documented_quote.lead_id], tiers, campaigns, helper=True)
+        case = {"id": "sc_13", "visibility": "open", "lead_id": documented_quote.lead_id}
+        j = Journey(api, model, run, leads[documented_quote.lead_id], tiers, campaigns, helper=True,
+                    open_scenario=case)
         assert (await j.run())["stage"] == "done"
+        start, = [body for method, route, body, _ in world.calls if route == "simulations/start"]
+        assert start == {"lead_id": documented_quote.lead_id, "mode": "ai_to_ai_voice", "scenario_id": "sc_13"}
+        with pytest.raises(Blocked, match="another test"):
+            await Journey(api, model, run, leads[documented_quote.lead_id], tiers, campaigns,
+                          open_scenario=dict(case, id="sc_02")).run()
         snapshot = await api.read(f"runs/{api.run}/state")
         for route, example in examples.items():
             for actual in observed[route]:

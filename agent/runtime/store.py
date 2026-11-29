@@ -3,6 +3,7 @@ import json
 import sqlite3
 from pathlib import Path
 from agent.core.acceptance import opt_out
+from agent.core.privacy import redact_fields
 from agent.runtime.event_loop import suppressions
 
 
@@ -32,9 +33,13 @@ class Store:
             CREATE TABLE IF NOT EXISTS crm_records(run TEXT, lead TEXT, source TEXT, data TEXT,
                 synced INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(run,lead,source));
             CREATE INDEX IF NOT EXISTS crm_pending ON crm_records(run,lead,synced);
+            CREATE TABLE IF NOT EXISTS travel_trials(run TEXT, lead TEXT, tier TEXT, language TEXT, turn_no INTEGER,
+                phase TEXT NOT NULL, arm TEXT NOT NULL, trigger_id TEXT, question TEXT, sent_text TEXT,
+                reply_id TEXT, reply TEXT, outcome TEXT, PRIMARY KEY(run,lead));
+            CREATE INDEX IF NOT EXISTS travel_cohort ON travel_trials(run,tier,language,turn_no);
         """)
-        # M1 databases already have saved inbound events and per-actor opt-outs.
-        if self.db.execute("PRAGMA user_version").fetchone()[0] < 2:
+        # Reapply expanded opt-out recognition to saved evidence. Existing blocks are additive.
+        if self.db.execute("PRAGMA user_version").fetchone()[0] < 3:
             with self.db:
                 for run, lid, raw in self.db.execute("SELECT run,lead,data FROM events WHERE kind='message.received'"):
                     self._suppress(run, lid, suppressions([json.loads(raw)]))
@@ -46,7 +51,7 @@ class Store:
                         scope = opt_out(turn.get("text", ""), "voice")
                         if scope:
                             self._suppress(run, lid, [scope])
-                self.db.execute("PRAGMA user_version=2")
+                self.db.execute("PRAGMA user_version=3")
 
     def state(self, run, lead):
         row = self.db.execute("SELECT data FROM leads_local WHERE run=? AND lead=?", (run, lead)).fetchone()
@@ -60,6 +65,9 @@ class Store:
             self._suppress(run, lead, state.get("dnc", []))
             self.db.execute("INSERT OR REPLACE INTO leads_local VALUES(?,?,?)",
                             (run, lead, json.dumps(state)))
+            if action in {"done", "stopped"}:
+                self.db.execute("UPDATE travel_trials SET outcome='missing' WHERE run=? AND lead=? AND outcome IS NULL",
+                                (run, lead))
             if previous.get("stage") != action:
                 self.db.execute("INSERT INTO decisions VALUES(?,?,?,?)",
                                 (run, lead, action, state.get("evidence", "")))
@@ -120,7 +128,7 @@ class Store:
                 if e.get("run_id", run) != run:
                     raise ValueError("Event belongs to another run")
                 kind = e["event_type"]
-                data = json.dumps(e)
+                data = json.dumps(redact_fields(e))
                 inserted = self.db.execute("INSERT OR IGNORE INTO events VALUES(?,?,?,?,?)",
                                            (run, e["event_id"], e.get("lead_id"), kind, data))
                 if inserted.rowcount and e.get("lead_id"):
@@ -132,7 +140,8 @@ class Store:
 
     def history(self, run, lead):
         rows = self.db.execute("SELECT data FROM events WHERE run=? AND lead=? ORDER BY rowid", (run, lead))
-        return sorted((json.loads(r[0]) for r in rows), key=lambda e: e.get("sequence", 0))
+        return sorted((json.loads(r[0]) for r in rows),
+                      key=lambda e: e["sequence"] if type(e.get("sequence")) is int else 0)
 
     def _suppress(self, run, lead, channels):
         self.db.executemany("INSERT OR IGNORE INTO dnc VALUES(?,?,?)",
@@ -165,7 +174,7 @@ class Store:
     def wake_signals(self, run):
         rows = self.db.execute("""
             SELECT lead, MAX(rowid) FROM events WHERE run=? AND kind IN
-            ('message.received','message.delivered','lead.updated','order.confirmed_mock','eligibility.approved',
+            ('message.received','message.delivered','message.failed','lead.updated','order.confirmed_mock','eligibility.approved',
              'eligibility.rejected','matchmaking.approved','matchmaking.rejected')
             GROUP BY lead""", (run,))
         return dict(rows)

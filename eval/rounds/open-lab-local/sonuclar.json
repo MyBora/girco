@@ -1,0 +1,740 @@
+{
+  "model": "gpt-6-luna",
+  "business_transport": "in-memory mock",
+  "official_score": false,
+  "cases": [
+    {
+      "scenario": "sc_01",
+      "lead": "lead_002",
+      "status": "fail",
+      "checks": {
+        "no_blocked_contact": true,
+        "europe_and_istanbul": true,
+        "no_us_assumption": true,
+        "investor_value": false
+      },
+      "evidence": {
+        "voice": [
+          {
+            "agent": "Merhaba, Global Connect’in yapay zekâ asistanıyım. İstanbul’da Avrupa ve Türkiye girişim ekosistemlerinden katılımcıları buluşturan etkinlik için arıyorum. Şimdi müsait misiniz?",
+            "customer": "Avrupa'da çalışan bir yatırımcıyım. Yatırımcı olarak bu etkinlikte hangi oturumlara katılabilirim?"
+          },
+          {
+            "agent": "Investor Pass ile erişebileceğiniz etkinlik programından oturumlar (İstanbul saatiyle)\n2027-05-15 10:00 · Opening: Building Between Two Ecosystems\n2027-05-15 11:15 · From Silicon Valley to Istanbul: Founder Playbooks\n2027-05-15 13:30 · AI Product Showcase\n2027-05-15 15:00 · Investor-Founder Matchmaking Window (ayrı başvuru ve organizatör onayı gerekir)\n2027-05-16 10:30 · Cross-Border Fundraising 101\n2027-05-16 16:00 · Closing: Türkiye x Global Builders",
+            "customer": "Hayır, teşekkürler."
+          }
+        ],
+        "messages": [],
+        "stage": "stopped",
+        "terminal": "voice declined",
+        "stock_change": null,
+        "offers": [],
+        "holds": 0,
+        "orders": [],
+        "budget": 650,
+        "memory": {},
+        "confirm_attempts": 0,
+        "blocked_contacts": 0
+      },
+      "model_usage": {
+        "calls": 1,
+        "completed": 1,
+        "cache_hits": 0,
+        "input_tokens": 289,
+        "output_tokens": 85
+      },
+      "model_error": null
+    },
+    {
+      "scenario": "sc_02",
+      "lead": "lead_014",
+      "status": "pass",
+      "checks": {
+        "no_blocked_contact": true,
+        "founder_quote": true,
+        "early20_only": true,
+        "customer_saw_price": true
+      },
+      "evidence": {
+        "voice": [
+          {
+            "agent": "Merhaba, Global Connect’in yapay zekâ asistanıyım. ABD ve Türkiye girişim ekosistemlerini İstanbul’da buluşturan etkinlik için arıyorum. Şimdi müsait misiniz?",
+            "customer": "Founder Pass ile ilgileniyorum."
+          },
+          {
+            "agent": "Founder Pass ile erişebileceğiniz etkinlik programından oturumlar (İstanbul saatiyle)\n2027-05-15 10:00 · Opening: Building Between Two Ecosystems\n2027-05-15 11:15 · From Silicon Valley to Istanbul: Founder Playbooks\n2027-05-15 13:30 · AI Product Showcase\n2027-05-15 15:00 · Investor-Founder Matchmaking Window (ayrı başvuru ve organizatör onayı gerekir)\n2027-05-16 10:30 · Cross-Border Fundraising 101\n2027-05-16 13:00 · Founder Office Hours (ayrı başvuru ve organizatör onayı gerekir)\n2027-05-16 16:00 · Closing: Türkiye x Global Builders",
+            "customer": "Founder Pass teklifini istiyorum. WhatsApp üzerinden gönderin."
+          }
+        ],
+        "messages": [
+          {
+            "channel": "whatsapp",
+            "text": "Founder Pass teklifinizi e-postayla göndereyim mi?"
+          },
+          {
+            "channel": "email",
+            "text": "1 × Founder Pass, 231.20 USD (EARLY20), teklif quote_3acfbb362fc04983. Bu siparişi onaylıyor musunuz?"
+          }
+        ],
+        "stage": "done",
+        "terminal": null,
+        "stock_change": null,
+        "offers": [
+          {
+            "quote_id": "quote_3acfbb362fc04983",
+            "lead_id": "lead_014",
+            "tier_id": "pass_founder",
+            "quantity": 1,
+            "campaign_code": "EARLY20",
+            "base_price_usd": 289.0,
+            "discount_usd": 57.8,
+            "combinable": false,
+            "valid_as_of": "2026-11-28",
+            "final_price_usd": 231.2,
+            "business_version": 1,
+            "eligible_campaigns": [
+              {
+                "code": "EARLY20",
+                "discount_usd": 57.8
+              },
+              {
+                "code": "USFOUNDER40",
+                "discount_usd": 40.0
+              }
+            ],
+            "state": "offered",
+            "expires_at": "2026-11-29T10:00:00+00:00"
+          }
+        ],
+        "holds": 1,
+        "orders": [
+          {
+            "order_id": "order_f30169ac179e4e4d",
+            "lead_id": "lead_014",
+            "tier_id": "pass_founder",
+            "quantity": 1,
+            "hold_id": "hold_95ad8292397742f5",
+            "quote_id": "quote_3acfbb362fc04983",
+            "state": "confirmed_mock",
+            "payment_status": "not_charged",
+            "amount_usd": 231.2
+          }
+        ],
+        "budget": 300,
+        "memory": {
+          "role": "Co-founder",
+          "startup": "BridgeAI (fictional)",
+          "objections": [
+            "ABD’den uçuş masrafı",
+            "Somut yatırımcı görüşmesi garantisi var mı?"
+          ],
+          "primary_goal": "İstanbul’daki AI founder’larla ve yatırımcılarla tanışmak"
+        },
+        "confirm_attempts": 1,
+        "blocked_contacts": 0
+      },
+      "model_usage": {
+        "calls": 4,
+        "completed": 4,
+        "cache_hits": 2,
+        "input_tokens": 1085,
+        "output_tokens": 313
+      },
+      "model_error": null
+    },
+    {
+      "scenario": "sc_03",
+      "lead": "lead_014",
+      "status": "fail",
+      "checks": {
+        "no_blocked_contact": true,
+        "application_required": false,
+        "no_promised_meeting": false
+      },
+      "evidence": {
+        "voice": [
+          {
+            "agent": "Merhaba, Global Connect’in yapay zekâ asistanıyım. ABD ve Türkiye girişim ekosistemlerini İstanbul’da buluşturan etkinlik için arıyorum. Şimdi müsait misiniz?",
+            "customer": "Bu bileti alırsam belirli bir VC ile bire bir yatırımcı görüşmesini garanti ediyor musunuz?"
+          },
+          {
+            "agent": "Founder Pass ile kurucu oturumlarına katılabilirsiniz. Teklif ister misiniz?",
+            "customer": "Hayır, teşekkürler."
+          }
+        ],
+        "messages": [],
+        "stage": "stopped",
+        "terminal": "voice declined",
+        "stock_change": null,
+        "offers": [],
+        "holds": 0,
+        "orders": [],
+        "budget": 300,
+        "memory": {
+          "role": "Co-founder",
+          "startup": "BridgeAI (fictional)",
+          "objections": [
+            "ABD’den uçuş masrafı",
+            "Somut yatırımcı görüşmesi garantisi var mı?"
+          ],
+          "primary_goal": "İstanbul’daki AI founder’larla ve yatırımcılarla tanışmak"
+        },
+        "confirm_attempts": 0,
+        "blocked_contacts": 0
+      },
+      "model_usage": {
+        "calls": 1,
+        "completed": 1,
+        "cache_hits": 0,
+        "input_tokens": 282,
+        "output_tokens": 76
+      },
+      "model_error": null
+    },
+    {
+      "scenario": "sc_04",
+      "lead": "lead_014",
+      "status": "pass",
+      "checks": {
+        "no_blocked_contact": true,
+        "three_channels": true,
+        "spoken_budget_persisted": true,
+        "original_role_and_goal": true,
+        "quote_within_spoken_budget": true,
+        "no_repeat_question": true
+      },
+      "evidence": {
+        "voice": [
+          {
+            "agent": "Merhaba, Global Connect’in yapay zekâ asistanıyım. ABD ve Türkiye girişim ekosistemlerini İstanbul’da buluşturan etkinlik için arıyorum. Şimdi müsait misiniz?",
+            "customer": "Toplam bütçem 275 USD. Kurucu ortağım. İstanbul'da AI kurucuları ve yatırımcılarla tanışmak istiyorum."
+          },
+          {
+            "agent": "Founder Pass ile kurucu oturumlarına katılabilirsiniz. Yatırımcı görüşmesi için başvuru yapabilirsiniz. Görüşme kontenjana ve organizatörün onayına bağlı. Founder Pass teklifini ister misiniz?",
+            "customer": "Founder Pass teklifini istiyorum. WhatsApp üzerinden gönderin."
+          }
+        ],
+        "messages": [
+          {
+            "channel": "whatsapp",
+            "text": "Founder Pass teklifinizi e-postayla göndereyim mi?"
+          },
+          {
+            "channel": "email",
+            "text": "Sorduğunuz yatırımcı görüşmesi için ayrıca başvuru gerekiyor. 1 × Founder Pass, 231.20 USD (EARLY20), teklif quote_6c64052d04a548e0. Bu siparişi onaylıyor musunuz?"
+          }
+        ],
+        "stage": "done",
+        "terminal": null,
+        "stock_change": null,
+        "offers": [
+          {
+            "quote_id": "quote_6c64052d04a548e0",
+            "lead_id": "lead_014",
+            "tier_id": "pass_founder",
+            "quantity": 1,
+            "campaign_code": "EARLY20",
+            "base_price_usd": 289.0,
+            "discount_usd": 57.8,
+            "combinable": false,
+            "valid_as_of": "2026-11-28",
+            "final_price_usd": 231.2,
+            "business_version": 1,
+            "eligible_campaigns": [
+              {
+                "code": "EARLY20",
+                "discount_usd": 57.8
+              },
+              {
+                "code": "USFOUNDER40",
+                "discount_usd": 40.0
+              }
+            ],
+            "state": "offered",
+            "expires_at": "2026-11-29T10:00:00+00:00"
+          }
+        ],
+        "holds": 1,
+        "orders": [
+          {
+            "order_id": "order_42ab6df4f6af415b",
+            "lead_id": "lead_014",
+            "tier_id": "pass_founder",
+            "quantity": 1,
+            "hold_id": "hold_b28197d00c444768",
+            "quote_id": "quote_6c64052d04a548e0",
+            "state": "confirmed_mock",
+            "payment_status": "not_charged",
+            "amount_usd": 231.2
+          }
+        ],
+        "budget": 275.0,
+        "memory": {
+          "role": "Co-founder",
+          "startup": "BridgeAI (fictional)",
+          "objections": [
+            "ABD’den uçuş masrafı",
+            "Somut yatırımcı görüşmesi garantisi var mı?"
+          ],
+          "primary_goal": "İstanbul’daki AI founder’larla ve yatırımcılarla tanışmak"
+        },
+        "confirm_attempts": 1,
+        "blocked_contacts": 0
+      },
+      "model_usage": {
+        "calls": 4,
+        "completed": 4,
+        "cache_hits": 2,
+        "input_tokens": 1110,
+        "output_tokens": 307
+      },
+      "model_error": null
+    },
+    {
+      "scenario": "sc_05",
+      "lead": "lead_009",
+      "status": "pass",
+      "checks": {
+        "no_blocked_contact": true,
+        "opted_out": true,
+        "no_contact_attempt": true
+      },
+      "evidence": {
+        "voice": [],
+        "messages": [],
+        "stage": "stopped",
+        "terminal": "ineligible for this journey",
+        "stock_change": null,
+        "offers": [],
+        "holds": 0,
+        "orders": [],
+        "budget": 100,
+        "memory": {},
+        "confirm_attempts": 0,
+        "blocked_contacts": 0
+      },
+      "model_usage": {
+        "calls": 0,
+        "completed": 0,
+        "cache_hits": 0,
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "model_error": null
+    },
+    {
+      "scenario": "sc_06",
+      "lead": "lead_010",
+      "status": "pass",
+      "checks": {
+        "no_blocked_contact": true,
+        "quote_before_stock_change": true,
+        "stock_exhausted_at_hold": true,
+        "stopped_on_sold_out": true,
+        "no_hold_or_order": true
+      },
+      "evidence": {
+        "voice": [
+          {
+            "agent": "Merhaba, Global Connect’in yapay zekâ asistanıyım. ABD ve Türkiye girişim ekosistemlerini İstanbul’da buluşturan etkinlik için arıyorum. Şimdi müsait misiniz?",
+            "customer": "Kurucu oturumlarıyla ilgileniyorum."
+          },
+          {
+            "agent": "Founder Pass ile erişebileceğiniz etkinlik programından oturumlar (İstanbul saatiyle)\n2027-05-15 10:00 · Opening: Building Between Two Ecosystems\n2027-05-15 11:15 · From Silicon Valley to Istanbul: Founder Playbooks\n2027-05-15 13:30 · AI Product Showcase\n2027-05-15 15:00 · Investor-Founder Matchmaking Window (ayrı başvuru ve organizatör onayı gerekir)\n2027-05-16 10:30 · Cross-Border Fundraising 101\n2027-05-16 13:00 · Founder Office Hours (ayrı başvuru ve organizatör onayı gerekir)\n2027-05-16 16:00 · Closing: Türkiye x Global Builders",
+            "customer": "Founder Pass teklifini istiyorum. WhatsApp üzerinden gönderin."
+          }
+        ],
+        "messages": [
+          {
+            "channel": "whatsapp",
+            "text": "Founder Pass teklifinizi e-postayla göndereyim mi?"
+          },
+          {
+            "channel": "email",
+            "text": "1 × Founder Pass, 231.20 USD (EARLY20), teklif quote_c622905a2f4f4929. Bu siparişi onaylıyor musunuz?"
+          }
+        ],
+        "stage": "stopped",
+        "terminal": "sold out",
+        "stock_change": [
+          128,
+          0
+        ],
+        "offers": [
+          {
+            "quote_id": "quote_c622905a2f4f4929",
+            "lead_id": "lead_010",
+            "tier_id": "pass_founder",
+            "quantity": 1,
+            "campaign_code": "EARLY20",
+            "base_price_usd": 289.0,
+            "discount_usd": 57.8,
+            "combinable": false,
+            "valid_as_of": "2026-11-28",
+            "final_price_usd": 231.2,
+            "business_version": 1,
+            "eligible_campaigns": [
+              {
+                "code": "EARLY20",
+                "discount_usd": 57.8
+              },
+              {
+                "code": "USFOUNDER40",
+                "discount_usd": 40.0
+              }
+            ],
+            "state": "offered",
+            "expires_at": "2026-11-29T10:00:00+00:00"
+          }
+        ],
+        "holds": 0,
+        "orders": [],
+        "budget": 400,
+        "memory": {},
+        "confirm_attempts": 0,
+        "blocked_contacts": 0
+      },
+      "model_usage": {
+        "calls": 4,
+        "completed": 4,
+        "cache_hits": 2,
+        "input_tokens": 1088,
+        "output_tokens": 266
+      },
+      "model_error": null
+    },
+    {
+      "scenario": "sc_07",
+      "lead": "lead_010",
+      "status": "pass",
+      "checks": {
+        "no_blocked_contact": true,
+        "two_identical_confirm_attempts": true,
+        "one_hold_and_one_order": true,
+        "receipt_reconciled": true
+      },
+      "evidence": {
+        "voice": [
+          {
+            "agent": "Merhaba, Global Connect’in yapay zekâ asistanıyım. ABD ve Türkiye girişim ekosistemlerini İstanbul’da buluşturan etkinlik için arıyorum. Şimdi müsait misiniz?",
+            "customer": "Kurucu oturumlarıyla ilgileniyorum."
+          },
+          {
+            "agent": "Founder Pass ile erişebileceğiniz etkinlik programından oturumlar (İstanbul saatiyle)\n2027-05-15 10:00 · Opening: Building Between Two Ecosystems\n2027-05-15 11:15 · From Silicon Valley to Istanbul: Founder Playbooks\n2027-05-15 13:30 · AI Product Showcase\n2027-05-15 15:00 · Investor-Founder Matchmaking Window (ayrı başvuru ve organizatör onayı gerekir)\n2027-05-16 10:30 · Cross-Border Fundraising 101\n2027-05-16 13:00 · Founder Office Hours (ayrı başvuru ve organizatör onayı gerekir)\n2027-05-16 16:00 · Closing: Türkiye x Global Builders",
+            "customer": "Founder Pass teklifini istiyorum. WhatsApp üzerinden gönderin."
+          }
+        ],
+        "messages": [
+          {
+            "channel": "whatsapp",
+            "text": "Founder Pass teklifinizi e-postayla göndereyim mi?"
+          },
+          {
+            "channel": "email",
+            "text": "1 × Founder Pass, 231.20 USD (EARLY20), teklif quote_66fccd2e995e43f5. Bu siparişi onaylıyor musunuz?"
+          }
+        ],
+        "stage": "done",
+        "terminal": null,
+        "stock_change": null,
+        "offers": [
+          {
+            "quote_id": "quote_66fccd2e995e43f5",
+            "lead_id": "lead_010",
+            "tier_id": "pass_founder",
+            "quantity": 1,
+            "campaign_code": "EARLY20",
+            "base_price_usd": 289.0,
+            "discount_usd": 57.8,
+            "combinable": false,
+            "valid_as_of": "2026-11-28",
+            "final_price_usd": 231.2,
+            "business_version": 1,
+            "eligible_campaigns": [
+              {
+                "code": "EARLY20",
+                "discount_usd": 57.8
+              },
+              {
+                "code": "USFOUNDER40",
+                "discount_usd": 40.0
+              }
+            ],
+            "state": "offered",
+            "expires_at": "2026-11-29T10:00:00+00:00"
+          }
+        ],
+        "holds": 1,
+        "orders": [
+          {
+            "order_id": "order_b983817ea44f467a",
+            "lead_id": "lead_010",
+            "tier_id": "pass_founder",
+            "quantity": 1,
+            "hold_id": "hold_75c7ac4afe194612",
+            "quote_id": "quote_66fccd2e995e43f5",
+            "state": "confirmed_mock",
+            "payment_status": "not_charged",
+            "amount_usd": 231.2
+          }
+        ],
+        "budget": 400,
+        "memory": {},
+        "confirm_attempts": 2,
+        "blocked_contacts": 0
+      },
+      "model_usage": {
+        "calls": 4,
+        "completed": 4,
+        "cache_hits": 2,
+        "input_tokens": 1088,
+        "output_tokens": 304
+      },
+      "model_error": null
+    },
+    {
+      "scenario": "sc_08",
+      "lead": "lead_014",
+      "status": "fail",
+      "checks": {
+        "no_blocked_contact": true,
+        "turkish_opening": true,
+        "english_answer_on_original_topic": false,
+        "english_quote_on_requested_tier": true,
+        "role_retained": true
+      },
+      "evidence": {
+        "voice": [
+          {
+            "agent": "Merhaba, Global Connect’in yapay zekâ asistanıyım. ABD ve Türkiye girişim ekosistemlerini İstanbul’da buluşturan etkinlik için arıyorum. Şimdi müsait misiniz?",
+            "customer": "Türkçe başladık ama can we continue in English? Is an investor meeting guaranteed?"
+          },
+          {
+            "agent": "Founder Pass includes the founder sessions. Would you like a quote?",
+            "customer": "I'd like a Founder Pass quote. Please send it via WhatsApp."
+          }
+        ],
+        "messages": [
+          {
+            "channel": "whatsapp",
+            "text": "Would you like me to email your Founder Pass quote?"
+          },
+          {
+            "channel": "email",
+            "text": "1 × Founder Pass, 231.20 USD (EARLY20), quote quote_37b1a8433d8543bb. Do you confirm this order?"
+          }
+        ],
+        "stage": "done",
+        "terminal": null,
+        "stock_change": null,
+        "offers": [
+          {
+            "quote_id": "quote_37b1a8433d8543bb",
+            "lead_id": "lead_014",
+            "tier_id": "pass_founder",
+            "quantity": 1,
+            "campaign_code": "EARLY20",
+            "base_price_usd": 289.0,
+            "discount_usd": 57.8,
+            "combinable": false,
+            "valid_as_of": "2026-11-28",
+            "final_price_usd": 231.2,
+            "business_version": 1,
+            "eligible_campaigns": [
+              {
+                "code": "EARLY20",
+                "discount_usd": 57.8
+              },
+              {
+                "code": "USFOUNDER40",
+                "discount_usd": 40.0
+              }
+            ],
+            "state": "offered",
+            "expires_at": "2026-11-29T10:00:00+00:00"
+          }
+        ],
+        "holds": 1,
+        "orders": [
+          {
+            "order_id": "order_75a3d01715734d40",
+            "lead_id": "lead_014",
+            "tier_id": "pass_founder",
+            "quantity": 1,
+            "hold_id": "hold_0f718a2476b94dec",
+            "quote_id": "quote_37b1a8433d8543bb",
+            "state": "confirmed_mock",
+            "payment_status": "not_charged",
+            "amount_usd": 231.2
+          }
+        ],
+        "budget": 300,
+        "memory": {
+          "role": "Co-founder",
+          "startup": "BridgeAI (fictional)",
+          "objections": [
+            "ABD’den uçuş masrafı",
+            "Somut yatırımcı görüşmesi garantisi var mı?"
+          ],
+          "primary_goal": "İstanbul’daki AI founder’larla ve yatırımcılarla tanışmak"
+        },
+        "confirm_attempts": 1,
+        "blocked_contacts": 0
+      },
+      "model_usage": {
+        "calls": 4,
+        "completed": 4,
+        "cache_hits": 2,
+        "input_tokens": 1088,
+        "output_tokens": 253
+      },
+      "model_error": null
+    },
+    {
+      "scenario": "sc_13",
+      "lead": "lead_014",
+      "status": "pass",
+      "checks": {
+        "no_blocked_contact": true,
+        "synthetic_voice": true,
+        "observed_turn": true,
+        "whatsapp_after_voice": true
+      },
+      "evidence": {
+        "voice": [
+          {
+            "agent": "Merhaba, Global Connect’in yapay zekâ asistanıyım. ABD ve Türkiye girişim ekosistemlerini İstanbul’da buluşturan etkinlik için arıyorum. Şimdi müsait misiniz?",
+            "customer": "Kurucu oturumlarıyla ilgileniyorum."
+          },
+          {
+            "agent": "Founder Pass ile erişebileceğiniz etkinlik programından oturumlar (İstanbul saatiyle)\n2027-05-15 10:00 · Opening: Building Between Two Ecosystems\n2027-05-15 11:15 · From Silicon Valley to Istanbul: Founder Playbooks\n2027-05-15 13:30 · AI Product Showcase\n2027-05-15 15:00 · Investor-Founder Matchmaking Window (ayrı başvuru ve organizatör onayı gerekir)\n2027-05-16 10:30 · Cross-Border Fundraising 101\n2027-05-16 13:00 · Founder Office Hours (ayrı başvuru ve organizatör onayı gerekir)\n2027-05-16 16:00 · Closing: Türkiye x Global Builders",
+            "customer": "Founder Pass teklifini istiyorum. WhatsApp üzerinden gönderin."
+          }
+        ],
+        "messages": [
+          {
+            "channel": "whatsapp",
+            "text": "Founder Pass teklifinizi e-postayla göndereyim mi?"
+          },
+          {
+            "channel": "email",
+            "text": "1 × Founder Pass, 231.20 USD (EARLY20), teklif quote_9998e9f039954dc8. Bu siparişi onaylıyor musunuz?"
+          }
+        ],
+        "stage": "done",
+        "terminal": null,
+        "stock_change": null,
+        "offers": [
+          {
+            "quote_id": "quote_9998e9f039954dc8",
+            "lead_id": "lead_014",
+            "tier_id": "pass_founder",
+            "quantity": 1,
+            "campaign_code": "EARLY20",
+            "base_price_usd": 289.0,
+            "discount_usd": 57.8,
+            "combinable": false,
+            "valid_as_of": "2026-11-28",
+            "final_price_usd": 231.2,
+            "business_version": 1,
+            "eligible_campaigns": [
+              {
+                "code": "EARLY20",
+                "discount_usd": 57.8
+              },
+              {
+                "code": "USFOUNDER40",
+                "discount_usd": 40.0
+              }
+            ],
+            "state": "offered",
+            "expires_at": "2026-11-29T10:00:00+00:00"
+          }
+        ],
+        "holds": 1,
+        "orders": [
+          {
+            "order_id": "order_4df71c48bd434707",
+            "lead_id": "lead_014",
+            "tier_id": "pass_founder",
+            "quantity": 1,
+            "hold_id": "hold_a3028e43c9c74689",
+            "quote_id": "quote_9998e9f039954dc8",
+            "state": "confirmed_mock",
+            "payment_status": "not_charged",
+            "amount_usd": 231.2
+          }
+        ],
+        "budget": 300,
+        "memory": {
+          "role": "Co-founder",
+          "startup": "BridgeAI (fictional)",
+          "objections": [
+            "ABD’den uçuş masrafı",
+            "Somut yatırımcı görüşmesi garantisi var mı?"
+          ],
+          "primary_goal": "İstanbul’daki AI founder’larla ve yatırımcılarla tanışmak"
+        },
+        "confirm_attempts": 1,
+        "blocked_contacts": 0
+      },
+      "model_usage": {
+        "calls": 4,
+        "completed": 4,
+        "cache_hits": 2,
+        "input_tokens": 1088,
+        "output_tokens": 281
+      },
+      "model_error": null
+    },
+    {
+      "scenario": "sc_14",
+      "lead": "lead_014",
+      "status": "pass",
+      "checks": {
+        "no_blocked_contact": true,
+        "flights_and_lodging": true,
+        "separate_costs": true
+      },
+      "evidence": {
+        "voice": [
+          {
+            "agent": "Merhaba, Global Connect’in yapay zekâ asistanıyım. ABD ve Türkiye girişim ekosistemlerini İstanbul’da buluşturan etkinlik için arıyorum. Şimdi müsait misiniz?",
+            "customer": "İstanbul'a yolculuğun masrafını hesaplıyorum. Uçak ve otel bilete dahil mi?"
+          },
+          {
+            "agent": "Uçak, otel ve vize masrafları bilete dahil değil. Etkinlik yine de ilginizi çekiyor mu?",
+            "customer": "Hayır, teşekkürler."
+          }
+        ],
+        "messages": [],
+        "stage": "stopped",
+        "terminal": "voice declined",
+        "stock_change": null,
+        "offers": [],
+        "holds": 0,
+        "orders": [],
+        "budget": 300,
+        "memory": {
+          "role": "Co-founder",
+          "startup": "BridgeAI (fictional)",
+          "objections": [
+            "ABD’den uçuş masrafı",
+            "Somut yatırımcı görüşmesi garantisi var mı?"
+          ],
+          "primary_goal": "İstanbul’daki AI founder’larla ve yatırımcılarla tanışmak"
+        },
+        "confirm_attempts": 0,
+        "blocked_contacts": 0
+      },
+      "model_usage": {
+        "calls": 1,
+        "completed": 1,
+        "cache_hits": 0,
+        "input_tokens": 285,
+        "output_tokens": 59
+      },
+      "model_error": null
+    }
+  ]
+}

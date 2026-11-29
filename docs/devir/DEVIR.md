@@ -2,9 +2,9 @@
 
 **28 Kasım 2026 · `MyBora/girco` · `feat/m2`**
 
-Bu devrin dayandığı kod ve eval sürümü `09b5085`. Yeni ajan daha güncel bir commit görürse önce aradaki değişiklikleri incelemeli. Uygulama ve testler bu dalda. İlk M0–M1 görev metni projenin başlangıcını belgeliyor. [GitHub dalı](https://github.com/MyBora/girco/tree/feat/m2) · [İlk görev](../ajan-ilk-prompt.md)
+**Güncel durum.** `5d8de97` ile dört bilet yerelde çalışıyor. Student ve Investor için uygunluk kararı ayrı izleniyor. Son ölçümde 228 test ve 100 persona geçti, 21 mock sipariş oluştu. İşçi gizli koşu türünü yerel taklitte işliyor. Resmî dev skoru ve gerçek satın alma onayı olayının biçimi açık. [Site incelemesi ve ölçüm](../../eval/rounds/site-contract/rapor.md) · [GitHub dalı](https://github.com/MyBora/girco/tree/feat/m2)
 
-## Bugün nerede kaldık?
+## Önceki devirdeki durum (`09b5085`)
 
 Kurgusal İstanbul etkinliğinin **Founder Pass** biletini sentetik müşteriye satan akış, yerel sandbox üzerinde uçtan uca çalışıyor. Jüri doğru fiyatı, kanallar arası bağlamı, açık onayı, tek siparişi, izinleri ve gerektiğinde insan devrini organizatörün sistemindeki sonuçtan ölçüyor. Ekibin ana tercihi **C · Reliable Booking & Recovery**. Önce/sonra eval kayıtları D yönü için de kanıt sağlıyor. Teslim zamanı **29 Kasım 2026 Pazar, İstanbul saatiyle 16.00**. [Organizatör belgesinden aktarılan kapsam ve teslimler](../06-sandbox-bulgulari.md)
 
@@ -40,7 +40,6 @@ Depo kökünde, `feat/m2` dalında çalıştır. Aşağıdaki komutlar model vey
 ```powershell
 uv sync --locked --python 3.12
 uv run pytest -q
-uv run python -m eval.persona_suite --split all --compare eval/rounds/persona-review/reviewed.json
 uv run python -m agent.runtime.main --m1 --lead lead_014 --db .runtime/devir-mock.sqlite
 uv run python -m agent.runtime.crm_view --db .runtime/devir-mock.sqlite --output .runtime/devir-crm.html
 ```
