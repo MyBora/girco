@@ -25,7 +25,8 @@ class Worker:
 
     def priority(self, lead, state, new_event):
         stage = state.get("stage", "start")
-        if stage in {"done", "stopped"}:
+        buyer_reply = stage == "stopped" and new_event and state.get("terminal") == "no unconditional approval"
+        if stage == "done" or stage == "stopped" and not buyer_reply:
             return None
         # A lost confirm receipt or post-order CRM write still needs reconciliation.
         if stage in {"confirm", "reconcile_order", "crm", "end_voice", "program_delivery"}:

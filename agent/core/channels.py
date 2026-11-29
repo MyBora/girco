@@ -35,6 +35,8 @@ def journey_message(act, state, quote=None, *, agenda=(), business_version=None)
     if act == "written_intro":
         catalog = templates("en" if language.startswith("en") else "tr")
         return catalog["written_intro"] + " " + catalog["written_question"][state["tier"]]
+    if act == "quote_invite":
+        return templates("en" if language.startswith("en") else "tr")["quote_after_travel"].format(ticket=TICKET_NAMES[state["tier"]])
     if act == "fit" and state.get("travel_offer_turn") and state["travel_offer_turn"] == state["turns"] + 1:
         return templates("en" if language.startswith("en") else "tr")["quote_after_travel"].format(
             ticket=TICKET_NAMES[state["tier"]])

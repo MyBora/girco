@@ -39,7 +39,7 @@ class Store:
             CREATE INDEX IF NOT EXISTS travel_cohort ON travel_trials(run,tier,language,turn_no);
         """)
         # Reapply expanded opt-out recognition to saved evidence. Existing blocks are additive.
-        if self.db.execute("PRAGMA user_version").fetchone()[0] < 4:
+        if self.db.execute("PRAGMA user_version").fetchone()[0] < 5:
             with self.db:
                 for run, lid, raw in self.db.execute("SELECT run,lead,data FROM events WHERE kind='message.received'"):
                     self._suppress(run, lid, suppressions([message_event(json.loads(raw))]))
@@ -51,7 +51,7 @@ class Store:
                         scope = opt_out(turn.get("text", ""), "voice")
                         if scope:
                             self._suppress(run, lid, [scope])
-                self.db.execute("PRAGMA user_version=4")
+                self.db.execute("PRAGMA user_version=5")
 
     def state(self, run, lead):
         row = self.db.execute("SELECT data FROM leads_local WHERE run=? AND lead=?", (run, lead)).fetchone()

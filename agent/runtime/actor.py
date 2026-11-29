@@ -7,18 +7,21 @@ from decimal import Decimal
 from pydantic import ValidationError
 
 from agent.adapters.sandbox import SandboxError
-from agent.core.acceptance import (SHORT_YES, asks_about_coverage, asks_for_email, asks_for_time, asks_for_whatsapp, content_language, explicit_quote_request, explicit_yes, normalize,
-                                   offers_program, only_wants_information, opt_out, permanent_language, program_request, quote_withheld, whatsapp_only)
+from agent.core.acceptance import (SHORT_YES, accepts_quote_invitation, asks_about_coverage, asks_for_email, asks_for_time,
+                                   asks_for_whatsapp, content_language, explicit_quote_request, explicit_yes, normalize,
+                                   offers_program, only_wants_information, opt_out, permanent_language, program_request,
+                                   quote_withheld, requires_guarantee, resolution_candidate, whatsapp_only)
 from agent.core.channels import closing_prompt, journey_message, offer_channel
 from agent.core.compliance import (Blocked, Context, EligibilityChanged, OverBudget, SupersededAnswer,
                                    TicketPreferenceChanged, budget_limit, can_start_journey, channel_allowed, check_budget, eligibility_state,
                                    path_id, require)
 from agent.core.crm import handoff_reason
 from agent.core.idempotency import key
-from agent.core.models import Lead, OrderReceipt, Quote, TicketHold
+from agent.core.models import Lead, OrderReceipt, Quote, TicketHold, matching_order
 from agent.core.offers import (REVIEW_TIERS, TICKET_NAMES, better_quoted_campaign, campaign_for_founder,
                                mentions_other_pass, requested_quantity, serves, stated_budget)
-from agent.runtime.event_loop import collect, current_customer_answer, customer_inbound, outbound_id, reply_on_other_channel
+from agent.runtime.event_loop import (collect, current_customer_answer, customer_inbound, outbound_id,
+                                     recent_customer_reply, reply_on_other_channel)
 from agent.runtime.crm import publish
 from agent.runtime import learning
 
@@ -128,8 +131,11 @@ class Journey:
         summary = f"HUMAN_HANDOFF: {reason}. Kaynak {source}."
         if reason != "Ödeme sorusunu ekip değerlendirsin":
             summary += f" Müşteri: {text[:800]}"
-        if quantity := requested_quantity(text) or self.s.get("quantity"):
-            summary += f" Adet: {quantity}." if 1 <= quantity <= 10 else ""
+        quantity = requested_quantity(text)
+        if quantity is None:
+            quantity = self.s.get("quantity")
+        if quantity is not None and 1 <= quantity <= 10:
+            summary += f" Adet: {quantity}."
         if channel in {"email", "whatsapp"} and channel_allowed(self.ctx, channel):
             summary += f" İzinli yanıt kanalı: {channel}."
         record = self.record("handoff-" + source, "follow_up_task", summary,
@@ -581,7 +587,18 @@ class Journey:
             intent += "-" + s["reply_to"]
         elif body.get("in_reply_to") and (replying_to_fact or cross_channel):
             intent += "-" + body["in_reply_to"]
-        result = await self.write("message", body, intent)
+        try:
+            result = await self.write("message", body, intent)
+        except SandboxError as err:
+            if (err.code != "MESSAGE_RECEIPT_UNKNOWN" or act != "quote_invite"
+                    and not (act == "offer" and s.get("invited_request") == body.get("in_reply_to") and s.get("invited_request"))):
+                raise
+            source = body["in_reply_to"]
+            sequence = next((e.get("sequence") for e in self.history() if customer_inbound(e).get("message_id") == source), None)
+            result = await self.recover_reply_receipt(channel, source, body["text"], body["thread_id"], sequence)
+            if not result:
+                raise
+            self.api.store.finish(key(self.api.run, self.lead_id, "message", intent), result)
         require(result.get("lead_id") == self.lead_id and result.get("channel") == channel
                 and ("thread_id" not in body or result.get("thread_id") == body["thread_id"]), "Unexpected message receipt")
         path_id(result["message_id"])
@@ -615,11 +632,15 @@ class Journey:
             return
         event, msg = reply
         source, text = path_id(msg["message_id"]), msg["text"]
-        if s.get("intro_seen") == source or not current_customer_answer(self.history(), source, s["intro_message"]):
+        history = self.history()
+        invited_price = bool(s.get("quote_invitation") and accepts_quote_invitation(text))
+        if ((s.get("intro_reviewed") == source and not invited_price)
+                or not current_customer_answer(history, source, s["intro_message"])):
             return
         if self.waits_for_decision(msg):
             return
-        obs = await self.perception.observe(text, channel, s["language"], "fit")
+        after_fact = s.get("intro_fact") and not s.get("quote_invitation")
+        obs = await self.perception.observe(text, channel, s["language"], "information" if after_fact else "fit")
         if obs.language != "mixed":
             s["language"] = obs.language
         route = obs.channel if obs.channel in {"whatsapp", "email"} else channel
@@ -629,20 +650,36 @@ class Journey:
             self.request_program(msg, channel, route)
         elif quote_withheld(text):
             self.save("stopped", terminal="quote withheld")
-        elif explicit_quote_request(text) or (normalize(text) in SHORT_YES and not s.get("intro_fact")):
+        elif requested_quantity(text) == 0 and obs.intent == "offer_requested":
+            self.handoff("Grup bilet adedini ekip ile netleştir", text, source, route)
+        elif explicit_quote_request(text) or (accepts_quote_invitation(text) and not after_fact):
             quantity = requested_quantity(text)
             if quantity is not None and not 1 <= quantity <= 10:
                 self.handoff("Grup bilet adedini ekip ile netleştir", text, source, channel)
                 return
+            if s["touches"] >= 3 and (not s.get("quote_invitation") or channel != route):
+                self.handoff("İstenen fiyatı izinli kanaldan ekip iletsin", text, source, route)
+                return
             self.save("quote", interest=True, open_issue=False, facts_only=False, quantity=quantity or 1, quantity_text=text,
+                      invited_request=source if s.get("quote_invitation") else None,
                       offer_channel=route, closing_channel=route, reply_to=source, reply_channel=channel)
         elif obs.intent in {"matching", "travel"} and asks_about_coverage(text, obs.intent) and not s.get("intro_fact"):
             fact = dict(topic=obs.intent, text=text, parent=s["intro_message"], target=route,
                         language=s["language"], sequence=event.get("sequence") or 0)
             self.save("answer_fact", pending_fact=fact, facts_only=True, intro_fact=True,
                       reply_to=source, reply_channel=channel)
+        elif (after_fact and obs.intent == "resolved" and resolution_candidate(text) and s["touches"] < 3
+              and not s.get("resolved_source") and s["tier"] not in REVIEW_TIERS):
+            original = next((m.get("text") for e in history if (m := customer_inbound(e))
+                             and m.get("message_id") == s.get("reply_to")), None)
+            if (original and not only_wants_information(original) and not quote_withheld(original)
+                    and recent_customer_reply(history, source, self.ctx.now)):
+                self.save("invite_after_answer", interest=False, open_issue=False, resolved_source=source,
+                          reply_to=source, reply_channel=channel)
+                return
+            self.save("intro_wait", intro_reviewed=source)
         else:
-            self.save("intro_wait", intro_seen=source)
+            self.save("intro_wait", intro_reviewed=source)
 
     def revise_quantity(self, msg, channel, requested_channel):
         quantity = requested_quantity(msg["text"])
@@ -700,14 +737,12 @@ class Journey:
         self.save("accept", asked_quote=self.ctx.quote.quote_id, reconfirmed=act == "clarify",
                   **{key: {**prompt, "channel": channel, "quote_id": self.ctx.quote.quote_id}})
 
-    async def recover_fact_receipt(self, fact, channel, source):
-        if channel != fact["parent"]["channel"]:
-            return None  # Cross-channel sends have no in_reply_to for exact reconciliation.
-        expected = journey_message(fact["topic"], self.s, self.ctx.quote, business_version=self.ctx.version)
-        thread = fact["parent"]["thread_id"]
+    async def recover_reply_receipt(self, channel, source, expected, thread, sequence):
+        if type(sequence) is not int:
+            return None
         queued = {outbound_id(e) for e in self.history() if e.get("event_type") == "message.queued"
                   and e.get("channel") == channel and e.get("thread_id") == thread
-                  and type(e.get("sequence")) is int and e["sequence"] > fact["sequence"]}
+                  and type(e.get("sequence")) is int and e["sequence"] > sequence}
         messages = []
         for mid in queued:
             try:
@@ -719,7 +754,7 @@ class Journey:
                    and m.get("lead_id") == self.lead_id and m.get("channel") == channel and m.get("thread_id") == thread
                    and m.get("direction", "outbound") == "outbound" and m.get("message_id") in queued]
         if len(matches) == 1:
-            return {k: matches[0][k] for k in ("message_id", "thread_id", "channel")}
+            return {k: matches[0][k] for k in ("message_id", "thread_id", "channel", "lead_id")}
 
     async def answer_quote_question(self):
         s = self.s
@@ -738,7 +773,10 @@ class Journey:
                 raise
             # New input arrived after a dispatch with no local receipt. Recover the
             # outbound by its exact parent and content without sending another message.
-            receipt = await self.recover_fact_receipt(fact, channel, source)
+            receipt = None
+            if channel == fact["parent"]["channel"]:
+                expected = journey_message(fact["topic"], s, self.ctx.quote, business_version=self.ctx.version)
+                receipt = await self.recover_reply_receipt(channel, source, expected, fact["parent"]["thread_id"], fact["sequence"])
             if not receipt:
                 if channel_allowed(self.ctx, channel) and not s.get("terminal"):
                     self.handoff("Bilgi yanıtının gönderim kaydını ekip doğrulasın", fact["text"], source, channel)
@@ -958,6 +996,10 @@ class Journey:
                     self.handoff("Takip sınırına ulaşıldı. Satın alma talebini ekip netleştirsin",
                                  msg["text"], path_id(msg["message_id"]), channel)
                 return
+            if requires_guarantee(msg["text"]):
+                self.handoff("Satın alma koşulu için garanti verilemeyeceğini ekip açıklasın",
+                             msg["text"], path_id(msg["message_id"]), channel)
+                return
             if obs.intent != "accept" or not explicit_yes(msg["text"]):
                 if s.get("reconfirmed") or s["touches"] >= 3 or obs.intent == "decline" or s.get("terminal"):
                     self.save("stopped", terminal="no unconditional approval")
@@ -970,9 +1012,7 @@ class Journey:
 
     async def recover_order(self):
         rows = await pages(self.api, "orders", lead_id=self.lead_id)
-        matches = {r.get("order_id"): r for r in rows if r.get("lead_id") == self.lead_id
-                   and r.get("quote_id") == self.ctx.quote.quote_id and r.get("hold_id") == self.s["hold_id"]}
-        return next(iter(matches.values())) if len(matches) == 1 else None
+        return matching_order(rows, self.lead_id, self.ctx.quote.quote_id, self.s["hold_id"])
 
     async def budget_alternative(self):
         s = self.s
@@ -1039,12 +1079,13 @@ class Journey:
             aid = None
             rejected = s.get("rejected_approval_id")
             for e in self.history():
-                if e["event_type"].startswith(("eligibility.", "matchmaking.")):
+                if e["event_type"] != "customer.approval_recorded":
                     continue
                 detail = e.get("payload") or e
                 if (detail.get("quote_id") == qid and detail.get("lead_id", self.lead_id) == self.lead_id
                         and e.get("quote_id", qid) == qid and detail.get("kind") not in {"eligibility", "matchmaking"}
-                        and detail.get("approval_id")
+                        and detail.get("approval_id") and detail.get("message_id", s["evidence"]) == s["evidence"]
+                        and type(e.get("sequence")) is int and e["sequence"] >= s["accept_seq"]
                         and (detail["approval_id"] != rejected or detail.get("message_id") == s["evidence"])):
                     aid = detail["approval_id"]
             if not aid and not self.ctx.dev_helper:
@@ -1178,8 +1219,39 @@ class Journey:
             await publish(self.api, self.ctx, self.lead_id)
             return self.s
 
+    async def resume_buyer_confirmation(self):
+        """A stopped follow-up can still receive a new, explicit reply to its valid priced offer."""
+        s, quote = self.s, self.ctx.quote
+        if (s.get("terminal") != "no unconditional approval" or not quote or s.get("handoff")
+                or s.get("hold_id") or s.get("order_id") or s.get("facts_only")
+                or s.get("asked_quote") != quote.quote_id):
+            return
+        await self.refresh()
+        prompt = closing_prompt(s)
+        if (s.get("terminal") != "no unconditional approval" or self.ctx.lead.deal_stage in {"booked", "not_interested"}
+                or self.api.store.booking_observed(self.api.run, self.lead_id)
+                or not channel_allowed(self.ctx, prompt.get("channel", "email"))
+                or prompt.get("quote_id") != quote.quote_id or not quote.valid(self.ctx.now, self.ctx.version)):
+            return
+        history = self.history()
+        for event in reversed(history):
+            if event.get("event_type") != "message.received":
+                continue
+            msg = customer_inbound(event)
+            source, text = msg.get("message_id"), msg.get("text", "")
+            if (not explicit_yes(text) or normalize(text) in SHORT_YES or not current_customer_answer(history, source, prompt)
+                    or not recent_customer_reply(history, source, self.ctx.now)):
+                return
+            obs = await self.perception.observe(text, event["channel"], s["language"], "confirm_order")
+            if obs.intent == "accept" and obs.suppression == "none":
+                self.save("approval", terminal=None, accept_quote=quote.quote_id, answer=text, accepted_label=True,
+                          accept_seq=event.get("sequence", 0), evidence=source)
+            return
+
     async def _advance(self):
         s = self.s
+        if s["stage"] == "stopped" and s.get("terminal") == "no unconditional approval":
+            await self.resume_buyer_confirmation()
         if s["stage"] in {"done", "stopped"}:
             return s
         if s["stage"] == "start" and (self.api.store.booking_observed(self.api.run, self.lead_id)
@@ -1198,6 +1270,9 @@ class Journey:
         try:
             if s["stage"] in {"written_intro", "intro_wait"}:
                 await self.written_intro()
+            if s["stage"] == "invite_after_answer":
+                invitation = await self.send(s["intro_channel"], "quote_invite")
+                self.save("intro_wait", quote_invitation=invitation, intro_message=invitation)
             if s["stage"] in {"quote", "eligibility_wait"}:
                 await self.quote()
             if s["stage"] in {"budget_option", "budget_choice"}:
@@ -1218,7 +1293,9 @@ class Journey:
                 await self.checkout()
         except (Blocked, SandboxError) as exc:
             code = getattr(exc, "code", "")
-            if (s["stage"] in {"approval", "hold", "confirm"}
+            if code == "MESSAGE_RECEIPT_UNKNOWN":
+                self.handoff("Yanıtın gönderim kaydını ekip doğrulasın", "", s["reply_to"], s.get("reply_channel"))
+            elif (s["stage"] in {"approval", "hold", "confirm"}
                     and (code in {"OPTED_OUT", "CHANNEL_CONSENT_REQUIRED"} or isinstance(exc, Blocked)
                          and str(exc) in {"Consent withdrawn during checkout", "All contact suppressed", "Channel suppressed"})):
                 self.save(s["stage"], terminal="consent withdrawn")

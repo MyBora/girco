@@ -65,3 +65,12 @@ class TicketHold(BaseModel):
     quantity: int = Field(strict=True, ge=1)
     state: Literal["active"]
     expires_at: AwareDatetime
+
+
+def matching_order(rows, lead_id, quote_id, hold_id):
+    """Recover a lost confirmation only when exactly one identified receipt matches the intent."""
+    matches = [row for row in rows if row.get("lead_id") == lead_id and row.get("quote_id") == quote_id
+               and row.get("hold_id") == hold_id]
+    if matches and matches[0].get("order_id") and all(row == matches[0] for row in matches):
+        return matches[0]
+    return None

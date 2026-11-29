@@ -43,7 +43,7 @@ async def test_investor_uses_profile_review_and_separate_order_approval(decision
         email, = [m for m in world.data["messages"].values() if m["channel"] == "email"]
         assert "Investor Pass" in email["text"] and quote["quote_id"] in email["text"]
         world.event("message.received", lead, channel="email", thread_id=email["thread_id"],
-                    message=dict(message_id="buy", text="I confirm this order", in_reply_to=email["message_id"],
+                    message=dict(message_id="buy", text="I confirm this order", direction="inbound", in_reply_to=email["message_id"],
                                  sender="synthetic_customer_ai"))
         world.lose_confirm = True
         await worker.sweep()
@@ -145,13 +145,13 @@ async def test_eligibility_customer_answer_and_order_receipt_are_separate():
         assert "Student Pass" in email["text"] and quote["quote_id"] in email["text"]
         assert not world.data["holds"] and not world.data["orders"]
         world.event("message.received", LEAD, channel="email", thread_id=email["thread_id"],
-                    message=dict(message_id="customer_yes", text="Evet, siparişi onaylıyorum.",
+                    message=dict(message_id="customer_yes", text="Evet, siparişi onaylıyorum.", direction="inbound",
                                  in_reply_to=email["message_id"], sender="synthetic_customer_ai"))
         world.event("eligibility.approved", LEAD, quote_id=quote["quote_id"], approval_id="eligibility_only")
         await worker.sweep()
         assert not world.data["holds"] and not world.data["orders"]
         world.data["approvals"]["purchase"] = {"quote_id": quote["quote_id"], "lead_id": LEAD}
-        world.event("fixture.purchase_approval", LEAD, quote_id=quote["quote_id"], approval_id="purchase")
+        world.event("customer.approval_recorded", LEAD, quote_id=quote["quote_id"], approval_id="purchase")
         world.event("lead.updated", LEAD)
         world.lose_confirm = True
         await worker.sweep()
@@ -178,7 +178,7 @@ async def test_student_purchase_approval_cannot_outlive_quote_or_customer_answer
         assert old["stage"] == "approval" and old["evidence"]
         qid = old["asked_quote"]
         world.data["approvals"]["purchase"] = {"quote_id": qid, "lead_id": LEAD}
-        world.event("fixture.purchase_approval", LEAD, quote_id=qid, approval_id="purchase")
+        world.event("customer.approval_recorded", LEAD, quote_id=qid, approval_id="purchase")
         if change == "price":
             world.data["version"] += 1
             next(t for t in world.seed["tiers"] if t["id"] == TIER)["price_usd"] = 82

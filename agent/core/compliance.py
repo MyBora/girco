@@ -96,7 +96,7 @@ def authorize_evaluation(kind, scenario):
     require(kind == "dev" and (scenario is None or scenario in OPEN_SCENARIOS), "Invalid dev evaluation")
 
 
-def authorize(action, body, ctx, *, replay_confirm=False):
+def authorize(action, body, ctx, *, replay_confirm=False, requested_price_reply=False):
     s = ctx.state
     lead = ctx.lead
     require(ctx.run_kind == ctx.expected_kind and ctx.run_kind in {"dev", "hidden"}, "Active run changed")
@@ -141,7 +141,9 @@ def authorize(action, body, ctx, *, replay_confirm=False):
     if channel is not None:
         require(channel_allowed(ctx, channel), "Channel suppressed")
     if action == "message":
-        require(channel in {"whatsapp", "email"} and s["touches"] < 3, "Follow-up limit or channel")
+        requested_fourth = (requested_price_reply and s.get("act") == "offer" and s["touches"] == 3
+                            and body.get("in_reply_to") and not s.get("asked_quote"))
+        require(channel in {"whatsapp", "email"} and (s["touches"] < 3 or requested_fourth), "Follow-up limit or channel")
         require(isinstance(body.get("text"), str) and 0 < len(body["text"]) <= 4000, "Invalid message length")
         require(body.get("thread_id") == s.get("threads", {}).get(channel), "Unverified conversation thread")
         if "in_reply_to" in body:
@@ -155,10 +157,15 @@ def authorize(action, body, ctx, *, replay_confirm=False):
     if action in {"turn", "message"}:
         act = s.get("act")
         if act == "written_intro":
-            require(action == "message" and s["stage"] == "written_intro" and ctx.run_kind == "dev"
-                    and s.get("open_scenario") in OPEN_SCENARIOS and s.get("voice_failure") == "PERSONA_NOT_FOUND"
+            require(action == "message" and s["stage"] == "written_intro" and s.get("voice_failure") == "PERSONA_NOT_FOUND"
+                    and ctx.run_kind == "dev" and s.get("open_scenario")
                     and not s.get("session_id") and not s.get("dnc") and s["touches"] == 0
                     and channel == s.get("intro_channel"), "Unexpected written first contact")
+        elif act == "quote_invite":
+            require(action == "message" and s["stage"] == "invite_after_answer" and s.get("intro_fact")
+                    and not s.get("quote_invitation") and not ctx.quote and not s.get("open_issue")
+                    and channel == s.get("intro_channel") and body.get("in_reply_to") == s.get("resolved_source")
+                    and s.get("resolved_source"), "Unexpected invitation after factual answer")
         elif act in {"student_requested", "student_documents", "student_rejected", "investor_requested", "investor_rejected",
                    "student_requested_here", "student_documents_here", "investor_requested_here"}:
             allowed = {"rejected"} if act.endswith("_rejected") else {"requested", "approved"}

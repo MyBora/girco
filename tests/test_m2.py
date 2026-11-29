@@ -49,17 +49,18 @@ async def test_hidden_worker_waits_for_matching_server_approval_and_recovers_one
         lead = worker.only_lead
         assert (await worker.sweep())["stages"] == {"approval": 1}
         quote = worker.api.store.state(worker.api.run, lead)["asked_quote"]
-        # These fixture events exercise the consumer. The organizer's event name is unverified.
-        world.event("fixture.approval", lead, quote_id="different_quote", approval_id="wrong")
-        world.event("fixture.approval", "other_lead", quote_id=quote, approval_id="wrong_lead")
-        world.event("fixture.approval", lead, payload={"quote_id": quote, "lead_id": "other_lead",
+        world.event("fixture.unrecognized", lead, quote_id=quote, approval_id="unknown")
+        world.event("customer.approval_recorded", lead, quote_id=quote, approval_id="wrong_message", message_id="unrelated")
+        world.event("customer.approval_recorded", lead, quote_id="different_quote", approval_id="wrong")
+        world.event("customer.approval_recorded", "other_lead", quote_id=quote, approval_id="wrong_lead")
+        world.event("customer.approval_recorded", lead, payload={"quote_id": quote, "lead_id": "other_lead",
                                                       "approval_id": "conflicting_lead"})
         world.data["now"] = (world.now + timedelta(minutes=2)).isoformat()
         assert (await worker.sweep())["stages"] == {"approval": 1}
         assert not world.data["holds"] and not world.data["orders"]
 
         world.data["approvals"]["recorded"] = {"lead_id": lead, "quote_id": quote}
-        world.event("fixture.approval", lead, payload={"quote_id": quote, "approval_id": "recorded"})
+        world.event("customer.approval_recorded", lead, payload={"quote_id": quote, "approval_id": "recorded"})
         world.data["now"] = (world.now + timedelta(minutes=2)).isoformat()
         world.lose_confirm = True
         assert (await worker.sweep())["stages"] == {"done": 1}
@@ -190,7 +191,7 @@ async def test_late_inbound_wakes_waiter_after_restart(tmp_path):
         assert not any(route.startswith("leads/") or method != "GET" for method, route, _, _ in w.calls)
         email = next(m for m in w.data["messages"].values() if m["channel"] == "email")
         w.event("message.received", "lead_014", channel="email", thread_id=email["thread_id"],
-                message=dict(message_id="late_reply", text="I confirm this order", direction="inbound",
+                message=dict(message_id="late_reply", text="I confirm this order", direction="inbound", sender="synthetic_customer_ai",
                              in_reply_to=email["message_id"]))
         w.persist()
     async with setup(path) as (w, worker):

@@ -16,7 +16,68 @@ SHORT_YES = {"evet", "yes", "tamam", "olur", "ok", "okay", "sure"}
 
 
 def explicit_yes(text):
-    return normalize(text) in ACCEPT
+    answer = normalize(text).replace("’", "'")
+    if answer in ACCEPT:
+        return True
+    # Whitelist the entire answer: optional price acknowledgement, a first-person
+    # purchase decision, and an optional instruction to proceed. No trailing conditions.
+    separator = r"[,.! ]+"
+    tr = (rf"(?:(?:bu |toplam )?fiyat (?:bana |benim için )?uygun{separator})?"
+          rf"(?:evet{separator})?(?:almak istiyorum|satın almak istiyorum|(?:bu )?bileti alıyorum|"
+          rf"siparişi onaylıyorum)(?:{separator}(?:devam edelim|işleme devam edin))?")
+    en = (rf"(?:(?:that|the|this) price (?:works for me|is fine){separator})?(?:yes{separator})?"
+          rf"(?:i (?:want to buy (?:it|the ticket)|confirm (?:the|this) order)|i'll take (?:it|the ticket))"
+          rf"(?:{separator}(?:please proceed|go ahead))?")
+    return bool(re.fullmatch(tr, answer) or re.fullmatch(en, answer))
+
+
+def accepts_quote_invitation(text):
+    """Assent to receiving a price, only in reply to a question offering a quote."""
+    reply = normalize(text).replace("’", "'")
+    if reply in SHORT_YES | {
+        "yes please", "yes, please", "sure, please do", "yes, send it", "please do",
+        "evet lütfen", "evet, lütfen", "olur, gönderin", "evet, gönderebilirsiniz",
+    }:
+        return True
+    reply = reply.rstrip("?").rstrip()
+    # A price can be requested as input to a decision the buyer has yet to make.
+    price_tr = r"(?:güncel |toplam )?(?:teklifi(?:nizi)?|fiyatı(?:nı)?|tutarı)(?: ve (?:fiyatı|teklifi|toplamı))?"
+    send_tr = r"(?:yaz|paylaş|gönder|ilet)"
+    price_en = r"(?:the |your |a )?(?:total |current )?(?:price|quote|total|cost)"
+    return bool(re.fullmatch(rf"(?:lütfen )?{price_tr} (?:buraya |burada |benimle )?{send_tr}"
+                             r"(?:ın|in|ın lütfen|in lütfen|ır mısınız|ir misiniz|abilir misiniz|ebilir misiniz|"
+                             r"(?:arsanız|irseniz|ırsanız|erseniz) (?:karar verebilirim|değerlendirebilirim))", reply)
+                or re.fullmatch(rf"(?:(?:please|can you|could you) )?(?:post|send|share|give|show|write) (?:me )?"
+                                rf"{price_en}(?: here| in this chat)?(?: (?:so (?:that )?i can|to help me) decide)?", reply))
+
+
+def resolution_candidate(text):
+    t = normalize(text).replace("’", "'")
+    words = t.split()
+    return (3 <= len(words) <= 40 and "?" not in t and not only_wants_information(t)
+            and not asks_for_time(t) and not quote_withheld(t)
+            and not re.fullmatch(r"(?:çok |çok çok )?teşekkür(?:ler| ederim| ederiz)(?: .?bilgi için)?|"
+                                 r"(?:thanks|thank you)(?: (?:so much|very much))?(?: for (?:the |your )?(?:information|help|answer))?", t)
+            and not re.search(r"\b(?:ama|ancak|fakat|eğer|belki|henüz|hâlâ|hala|değilim|istemiyorum|giderilmedi|rahatlatmadı|"
+                              r"but|however|if|unless|maybe|still|doesn't|didn't|not yet|not interested|not sure)\b", t))
+
+
+def reply_language(text, current):
+    """Follow explicit instructions first. Recognize clear requests without guessing from pass names."""
+    t = normalize(text)
+    choice = permanent_language(text)
+    if not choice and re.search(r"\b(?:in (?:english|turkish)|(?:english|turkish)[, ]+please|"
+                                r"(?:ingilizce|türkçe) (?:olarak |yanıt |cevap )?(?:gönder|yaz|lütfen|paylaş))", t):
+        choice = content_language(text)
+    if choice:
+        return choice
+    if re.match(r"^(?:please (?:send|share)|could (?:you|i) |can (?:you|i) |do i |are (?:flights|there) |"
+                r"would (?:you|it) |how (?:much|do|can) |is (?:the|there|it) |i(?:'d|’d| would) like )", t):
+        return "en"
+    if re.match(r"^(?:lütfen (?:gönder|paylaş)|teklif (?:istiyorum|alabilir)|"
+                r"(?:bilet|otel|uçak) (?:fiyatı|dahil|ne kadar))", t):
+        return "tr"
+    return "en" if current.startswith("en") else "tr"
 
 
 def explicit_quote_request(text):
@@ -49,6 +110,13 @@ def quote_withheld(text):
             return True
         previous_mentions_quote = mentions_quote
     return False
+
+
+def requires_guarantee(text):
+    """A demanded guarantee is a purchase condition; repeating the price cannot resolve it."""
+    t = normalize(text)
+    return ("?" not in t and bool(re.search(r"\b(?:only if|provided (?:that )?|unless)\b[^.!?]{0,90}\bguarantee\w*\b|"
+                                           r"\bgaranti (?:ederseniz|verirseniz|edilirse|şartıyla)\b", t)))
 
 
 def program_request(text):

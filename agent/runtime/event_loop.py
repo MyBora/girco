@@ -1,9 +1,12 @@
+from datetime import datetime, timedelta
+
 from agent.core.acceptance import opt_out
 
 KNOWN = {"simulation.started", "simulation.turn", "simulation.completed", "message.queued",
          "message.delivered", "message.received", "message.failed", "quote.created", "ticket_hold.created",
          "ticket_hold.expired", "order.confirmed_mock", "order.cancelled", "lead.updated", "persona.selected",
-         "eligibility.approved", "eligibility.rejected", "matchmaking.approved", "matchmaking.rejected"}
+         "eligibility.approved", "eligibility.rejected", "matchmaking.approved", "matchmaking.rejected",
+         "customer.approval_recorded"}
 
 
 async def collect(api):
@@ -31,28 +34,35 @@ def message_event(event):
     payload = event.get("payload") or {}
     if not event["event_type"].startswith("message.") or not payload:
         return event
-    fields = {k: payload[k] for k in ("message_id", "channel", "thread_id", "in_reply_to", "sender")
+    fields = {k: payload[k] for k in ("message_id", "channel", "thread_id", "in_reply_to", "sender", "direction")
               if k in payload}
-    if any(event.get(k) is not None and event[k] != value for k, value in fields.items()):
+    for key in ("sender", "direction"):
+        if key in fields and event.get(key) is not None and event[key] != fields[key]:
+            fields[key] = "conflicting"
+    if any(event.get(k) is not None and event[k] != fields[k]
+           for k in ("message_id", "channel", "thread_id", "in_reply_to") if k in fields):
         raise ValueError("Conflicting message event envelope")
     if event["event_type"] == "message.received" and not event.get("message"):
         if payload.get("message"):
             fields["message"] = payload["message"]
-        elif payload.get("direction") == "inbound" and payload.get("message_id") and isinstance(payload.get("text"), str):
+        elif payload.get("message_id") and isinstance(payload.get("text"), str):
             fields["message"] = payload
     return {**event, **fields}
 
 
 def inbound(event):
     msg = event.get("message") or event.get("payload", {}).get("message", {})
-    if event.get("event_type") == "message.received" and msg.get("direction", "inbound") == "inbound":
+    if isinstance(msg, dict) and event.get("event_type") == "message.received" and msg.get("direction", "inbound") == "inbound":
         return msg
     return {}
 
 
 def customer_inbound(event):
     msg = inbound(event)
-    if msg and all(role in (None, "synthetic_customer_ai") for role in (msg.get("sender"), event.get("sender"))):
+    roles = [s for s in (msg.get("sender"), event.get("sender")) if s is not None]
+    directions = [d for d in (msg.get("direction"), event.get("direction")) if d is not None]
+    if (msg and roles and directions and all(role == "synthetic_customer_ai" for role in roles)
+            and all(direction == "inbound" for direction in directions)):
         return msg
     return {}
 
@@ -83,9 +93,11 @@ def current_customer_answer(history, message_id, prompt=None):
     """A positive answer must still be the latest unambiguous customer input across channels."""
     if not message_id:
         return False
-    replies = [(event, msg) for event in history if (msg := customer_inbound(event))]
+    # An unverified received event can revoke confidence in older evidence, but
+    # can never establish consent. Keep it when checking ordering and duplicates.
+    replies = [(event, inbound(event)) for event in history if event.get("event_type") == "message.received"]
     selected = [(e, m) for e, m in replies if m.get("message_id") == message_id]
-    if not selected:
+    if not selected or not all(customer_inbound(e) for e, _ in selected):
         return False
     event, answer = selected[-1]
     if (any(m != answer or any(e.get(k) != event.get(k) for k in ("channel", "thread_id", "in_reply_to"))
@@ -124,6 +136,15 @@ def current_customer_answer(history, message_id, prompt=None):
     return all(m.get("message_id") == message_id or
                (type(seq) is int and type(e.get("sequence")) is int and e["sequence"] < seq)
                for e, m in replies)
+
+
+def recent_customer_reply(history, message_id, now):
+    times = [e.get("occurred_at") for e in history if customer_inbound(e).get("message_id") == message_id]
+    try:
+        return bool(times) and all(timedelta(0) <= now - datetime.fromisoformat(at) < timedelta(days=1)
+                                   for at in times)
+    except (TypeError, ValueError, OverflowError):
+        return False
 
 
 def suppressions(history):

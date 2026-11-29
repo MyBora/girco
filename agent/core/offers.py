@@ -23,6 +23,9 @@ QUANTITY = re.compile(rf"(?<![\w.])({NUMBER}(?:[ -]{NUMBER})*)\s+(?:adet\s+)?({T
 def requested_quantity(text):
     """An explicit ticket count, None for no count, or zero when staff must clarify it."""
     t = normalize(text)
+    if re.search(rf"(?<!\w)(?:{NUMBER}\s*(?:to|ila|ile|[-–—])\s*{NUMBER}|between {NUMBER} and {NUMBER})"
+                 rf"\s+(?:adet\s+)?{TICKET}\b", t):
+        return 0
     counts = set()
     for value, noun in QUANTITY.findall(t):
         # Turkish 'on' is ten. In English 'on tickets' is a prepositional phrase.

@@ -172,6 +172,7 @@ def card(lid, profile, state, blocked, label, events, trial, deadline):
              "Kayıtlı itiraz": profile.get("key_objection"), "Teklif kaydı": quote.get("quote_id"),
              "Teklif tutarı": str(quote["final_price_usd"]) + " USD" if quote else None,
              "Uygunluk başvurusu": state.get("eligibility_id"), "Onay mesajı": state.get("evidence"),
+             "Satın alma onay kaydı": state.get("approval_id"), "Rezervasyon kaydı": state.get("hold_id"),
              "Sipariş kaydı": state.get("order_id"), "Program mesajı": (state.get("program_receipt") or {}).get("message_id")}
     if budget := state.get("budget_evidence"):
         facts["Müşterinin toplam bütçesi"] = f'{budget["amount"]} USD · {budget["channel"]} · {budget["source"]}'

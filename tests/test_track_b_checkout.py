@@ -2,7 +2,7 @@ from test_m2 import elif_actor, setup
 
 
 def inbound(world, lead, channel, thread, mid, text, *, reply_to=None):
-    message = {"message_id": mid, "text": text, "sender": "synthetic_customer_ai"}
+    message = {"message_id": mid, "text": text, "sender": "synthetic_customer_ai", "direction": "inbound"}
     if reply_to:
         message["in_reply_to"] = reply_to
     return world.event("message.received", lead, channel=channel, thread_id=thread, message=message)

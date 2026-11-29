@@ -11,7 +11,7 @@ from test_m2 import elif_actor, setup
 
 def received(mid, seq, **fields):
     return {"event_id": "evt_" + mid, "event_type": "message.received", "sequence": seq,
-            "message": {"message_id": mid, "text": "Yes", "direction": "inbound", **fields}}
+            "message": {"message_id": mid, "text": "Yes", "direction": "inbound", "sender": "synthetic_customer_ai", **fields}}
 
 
 def test_distinct_replies_with_ambiguous_order_cannot_authorize():
