@@ -2,6 +2,10 @@
 
 > 05 §7.2 biçiminde, her eval turundan sonra en üste eklenir. Kural ihlali düzeltmeleri önce gelir. Yarışma kuralları asla gevşetilmez.
 
+## 29 Kasım 2026 · 12.26 TSİ, açık Lab yine 9/10
+
+Hakem mevcut dev koşusunu yeniden puanladı. `sc_07` için beklenen 1 sipariş, gerçekleşen 0. `lead_010` bu koşuda Derya Güler, yerel seed’de Onur Ateş. Kart biletli ve sunucuda bu lead için teklif, hold, sipariş veya müşteri onayı bulunmuyor. Yerel tekrar denemesi ve 682 test geçti. [Resmî skor, defterler ve iki başlangıç koşulu](../eval/rounds/sc07-official-recheck-20261129/rapor.md)
+
 ## 29 Kasım 2026 · Satın almadan önce bilgi isteyen 27 yeni persona
 
 Dört bilet türündeki 27 yeni yerel müşterinin beklenen sonucu 2/27'den 27/27'ye çıktı. Tarih, mekân veya iade koşulunu öğrendikten sonra fiyat isteyen ve açık onay veren 11 müşterinin her biri tek siparişle kapandı. Dokuz kişi kararını erteledi, altı istek ekip incelemesine gitti ve bir kişi iletişimi sonlandırdı. [Deney, sınırlar ve ölçümler](../eval/rounds/event-information-local/rapor.md)

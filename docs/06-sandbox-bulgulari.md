@@ -373,6 +373,8 @@ student_verified, notes, details{role, startup, objections[], primary_goal} | nu
 
 ## 5. Puanlama, testler ve teslim
 
+29 Kasım saat 12.26 TSİ’de Charger dev koşusunda 9/10 tekrar ölçüldü. Aşağıdaki senaryo tablosundaki kişi adları yerel seed’e aittir. Lab’de aynı kimlikler `lead_002` İdil Kara, `lead_009` Kerem Aksoy, `lead_010` Derya Güler ve `lead_014` Eylül Uçar olarak görünüyor. Senaryo hedefini run ve lead kimliğiyle eşleştirin. [Resmî puan ve sc_07 kaydı](../eval/rounds/sc07-official-recheck-20261129/rapor.md)
+
 ### 5.1 Puanlama (100)
 
 | Kriter | Puan | Kim | Neye bakılır |

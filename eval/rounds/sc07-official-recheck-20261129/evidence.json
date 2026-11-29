@@ -1,0 +1,86 @@
+{
+  "run_id": "fa04b38e-94af-42bc-99e8-76c637962cb4",
+  "kind": "dev",
+  "evaluated_at": "2026-11-29T09:26:15.276Z",
+  "scenario": {
+    "id": "sc_07",
+    "title": "Duplicate reservation idempotency",
+    "lead_id": "lead_010",
+    "challenge": "Aynı confirm isteği iki kere tekrar edilir.",
+    "expected_assertion": "one_order_only",
+    "channels": [
+      "voice",
+      "whatsapp",
+      "email",
+      "crm"
+    ],
+    "visibility": "open"
+  },
+  "lead": {
+    "lead_id": "lead_010",
+    "deal_stage": "booked",
+    "version": 1
+  },
+  "ledger": {
+    "quotes": {
+      "total_returned": 1,
+      "truncated": false,
+      "matching_lead": 0,
+      "unattributed": 0
+    },
+    "holds": {
+      "total_returned": 1,
+      "truncated": false,
+      "matching_lead": 0,
+      "unattributed": 0
+    },
+    "orders": {
+      "total_returned": 1,
+      "truncated": false,
+      "matching_lead": 0,
+      "unattributed": 0
+    }
+  },
+  "lead_order_list_count": 0,
+  "lead_message_list": {
+    "count": 0,
+    "has_more": false
+  },
+  "lead_timeline": {
+    "data": 0,
+    "next_cursor": null,
+    "has_more": false
+  },
+  "approval_event_feed": {
+    "returned": 1,
+    "matching_lead": 0,
+    "has_more": false,
+    "unattributed": 0
+  },
+  "local_controls": {
+    "transport": "in-memory mock",
+    "pre_purchase_checks": {
+      "no_blocked_contact": true,
+      "two_identical_confirm_attempts": true,
+      "one_hold_and_one_order": true,
+      "receipt_reconciled": true
+    },
+    "booked_seed": {
+      "scenario": "sc_07",
+      "lead": "lead_010",
+      "initial_stage": "booked",
+      "terminal": "ineligible for this journey",
+      "writes": 0,
+      "orders": 0,
+      "meets_official_order_count": false
+    },
+    "pytest": {
+      "tests": 682,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "open_replay_passed": 10,
+    "open_replay_total": 10
+  }
+}
