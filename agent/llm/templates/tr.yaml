@@ -54,3 +54,4 @@ travel_budget_example: "Uçak, otel ve vize masrafları bilete dahil değil. Ör
 matching_value:
   pass_founder: "Founder Pass ile kurucu oturumlarına katılabilirsiniz."
   pass_investor: "Investor Pass ile Investor Lounge’a erişebilirsiniz."
+quote_after_travel: "{ticket} için güncel toplam fiyatı kontrol edip size teklif göndereyim mi?"

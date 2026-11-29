@@ -13,6 +13,10 @@
 - Karar: korundu / geri alındı
 -->
 
+## 29 Kasım 2026 · İlgisini sürdüren müşteride kapanış
+
+Seyahat giderlerini öğrendikten sonra hâlâ ilgilendiğini söyleyen müşteriye, üçüncü sesli tur dolsa da bir kez fiyatlı teklif öneriliyor. İki dilde fiyatı gördükten sonra açıkça satın alan dört vakada doğrulanmış yerel sipariş sayısı 0’dan 4’e çıktı. Kalan on vakada sipariş oluşmadı. [Kapanış karşılaştırması](../eval/rounds/track-a-decisions-local/rapor.md)
+
 ## 29 Kasım 2026 · Yankı, açık teklif talebi ve sessiz müşteri
 
 1.000 çevrimdışı koşuda talep olmadan oluşturulan teklifler 75’ten sıfıra indi. İzinli kanalda bütçeye uygun teklif teslimi 50/60’tan 60/60’a çıktı. Sessiz müşteri için altı sanal dakikada altı bireysel okuma yerine ortak olay akışı yeterli oldu. On açık senaryonun güncel yerel ölçümü, önceki Lab ekranı ve boş kayıt kontrolü ayrı kaydedildi. [Deney tasarımı ve sonuçlar](../eval/rounds/dongu-ve-teklif-local/rapor.md)

@@ -54,3 +54,4 @@ travel_budget_example: "The ticket excludes flights, hotels and visa costs. For 
 matching_value:
   pass_founder: "The Founder Pass includes the founder sessions."
   pass_investor: "The Investor Pass includes access to the Investor Lounge."
+quote_after_travel: "Shall I check the current total for {ticket} and send you a quote?"

@@ -338,27 +338,34 @@ class Journey:
             if s.get("act") == "budget_question" and t in {"bilet", "bilet fiyatı", "bilet tutarı", "the ticket", "ticket price"}:
                 price_question = True
             price_objection = re.search(r"\b(?:pahalı|too expensive|too pricey)\b", t)
-            information = None
+            response_act = None
             if (price_question and obs.channel == "none" and s.get("list_price")
                     and s.get("catalog_version") == self.ctx.version and s.get("act") != "list_price"):
-                information = "list_price"
+                response_act = "list_price"
             elif price_objection and not s.get("budget_question_asked") and obs.intent != "travel" and not asked:
-                information = "budget_question"
+                response_act = "budget_question"
                 s["budget_question_asked"] = True
             elif obs.intent not in s.get("discussed", ()) and asks_about_coverage(turn["text"], obs.intent):
                 # A new factual question can arrive on the usual final voice turn.
-                information = obs.intent
-            if withheld and not information and obs.intent != "program":
+                response_act = obs.intent
+            elif (s["turns"] >= 3 and s.get("act") == "travel" and not s.get("facts_only")
+                  and not s.get("travel_offer_turn") and turn.get("speaker") == "customer"
+                  and t.replace("’", "'") in {"evet", "ilgileniyorum", "evet, ilgileniyorum", "yes",
+                                             "i'm still interested", "yes, i'm still interested"}):
+                # A yes to continued interest earns one offer question. It cannot authorize a quote or order.
+                response_act = "fit"
+                s["travel_offer_turn"] = s["turns"] + 1
+            if withheld and not response_act and obs.intent != "program":
                 self.save("end_voice", after_voice="stopped", disposition="completed", terminal="quote withheld")
                 break
             direct_request = s["turns"] >= 1 and explicit_quote_request(turn["text"])
-            if not information and (s["turns"] >= 3 or (asked and (direct_request or s["turns"] >= 2 or obs.channel in {"email", "whatsapp"}))):
+            if not response_act and (s["turns"] >= 3 or (asked and (direct_request or s["turns"] >= 2 or obs.channel in {"email", "whatsapp"}))):
                 direct_wa = requested == "whatsapp" and (not channel_allowed(self.ctx, "email") or whatsapp_only(turn["text"]))
                 self.save("end_voice", after_voice="quote" if asked else "stopped",
                           disposition="follow_up_requested" if asked else "completed", interest=asked, open_issue=not asked,
                           offer_channel=requested, closing_channel="whatsapp" if direct_wa else "email")
                 break
-            act = information or {"travel": "travel", "matching": "matching", "program": "program"}.get(obs.intent, "fit" if s["turns"] else "open")
+            act = response_act or {"travel": "travel", "matching": "matching", "program": "program"}.get(obs.intent, "fit" if s["turns"] else "open")
             hotel_inquiry = (s.get("travel_pilot") and self.api.travel_pilot and self.ctx.run_kind == "dev"
                              and learning.hotel_question(turn["text"]))
             if hotel_inquiry and obs.intent in {"unclear", "question"}:

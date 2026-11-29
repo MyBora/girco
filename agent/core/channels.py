@@ -32,6 +32,9 @@ def journey_message(act, state, quote=None, *, agenda=(), business_version=None)
     if act in {"travel", "matching"} and state.get("pending_fact"):
         language = state["pending_fact"]["language"]
     discussed = state.get("discussed", ())
+    if act == "fit" and state.get("travel_offer_turn") and state["travel_offer_turn"] == state["turns"] + 1:
+        return templates("en" if language.startswith("en") else "tr")["quote_after_travel"].format(
+            ticket=TICKET_NAMES[state["tier"]])
     if act in {"community_option", "budget_question"}:
         return templates("en" if language.startswith("en") else "tr")[act]
     if act == "list_price":

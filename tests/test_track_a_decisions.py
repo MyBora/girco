@@ -6,7 +6,69 @@ from agent.adapters.llm import local
 from agent.core.acceptance import asks_for_time
 from agent.core.channels import journey_message
 from agent.core.crm import handoff_reason
+from agent.runtime.actor import bootstrap
 from test_m2 import elif_actor, setup
+
+
+@pytest.mark.parametrize("language", ["tr", "en"])
+@pytest.mark.parametrize("response", ["yes", "interested", "decline_quote", "no_purchase", "facts_only", "conditional", "defer"])
+async def test_late_travel_objection_has_one_path_to_a_priced_close(monkeypatch, language, response):
+    tr = language == "tr"
+    yes = "Evet" if tr else "Yes"
+    decline = "Hayır, teşekkürler." if tr else "No, thanks."
+    waiting = "Ben size dönerim." if tr else "I will get back to you."
+    continued = "Evet, ilgileniyorum." if tr else "Yes, I'm still interested."
+    hotel = "Otel bilete dahil mi?" if tr else "Is the hotel included?"
+    if response == "facts_only":
+        hotel = ("Sadece bilmek istiyorum. " if tr else "I just want to know. ") + hotel
+    replies = ["Dinliyorum." if tr else "I'm listening.", hotel,
+               {"interested": continued, "conditional": "Ancak otel dahilse." if tr else "Only if the hotel is included.",
+                "defer": waiting}.get(response, yes), decline if response == "decline_quote" else yes]
+    async with setup() as (world, worker):
+        lead = world.data["leads"]["lead_014"]
+        lead.update(preferred_language=language)
+        lead["permissions"]["whatsapp"] = False
+        worker.run, worker.leads, worker.tickets, worker.campaigns = await bootstrap(worker.api)
+        world.email_reply = ""
+        post, turns = world.post, []
+
+        def voice_reply(path, body, headers, method):
+            code, row = post(path, body, headers, method)
+            if path.endswith("/turns"):
+                turns.append(body["text"])
+                row["next"]["text"] = replies[len(turns) - 1] if len(turns) <= len(replies) else decline
+            return code, row
+
+        monkeypatch.setattr(world, "post", voice_reply)
+        actor = elif_actor(worker)
+        state = await actor.run()
+        assert ("dahil değil" if tr else "excludes") in turns[2].lower()
+        assert not world.data["holds"] and not world.data["orders"]
+        if response in {"facts_only", "conditional", "defer"}:
+            assert len(turns) == 3 and not world.data["quotes"] and not world.data["messages"]
+            return
+        assert len(turns) == 4 and ("teklif" if tr else "quote") in turns[3].lower() and turns[3].endswith("?")
+        if response == "decline_quote":
+            assert not world.data["quotes"] and not world.data["messages"]
+            return
+        offer, = world.data["messages"].values()
+        quote, = world.data["quotes"].values()
+        assert offer["channel"] == "email" and offer["status"] == "delivered"
+        assert quote["quote_id"] in offer["text"] and "231.20 USD" in offer["text"]
+        assert ("onaylıyor musunuz" if tr else "confirm") in offer["text"].lower()
+        assert state["stage"] == "accept"
+        customer = waiting if response == "no_purchase" else ("Siparişi onaylıyorum." if tr else "I confirm this order.")
+        world.event("message.received", actor.lead_id, channel="email", thread_id=offer["thread_id"],
+                    message=dict(message_id="after_price", text=customer, sender="synthetic_customer_ai",
+                                 in_reply_to=offer["message_id"]))
+        await elif_actor(worker).run()
+        state = await elif_actor(worker).run()
+        if response == "no_purchase":
+            assert not world.data["holds"] and not world.data["orders"] and len(world.data["messages"]) == 1
+        else:
+            order, = world.data["orders"].values()
+            assert order["quote_id"] == quote["quote_id"] and order["order_id"] == state["order_id"]
+            assert len(world.data["holds"]) == 1
 
 
 @pytest.mark.parametrize(("channel", "question"), [
