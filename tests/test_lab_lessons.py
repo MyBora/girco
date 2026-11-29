@@ -8,7 +8,7 @@ from agent.adapters.sandbox import Sandbox
 from agent.config import ROOT
 from agent.runtime.actor import Journey, bootstrap
 from agent.runtime.store import Store
-from eval.open_lab_replay import LabWorld, VOICE, check
+from eval.open_lab_replay import LEADS, OPEN_SCENARIOS, LabWorld, VOICE, check
 
 
 def generic_model(request):
@@ -16,6 +16,16 @@ def generic_model(request):
     obs = {"intent": "question", "language": fields["language"], "channel": "none", "suppression": "none"}
     return httpx.Response(200, json={"status": "completed", "output": [{"type": "message", "content": [
         {"type": "output_text", "text": json.dumps(obs)}]}]})
+
+
+def test_empty_local_world_only_passes_the_no_contact_case():
+    passed = []
+    for case in OPEN_SCENARIOS:
+        lid = LEADS.get(case, "lead_014")
+        checks, _ = check(case, LabWorld(case, lid), lid, {"stage": "start"})
+        if all(checks.values()):
+            passed.append(case)
+    assert passed == ["sc_05"]
 
 
 @pytest.mark.parametrize("question,language,facts", [

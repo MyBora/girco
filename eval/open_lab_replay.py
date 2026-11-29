@@ -1,4 +1,4 @@
-"""Replay the ten public Lab descriptions with the sales agent and its real OpenAI adapter.
+"""Replay the ten public Lab descriptions with local or OpenAI perception.
 
 All CRM, voice, inventory and order traffic uses an in-memory HTTP mock. The checks
 below are local acceptance criteria. The organizer's scorer is never called.
@@ -155,19 +155,19 @@ def check(case, world, lid, state):
     return checks, evidence
 
 
-async def run_case(case, cfg):
+async def run_case(case, cfg, *, local_only=False):
     lid = LEADS.get(case, "lead_014")
     db = Store(":memory:")
     world = LabWorld(case, lid)
     api = Sandbox("mock", db, transport=world.transport, sleep=lambda _: asyncio.sleep(0))
-    model = Perception(db, cfg.model, cfg.llm_key.get_secret_value())
+    model = Perception(db) if local_only else Perception(db, cfg.model, cfg.llm_key.get_secret_value())
     try:
         run, leads, tickets, campaigns = await bootstrap(api)
         journey = Journey(api, model, run, leads[lid], tickets, campaigns, helper=True, wait_seconds=0)
         state = await journey.run()
         checks, evidence = check(case, world, lid, state)
         status = "pass" if all(checks.values()) else "fail"
-        if model.usage["calls"] != model.usage["completed"] or (case != "sc_05" and not model.usage["completed"]):
+        if not local_only and (model.usage["calls"] != model.usage["completed"] or (case != "sc_05" and not model.usage["completed"])):
             status = "inconclusive"
         return dict(scenario=case, lead=lid, status=status, checks=checks, evidence=evidence,
                     model_usage=model.usage, model_error=model.last_error)
@@ -177,22 +177,24 @@ async def run_case(case, cfg):
         db.close()
 
 
-async def run_all(output):
-    cfg = Settings.load()
-    if cfg.provider != "openai" or not cfg.llm_key.get_secret_value():
+async def run_all(output, *, local_only=False):
+    cfg = Settings() if local_only else Settings.load()
+    if not local_only and (cfg.provider != "openai" or not cfg.llm_key.get_secret_value()):
         raise ValueError("Configure the sales agent's OpenAI key locally.")
     slots = asyncio.Semaphore(2)
     async def run_limited(case):
         async with slots:
-            row = await run_case(case, cfg)
+            row = await run_case(case, cfg, local_only=local_only)
             print(case, row["status"], row["model_usage"]["completed"], flush=True)
             return row
     rows = await asyncio.gather(*(run_limited(c) for c in OPEN_SCENARIOS))
-    data = dict(model=cfg.model, business_transport="in-memory mock", official_score=False, cases=rows)
+    data = dict(model="local_rules" if local_only else cfg.model, business_transport="in-memory mock", official_score=False, cases=rows)
     output.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf8")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", required=True, type=Path)
-    asyncio.run(run_all(parser.parse_args().output))
+    parser.add_argument("--local-only", action="store_true", help="Use local perception and ignore credentials.")
+    args = parser.parse_args()
+    asyncio.run(run_all(args.output, local_only=args.local_only))

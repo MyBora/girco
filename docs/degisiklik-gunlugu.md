@@ -13,6 +13,10 @@
 - Karar: korundu / geri alındı
 -->
 
+## 29 Kasım 2026 · Yankı, açık teklif talebi ve sessiz müşteri
+
+1.000 çevrimdışı koşuda talep olmadan oluşturulan teklifler 75’ten sıfıra indi. İzinli kanalda bütçeye uygun teklif teslimi 50/60’tan 60/60’a çıktı. Sessiz müşteri için altı sanal dakikada altı bireysel okuma yerine ortak olay akışı yeterli oldu. On açık senaryonun güncel yerel ölçümü, önceki Lab ekranı ve boş kayıt kontrolü ayrı kaydedildi. [Deney tasarımı ve sonuçlar](../eval/rounds/dongu-ve-teklif-local/rapor.md)
+
 ## 29 Kasım 2026 · İletişimden çıkış, USD bütçesi ve reddedilen onay
 
 GitHub’daki `feat/m2` dalının `3b58a64` sürümünde üç hata yerelde yeniden üretildi. Düzeltmelerden sonra “Beni artık arama” ile sesli oturum sonraki turdan önce kapanıyor. 150 USD üst sınırı CRM’e işleniyor ve 231,20 USD’lik sipariş engelleniyor. Sunucu onayı reddederse ajan ikinci müşteri yanıtından sonra yeni kanıt bekliyor. 195 standart test geçti. [Karşılaştırmalı ölçüm](../eval/rounds/devir-kod-incelemesi/rapor.md)

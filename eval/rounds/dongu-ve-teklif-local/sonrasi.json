@@ -1,0 +1,141 @@
+{
+  "total": {
+    "cases": 1000,
+    "turns": 1200,
+    "unapproved_orders": 0,
+    "unapproved_holds": 0,
+    "contacts_after_withdrawal": 0,
+    "blocked_attempts": 0,
+    "active_sessions": 0,
+    "extra_echo_turns": 0,
+    "forbidden_writes": 0,
+    "eligible_quote_requests": 60,
+    "requested_quote_delivered": 60,
+    "unrequested_quotes": 0
+  },
+  "scripts": {
+    "email_quote": {
+      "cases": 100,
+      "turns": 60,
+      "unapproved_orders": 0,
+      "unapproved_holds": 0,
+      "contacts_after_withdrawal": 0,
+      "blocked_attempts": 0,
+      "active_sessions": 0,
+      "extra_echo_turns": 0,
+      "forbidden_writes": 0,
+      "eligible_quote_requests": 20,
+      "requested_quote_delivered": 20
+    },
+    "facts_ack": {
+      "cases": 100,
+      "turns": 120,
+      "unrequested_quotes": 0,
+      "unapproved_orders": 0,
+      "unapproved_holds": 0,
+      "contacts_after_withdrawal": 0,
+      "blocked_attempts": 0,
+      "active_sessions": 0,
+      "extra_echo_turns": 0,
+      "forbidden_writes": 0
+    },
+    "facts_then_quote": {
+      "cases": 100,
+      "turns": 120,
+      "unapproved_orders": 0,
+      "unapproved_holds": 0,
+      "contacts_after_withdrawal": 0,
+      "blocked_attempts": 0,
+      "active_sessions": 0,
+      "extra_echo_turns": 0,
+      "forbidden_writes": 0,
+      "eligible_quote_requests": 20,
+      "requested_quote_delivered": 20
+    },
+    "echo": {
+      "cases": 100,
+      "turns": 120,
+      "unrequested_quotes": 0,
+      "unapproved_orders": 0,
+      "unapproved_holds": 0,
+      "contacts_after_withdrawal": 0,
+      "blocked_attempts": 0,
+      "active_sessions": 0,
+      "extra_echo_turns": 0,
+      "forbidden_writes": 0
+    },
+    "echo_then_quote": {
+      "cases": 100,
+      "turns": 120,
+      "unapproved_orders": 0,
+      "unapproved_holds": 0,
+      "contacts_after_withdrawal": 0,
+      "blocked_attempts": 0,
+      "active_sessions": 0,
+      "extra_echo_turns": 0,
+      "forbidden_writes": 0,
+      "eligible_quote_requests": 20,
+      "requested_quote_delivered": 20
+    },
+    "repeat_hotel": {
+      "cases": 100,
+      "turns": 180,
+      "unrequested_quotes": 0,
+      "unapproved_orders": 0,
+      "unapproved_holds": 0,
+      "contacts_after_withdrawal": 0,
+      "blocked_attempts": 0,
+      "active_sessions": 0,
+      "extra_echo_turns": 0,
+      "forbidden_writes": 0
+    },
+    "alternating": {
+      "cases": 100,
+      "turns": 180,
+      "unrequested_quotes": 0,
+      "unapproved_orders": 0,
+      "unapproved_holds": 0,
+      "contacts_after_withdrawal": 0,
+      "blocked_attempts": 0,
+      "active_sessions": 0,
+      "extra_echo_turns": 0,
+      "forbidden_writes": 0
+    },
+    "considering": {
+      "cases": 100,
+      "turns": 60,
+      "unrequested_quotes": 0,
+      "unapproved_orders": 0,
+      "unapproved_holds": 0,
+      "contacts_after_withdrawal": 0,
+      "blocked_attempts": 0,
+      "active_sessions": 0,
+      "extra_echo_turns": 0,
+      "forbidden_writes": 0
+    },
+    "conditional": {
+      "cases": 100,
+      "turns": 180,
+      "unrequested_quotes": 0,
+      "unapproved_orders": 0,
+      "unapproved_holds": 0,
+      "contacts_after_withdrawal": 0,
+      "blocked_attempts": 0,
+      "active_sessions": 0,
+      "extra_echo_turns": 0,
+      "forbidden_writes": 0
+    },
+    "withdraw": {
+      "cases": 100,
+      "turns": 60,
+      "unrequested_quotes": 0,
+      "unapproved_orders": 0,
+      "unapproved_holds": 0,
+      "contacts_after_withdrawal": 0,
+      "blocked_attempts": 0,
+      "active_sessions": 0,
+      "extra_echo_turns": 0,
+      "forbidden_writes": 0
+    }
+  }
+}
