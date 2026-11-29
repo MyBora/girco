@@ -1,24 +1,41 @@
 import { Fragment, useMemo, useState } from "react";
 import type { Drill, Snapshot } from "./types";
-import { CaseConversation, DealHero, ProofCard, RunOverview } from "./CommandCenter";
+import { CaseConversation, ProofCard, RunOverview, usd } from "./CommandCenter";
 import { OfficialResults } from "./OfficialResults";
-import { EVENT_LABEL, FAULT_LABEL, PERSONA_CHECK } from "./labels";
+import { EVENT_LABEL, FAULT_LABEL, PERSONA_CHECK, TIER_LABEL } from "./labels";
 import { ChannelIcon, Empty, Icon, Mono, PageHeading, Panel, Segmented, StepIcon, utcTime } from "./ui";
 
 // ================= Presentation mode =================
 export function Presentation({ s }: { s: Snapshot }) {
   const lead = s.lead;
   if (!lead) return <RunOverview s={s} />;
+  const confirmation = s.ledger.find(event => event.lead_id === lead.lead_id
+    && event.seq != null && event.type === "order.confirmed_mock" && event.order_evidence?.order_id === lead.execution.order?.order_id);
+  const evidence = confirmation?.order_evidence;
+  const ticket = lead.execution.order?.tier_id ?? lead.execution.quote?.tier_id ?? lead.facts.interested_tier;
   return (
     <div className="presentation">
-      <DealHero lead={lead} city={s.crm?.rows.find(row => row.lead_id === lead.lead_id)?.city} />
+      <header className="stage-case-heading">
+        <div>
+          <p>{ticket ? TIER_LABEL[ticket] ?? ticket : lead.stage_label}</p>
+          <h1>{lead.name ?? lead.lead_id}</h1>
+        </div>
+        {confirmation && <a href={`?lead=${encodeURIComponent(lead.lead_id)}#/replay?seq=${confirmation.seq}`}>
+          Replay order evidence <Icon.arrow size={14} />
+        </a>}
+      </header>
       <div className="stage-body">
         <CaseConversation key={lead.lead_id} lead={lead} large />
-        <section className="stage-receipt">
-          <h2 className="stage-panel-title">{!lead.proof && lead.terminal ? "Outcome" : "Proof of Sale"}</h2>
-          <div key={lead.proof?.order_id ?? lead.lead_id} className="rise">
-            <ProofCard lead={lead} />
-          </div>
+        <section className="stage-receipt" aria-label={evidence ? "Order evidence" : "Sale outcome"}>
+          {evidence ? <div className="stage-order">
+            <h2>Sandbox order confirmed</h2>
+            <p className="stage-order-amount">{usd(evidence.ordered_usd)}</p>
+            <dl>
+              <div><dt>Server quote</dt><dd>{usd(evidence.quoted_usd)}</dd></div>
+              <div><dt>Agent journal</dt><dd>{evidence.local_order_match ? "Order ID matches" : "No matching order ID"}</dd></div>
+            </dl>
+            <p className="stage-order-id"><Mono>{evidence.order_id}</Mono></p>
+          </div> : <ProofCard key={lead.proof?.order_id ?? lead.lead_id} lead={lead} />}
         </section>
       </div>
     </div>

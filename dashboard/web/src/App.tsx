@@ -79,7 +79,7 @@ function WorkspaceNavigation({ route }: { route: Route }) {
   );
 }
 
-function Status({ feed, s }: { feed: Feed; s: Snapshot | null }) {
+function Status({ feed, s, compact = false }: { feed: Feed; s: Snapshot | null; compact?: boolean }) {
   const now = useNow(1000);
   if (!s) return null;
   const fresh = feed.lastOkAt != null && now - feed.lastOkAt < 6000 && feed.mode === "live";
@@ -92,14 +92,16 @@ function Status({ feed, s }: { feed: Feed; s: Snapshot | null }) {
       ) : (
         <Badge tone={failing ? "warn" : "accent"}>Official · {env}</Badge>
       )}
-      <span title={`run ${s.meta.run_id}`} className="hidden whitespace-nowrap min-[1640px]:inline">
-        run <Mono className="text-muted">{short(s.meta.run_id, 14)}</Mono>
-      </span>
-      <span title="Sandbox clock (UTC)" className="hidden whitespace-nowrap min-[1640px]:inline">
-        <span className="text-muted">{utcTime(s.meta.sandbox_clock)}</span> UTC
-      </span>
-      <span className="hidden h-3 w-px bg-line lg:inline" />
-      <span className="hidden lg:inline-flex"><Ticker s={s} fresh={fresh} title={`last poll ${ago(feed.lastOkAt, now)}`} replay={feed.mode === "replay"} /></span>
+      {!compact && <>
+        <span title={`run ${s.meta.run_id}`} className="hidden whitespace-nowrap min-[1640px]:inline">
+          run <Mono className="text-muted">{short(s.meta.run_id, 14)}</Mono>
+        </span>
+        <span title="Sandbox clock (UTC)" className="hidden whitespace-nowrap min-[1640px]:inline">
+          <span className="text-muted">{utcTime(s.meta.sandbox_clock)}</span> UTC
+        </span>
+        <span className="hidden h-3 w-px bg-line lg:inline" />
+        <span className="hidden lg:inline-flex"><Ticker s={s} fresh={fresh} title={`last poll ${ago(feed.lastOkAt, now)}`} replay={feed.mode === "replay"} /></span>
+      </>}
     </div>
   );
 }
@@ -131,7 +133,7 @@ function Header({ feed, s, lead, setLead, route, large }: { feed: Feed; s: Snaps
       <div className="workspace-toolbar">
         {large ? <Brand presentation /> : <Status feed={feed} s={s} />}
         <div className="ml-auto flex shrink-0 items-center gap-3">
-          {large && <Status feed={feed} s={s} />}
+          {large && <Status feed={feed} s={s} compact />}
           {s && s.leads.length > 0 && (route === "command" || route === "present") &&
             <CaseIndex s={s} selected={lead} onSelect={setLead} />}
           <ModePill feed={feed} large={large} />
