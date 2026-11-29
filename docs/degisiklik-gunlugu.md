@@ -13,6 +13,10 @@
 - Karar: korundu / geri alındı
 -->
 
+## 29 Kasım 2026 · Yazılı teklifte seyahat ve yatırımcı görüşmesi soruları
+
+E-posta ve WhatsApp tekliflerinde müşteri sorusuna doğru bilgiyle yanıt verme dört örnekte 0/4’ten 4/4’e çıktı. Bilgi mesajına gelen kısa onay sipariş açmadı. Doğrudan güncel fiyatlı teklife verilen açık onayla tek sipariş oluştu. Kanal izni, kesinti sonrası toparlanma ve eski mesajlara verilen yanıtlar dahil 12 yerel kontrol geçti. [Ölçüm ve örnek yolculuklar](../eval/rounds/written-quote-local/rapor.md)
+
 ## 29 Kasım 2026 · 50 kör vakada karar, izin ve müşteri takibi
 
 Yerel ajan 31/50’den 50/50’ye çıktı. Kör Codex aynı ölçütle 44/50 aldı. Bir vakada kanal kapandıktan sonra atılan fazladan e-posta düzeltildi. Karar süresi, talep edilen içerik ve yalnızca bilgi isteyen müşteri için uygunsuz takip azaltıldı. Önceden ayrı tutulan 20 vakadaki sonuç 14/20’den 20/20’ye çıktı. [Senaryolar, karar kayıtları ve sınırlamalar](../eval/rounds/blind-50-local/rapor.md)

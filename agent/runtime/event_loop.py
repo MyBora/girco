@@ -89,9 +89,16 @@ def current_customer_answer(history, message_id, prompt=None):
         if refs and refs != {outgoing}:
             return False
         if queued:
-            # A delayed response to a superseded closing question cannot close the sale.
             if outbound_id(queued[-1]) != outgoing:
-                return False
+                # Only an explicit reply to the offer can cross a known, informational
+                # answer in the same thread. A new closing question always supersedes it.
+                facts = {r["message_id"] for r in prompt.get("fact_replies", ())
+                         if r["channel"] == channel and r["thread_id"] == thread}
+                ids = [outbound_id(e) for e in queued]
+                if (refs != {outgoing} or outgoing not in ids or not facts
+                        or type(event.get("sequence")) is not int or any(type(e.get("sequence")) is not int for e in queued)
+                        or any(mid not in facts for mid in ids[ids.index(outgoing) + 1:])):
+                    return False
             ordered = type(event.get("sequence")) is int and type(queued[-1].get("sequence")) is int
             if (ordered and event["sequence"] <= queued[-1]["sequence"]) or (not ordered and not refs):
                 return False

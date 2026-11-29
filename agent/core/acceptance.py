@@ -98,6 +98,19 @@ def only_wants_information(text):
         r"only (?:want to know|asking|need to know)|no follow[- ]?up questions?)\b", reply))
 
 
+def asks_about_coverage(text, topic):
+    """Recognize a question about ticket inclusions or meeting access on a written quote."""
+    t = normalize(text)
+    if topic == "travel":
+        coverage = re.search(r"dahil|kapsa|masraf|ayrıca|ücret|include|cover|cost|pay for", t)
+    elif topic == "matching":
+        coverage = re.search(r"garanti|kesin|başvur|onay|dahil|mümkün|guarantee|apply|application|approval|include|access", t)
+    else:
+        return False
+    return bool(coverage and ("?" in t or only_wants_information(t)
+                or re.search(r"\b(?:m[ıiuü](?:dır|dir|dur|dür)?|(?:is|are|does|can) (?:the|a|an|my|i|it))\b", t)))
+
+
 def asks_for_email(text):
     t = normalize(text)
     if opt_out(text, "whatsapp") in {"email", "all"}:

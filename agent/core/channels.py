@@ -29,6 +29,8 @@ def offer_channel(state):
 def journey_message(act, state, quote=None, *, agenda=(), business_version=None):
     version = state.get("copy_version", 1)
     language = (state.get("program_language") or state["language"]) if act == "program" else state["language"]
+    if act in {"travel", "matching"} and state.get("pending_fact"):
+        language = state["pending_fact"]["language"]
     discussed = state.get("discussed", ())
     if act in {"community_option", "budget_question"}:
         return templates("en" if language.startswith("en") else "tr")[act]

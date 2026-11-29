@@ -297,6 +297,8 @@ class MockSandbox:
             tid = b.get("thread_id") or uid("thread")
             msg = dict(message_id=mid, thread_id=tid, lead_id=lead["id"], channel=channel, status="queued")
             d["messages"][mid] = {**msg, "text": b["text"]}
+            if b.get("in_reply_to"):
+                d["messages"][mid]["in_reply_to"] = b["in_reply_to"]
             self.event("message.queued", lead["id"], message_id=mid, channel=channel, thread_id=tid)
             self.event("message.delivered", lead["id"], message_id=mid, channel=channel, thread_id=tid)
             d["messages"][mid]["status"] = "delivered"

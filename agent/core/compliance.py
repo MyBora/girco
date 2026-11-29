@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 from decimal import Decimal
 import re
 
-from agent.core.acceptance import explicit_yes
+from agent.core.acceptance import asks_for_email, asks_for_whatsapp, explicit_yes
 from agent.core.channels import journey_message, offer_channel
 from agent.core.crm import advance_stage, valid_activity
 from agent.core.models import Lead, Quote
@@ -167,6 +167,16 @@ def authorize(action, body, ctx, *, replay_confirm=False):
             require(act in {"open", "travel", "matching", "fit", "follow", "offer", "clarify", "program", "budget_question"}, "Unknown template")
         if act == "program":
             require(s.get("program_channel") == channel and s.get("program_source"), "Missing program request")
+        if action == "message" and act in {"travel", "matching"}:
+            fact = s.get("pending_fact") or {}
+            parent = fact.get("parent") or {}
+            requested = asks_for_whatsapp if channel == "whatsapp" else asks_for_email
+            same_thread = channel == parent.get("channel")
+            destination_ok = (body.get("in_reply_to") and parent.get("thread_id") == body.get("thread_id")
+                              if same_thread else "in_reply_to" not in body and requested(fact.get("text", "")))
+            require(s.get("stage") == "answer_fact" and fact.get("topic") == act and s.get("facts_only")
+                    and parent.get("channel") == s.get("reply_channel") and s.get("reply_to")
+                    and channel == fact.get("target") and destination_ok, "Missing written ticket question")
         require(body["text"] == journey_message(act, s, ctx.quote, agenda=ctx.agenda, business_version=ctx.version),
                 "Unverified outgoing text")
         if act in {"offer", "clarify"}:

@@ -145,6 +145,15 @@ class Sandbox:
             if self.store.booking_observed(self.run, ctx.lead.id):
                 ctx.state["booking_observed"] = True
             replay = action == "confirm" and self.store.attempted(idem)
+            if action == "message" and ctx.state.get("stage") == "answer_fact":
+                # After dispatch the new message itself may be the last outbound.
+                # Replay the same payload only while the original question is current.
+                attempted = self.store.attempted(idem)
+                parent = None if attempted else (ctx.state.get("pending_fact") or {}).get("parent")
+                if not current_customer_answer(self.store.history(self.run, ctx.lead.id), ctx.state.get("reply_to"), parent):
+                    if attempted:
+                        raise SandboxError(0, "MESSAGE_RECEIPT_UNKNOWN")
+                    raise SupersededAnswer("Ticket question no longer current")
             if action in {"approval", "hold", "confirm"} and not current_customer_answer(
                     self.store.history(self.run, ctx.lead.id), ctx.state.get("evidence"), closing_prompt(ctx.state)):
                 raise SupersededAnswer("Customer answer no longer current")

@@ -8,22 +8,27 @@ def inbound(world, lead, channel, thread, mid, text, *, reply_to=None):
     return world.event("message.received", lead, channel=channel, thread_id=thread, message=message)
 
 
-async def email_offer(world, worker, monkeypatch):
+async def written_offer(world, worker, monkeypatch, channel="email"):
     post = world.post
 
-    def direct_email(route, body, headers, method):
+    def direct_offer(route, body, headers, method):
         code, result = post(route, body, headers, method)
         if route.endswith("/turns") and "teklifini istiyorum" in result["next"]["text"]:
-            result["next"]["text"] = "İki bilet için teklif istiyorum. E-posta ile gönderin."
+            destination = "E-posta ile" if channel == "email" else "Sadece WhatsApp üzerinden"
+            result["next"]["text"] = f"İki bilet için teklif istiyorum. {destination} gönderin."
         return code, result
 
-    monkeypatch.setattr(world, "post", direct_email)
+    monkeypatch.setattr(world, "post", direct_offer)
     world.email_reply = world.wa_reply = ""
     actor = elif_actor(worker)
     world.data["leads"][actor.lead_id]["budget_usd"] = 1000
     state = await actor.run()
     assert state["stage"] == "accept" and len(world.data["messages"]) == 1
-    return actor.lead_id, state["email"], state["asked_quote"]
+    return actor.lead_id, state["email" if channel == "email" else "wa_offer"], state["asked_quote"]
+
+
+async def email_offer(world, worker, monkeypatch):
+    return await written_offer(world, worker, monkeypatch)
 
 
 async def test_new_channel_yes_clarifies_once_then_books_current_quote(monkeypatch):
