@@ -2,6 +2,10 @@
 
 Jüri demosu için salt okunur pano. Ajanın SQLite durumunu ve ajanın konuştuğu sandbox'ı okur, hiçbir şey yazmaz. Yeni Python bağımlılığı yoktur. Derlenmiş arayüz `dashboard/static` içinde commit'lidir, demo günü Node gerekmez.
 
+## Jüri kaydı
+
+`feat/dashboard` dalında `uv run --frozen python -m dashboard.server --replay dashboard/replays/founder-sale.json --port 8129` komutuyla [Elif’in doğrulanmış siparişini](http://127.0.0.1:8129/?lead=lead_014#/replay?seq=20) açabilirsiniz. Her makine aynı kayıtlı olayı okur. [Makbuz ve ajan sürümü](../eval/rounds/attribution-fc3f135c-ffb5-4dbd-8f53-316ba0da26c9/proof.json) bu koşuya aittir. Aşağıdaki seçenekler güncel ajanı çalıştırır.
+
 ## Tek komutla başlatma
 
 `uv run --frozen python -m dashboard.launch` bağımlılıkları kurar, yerel ajanı Elif Yılmaz için çalıştırır ve aynı kayıtları okuyan panonun adresini yazdırır. Sanal ortam hazırsa `.venv/bin/python -m dashboard.launch` da çalışır. Aynı komutu yeniden çalıştırınca açık pano kullanılır.

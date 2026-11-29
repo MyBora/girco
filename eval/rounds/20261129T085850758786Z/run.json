@@ -1,0 +1,10 @@
+{
+  "source": "organizer_testing_lab",
+  "run_id": "fa04b38e-94af-42bc-99e8-76c637962cb4",
+  "agent_version": "existing-dev-state",
+  "round": "20261129T085850758786Z",
+  "scenarios": [
+    "all"
+  ],
+  "mode": "score_only"
+}

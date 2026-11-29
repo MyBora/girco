@@ -82,6 +82,9 @@ def dec(value):
 
 
 def write_action(path: str, method: str) -> str:
+    # The sales and booking flows share this endpoint and journal the same message receipt.
+    if (method, path) == WRITES["message"]:
+        return "message"
     for action, (m, pattern) in WRITES.items():
         head = pattern.split("{")[0]
         if m == method and (path == pattern or (("{" in pattern) and path.startswith(head) and path.endswith(pattern.split("}")[-1]))):

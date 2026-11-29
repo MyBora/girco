@@ -4,6 +4,19 @@ Girişimciler Global Connect hackathonu için outbound satış ajanı. Ajan, org
 
 > Ajan yerelde dört bilet türünü işliyor. Student ve Investor Pass için organizatörün uygunluk kararını, ardından müşterinin güncel teklife onayını bekliyor. 28 Kasım’daki `5d8de97` sürümünde 100/100 persona davranış testi geçti ve 21 mock sipariş oluştu. Ana track **C · Reliable Booking & Recovery**. [Site incelemesi ve yerel test raporu](eval/rounds/site-contract/rapor.md)
 
+## Atlas panosunu açın
+
+Ekip panosu ve satış ajanı `feat/dashboard` dalında birlikte çalışır. Jüride gösterilen kayıtlı satışı kendi bilgisayarınızda açmak için depo kökünde:
+
+```sh
+git fetch origin
+git switch feat/dashboard
+git pull --ff-only
+uv run --frozen python -m dashboard.server --replay dashboard/replays/founder-sale.json --port 8129
+```
+
+[Satışı göster · olay 20](http://127.0.0.1:8129/?lead=lead_014#/replay?seq=20) bağlantısını açıp **Inspect order references** bölümünü genişletin. Kayıt resmî dev koşusundan alınmıştır. Bu komut takım anahtarı gerektirmez. Yeni bir yerel satış çalıştırmak veya güncel resmî koşuya bağlanmak için [pano kurulumuna](dashboard/README.md) bakın.
+
 ## Belgeler
 
 Satış, kanal geçişi, sipariş ve ölçüm için hangi kararların kodda çalıştığını [A–D strateji kararlarından](docs/strateji-kararlari.md) inceleyebilirsiniz. [A–D kararlarının yerel karşılaştırması](eval/rounds/strategy-integration-local/rapor.md) · [Son yerel deney ve 682 testin sonucu](eval/rounds/event-information-local/rapor.md)
@@ -32,7 +45,7 @@ Ajan ve jüri panosunu aynı kayıt dosyasında başlatmak için `uv run --froze
 
 
 ```powershell
-git switch feat/m2
+git switch feat/dashboard
 uv sync --locked --python 3.12
 uv run pytest -q
 uv run python -m agent.runtime.main --check

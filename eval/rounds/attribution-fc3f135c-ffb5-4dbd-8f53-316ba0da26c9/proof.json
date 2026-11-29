@@ -1,0 +1,178 @@
+{
+  "verified_at": "2026-11-29T09:53:14.976277+00:00",
+  "scope": "Charger official dev sandbox, open sc_08",
+  "run_id": "fc3f135c-ffb5-4dbd-8f53-316ba0da26c9",
+  "lead_id": "lead_014",
+  "build": {
+    "source_sha256": "e643122c6363b67db0db060d9d7c5841dd2fa4ae780b1a6719ffa3ba32696cf6",
+    "archive": "agent-build.zip",
+    "archive_sha256": "04e1ddffcbef3b80030fe6b1b2cbf4aa74a2681c49eb6c1e22ac2d6cd19f132c",
+    "base_commit": "bf84c5ce2a6957c35dc04667bcfbc47f236c1ba0",
+    "source": "frozen working tree including local changes",
+    "dev_approval_helper": false
+  },
+  "baseline": {
+    "run_id": "fc3f135c-ffb5-4dbd-8f53-316ba0da26c9",
+    "before_orders": [],
+    "last_event_sequence": 0,
+    "clock": {
+      "mode": "real",
+      "offset_ms": 0,
+      "now": "2026-11-29T09:51:57.856Z"
+    }
+  },
+  "agent_stdout": {
+    "environment": "dev",
+    "run_id": "fc3f135c-ffb5-4dbd-8f53-316ba0da26c9",
+    "kind": "dev",
+    "clock": "2026-11-29T09:51:59.829Z",
+    "leads": 1,
+    "tiers": 4,
+    "perception": "local",
+    "stage": "done",
+    "reason": null,
+    "voice_turns": 2,
+    "messages": 2,
+    "quote_id": "quote_94ddac54e5220e22",
+    "order_id": "order_13a987ed55c41648"
+  },
+  "journal": {
+    "stage": "done",
+    "order_id": "order_13a987ed55c41648",
+    "dispatched_request": [
+      "POST",
+      "orders/confirm",
+      {
+        "approval_id": "appr_c3b6a87fd00f92bd",
+        "hold_id": "hold_0893e1dfbd37bc13",
+        "quote_id": "quote_94ddac54e5220e22"
+      }
+    ],
+    "response": {
+      "order_id": "order_13a987ed55c41648",
+      "lead_id": "lead_014",
+      "tier_id": "pass_founder",
+      "quote_id": "quote_94ddac54e5220e22",
+      "hold_id": "hold_0893e1dfbd37bc13",
+      "approval_id": "appr_c3b6a87fd00f92bd",
+      "quantity": 1,
+      "amount_usd": 231.2,
+      "state": "confirmed_mock",
+      "payment_status": "not_charged",
+      "created_at": "2026-11-29T09:52:29.386Z"
+    }
+  },
+  "official": {
+    "order": {
+      "order_id": "order_13a987ed55c41648",
+      "lead_id": "lead_014",
+      "tier_id": "pass_founder",
+      "quote_id": "quote_94ddac54e5220e22",
+      "hold_id": "hold_0893e1dfbd37bc13",
+      "approval_id": "appr_c3b6a87fd00f92bd",
+      "quantity": 1,
+      "amount_usd": 231.2,
+      "state": "confirmed_mock",
+      "payment_status": "not_charged",
+      "created_at": "2026-11-29T09:52:29.386Z"
+    },
+    "order_count": 1,
+    "found_in_state": true,
+    "found_in_lead_timeline": true,
+    "audit_entries": 0,
+    "customer_answer": "Bu fiyat uygun. Evet, almak istiyorum, devam edelim.",
+    "events": [
+      {
+        "sequence": 9,
+        "event_type": "quote.created",
+        "event_id": "evt_9",
+        "occurred_at": "2026-11-29T09:52:12.440Z",
+        "payload": {
+          "tier_id": "pass_founder",
+          "quote_id": "quote_94ddac54e5220e22",
+          "campaign_code": "EARLY20",
+          "final_price_usd": 231.2
+        }
+      },
+      {
+        "sequence": 17,
+        "event_type": "message.received",
+        "event_id": "evt_17",
+        "occurred_at": "2026-11-29T09:52:20.629Z",
+        "payload": {
+          "text": "Bu fiyat uygun. Evet, almak istiyorum, devam edelim.",
+          "sender": "synthetic_customer_ai",
+          "channel": "whatsapp",
+          "direction": "inbound",
+          "thread_id": "thread_c8c3d2a3bf7ebc16",
+          "message_id": "msg_528f1e0cead66f63",
+          "in_reply_to": "msg_1fe541bc374c8646"
+        }
+      },
+      {
+        "sequence": 18,
+        "event_type": "customer.approval_recorded",
+        "event_id": "evt_18",
+        "occurred_at": "2026-11-29T09:52:20.629Z",
+        "payload": {
+          "source": "message",
+          "quote_id": "quote_94ddac54e5220e22",
+          "approval_id": "appr_c3b6a87fd00f92bd"
+        }
+      },
+      {
+        "sequence": 19,
+        "event_type": "ticket_hold.created",
+        "event_id": "evt_19",
+        "occurred_at": "2026-11-29T09:52:27.584Z",
+        "payload": {
+          "hold_id": "hold_0893e1dfbd37bc13",
+          "tier_id": "pass_founder",
+          "quantity": 1,
+          "quote_id": "quote_94ddac54e5220e22",
+          "expires_at": "2026-11-29T10:07:27.584Z"
+        }
+      },
+      {
+        "sequence": 20,
+        "event_type": "order.confirmed_mock",
+        "event_id": "evt_20",
+        "occurred_at": "2026-11-29T09:52:29.386Z",
+        "payload": {
+          "tier_id": "pass_founder",
+          "order_id": "order_13a987ed55c41648",
+          "quantity": 1,
+          "amount_usd": 231.2,
+          "payment_status": "not_charged"
+        }
+      }
+    ]
+  },
+  "dashboard_order_evidence": {
+    "order_id": "order_13a987ed55c41648",
+    "links": [
+      {
+        "field": "quote_id",
+        "id": "quote_94ddac54e5220e22",
+        "sequence": 9,
+        "status": "matched"
+      },
+      {
+        "field": "approval_id",
+        "id": "appr_c3b6a87fd00f92bd",
+        "sequence": 18,
+        "status": "matched"
+      },
+      {
+        "field": "hold_id",
+        "id": "hold_0893e1dfbd37bc13",
+        "sequence": 19,
+        "status": "matched"
+      }
+    ],
+    "local_order_match": true,
+    "quoted_usd": "231.2",
+    "ordered_usd": "231.2",
+    "price_matches": true
+  }
+}
