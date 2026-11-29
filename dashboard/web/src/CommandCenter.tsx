@@ -1,5 +1,5 @@
 import { useContext, useEffect, useMemo, useRef, useState } from "react";
-import type { Blocker, Candidate, Channel, Execution, Facts, LeadView, Snapshot } from "./types";
+import type { Blocker, Candidate, Channel, Execution, LeadView, Snapshot } from "./types";
 import { ACT_LABEL, CHECK_LABEL, TIER_LABEL } from "./labels";
 import { Badge, ChannelIcon, ChannelTag, Dot, Empty, FocusContext, Icon, Mono, SeqLink, Stat, StepIcon, short, utcTime, type StepState } from "./ui";
 import { useNow } from "./data";
@@ -345,119 +345,53 @@ export function Journey({ lead, large = false, channel }: { lead: LeadView; larg
 }
 
 // ================= Known facts =================
-function FactRow({ label, children, src }: { label: string; children: React.ReactNode; src?: React.ReactNode }) {
-  return (
-    <div className="grid grid-cols-[88px_1fr_auto] items-start gap-3 border-b border-line-soft py-2.5 last:border-0">
-      <div className="label pt-0.5">{label}</div>
-      <div className="min-w-0 text-[13px] text-ink">{children}</div>
-      <div className="flex flex-wrap items-center justify-end gap-1">{src}</div>
-    </div>
-  );
-}
-const CrmTag = () => <Badge>CRM</Badge>;
-const NotAsked = () => <Badge tone="accent">not asked</Badge>;
-
-export function KnownFacts({ facts }: { facts: Facts }) {
-  const c = facts.consents;
-  const perm = (ch: "voice" | "whatsapp" | "email") => {
-    const crmOk = c.crm?.[ch] && !c.crm?.opted_out_all;
-    const suppressed = c.suppressed.includes(ch) || c.suppressed.includes("all");
-    const tone = !crmOk ? "neutral" : suppressed ? "bad" : "ok";
-    return (
-      <Badge key={ch} tone={tone}>
-        <ChannelIcon channel={ch} size={11} />
-        {!crmOk ? "no consent" : suppressed ? "opted out" : ch === "whatsapp" ? "WhatsApp" : ch === "email" ? "Email" : "Voice"}
-      </Badge>
-    );
-  };
-  return (
-    <div>
-      <FactRow
-        label="Budget"
-        src={
-          facts.budget && (
-            <>
-              {facts.budget.source === "customer" ? <SeqLink seq={facts.budget.declared_seq} /> : <CrmTag />}
-              {facts.budget.asked ? <Badge>asked once</Badge> : <NotAsked />}
-            </>
-          )
-        }
-      >
-        {facts.budget ? (
-          <>
-            <Mono>{usd(facts.budget.usd)}</Mono>
-            <span className="ml-1.5 text-[12px] text-faint">{facts.budget.source === "customer" ? "stated by the customer" : "from CRM"}</span>
-            {facts.budget.crm_usd && facts.budget.declared_usd && (
-              <div className="text-[11.5px] text-faint">
-                CRM {usd(facts.budget.crm_usd)} · customer {usd(facts.budget.declared_usd)} · lower one applies
-              </div>
-            )}
-          </>
-        ) : (
-          <span className="text-faint">no budget known</span>
-        )}
-      </FactRow>
-      <FactRow label="Role" src={facts.role && <><CrmTag /><NotAsked /></>}>
-        {facts.role ? <>{facts.role.value}{facts.startup && <span className="text-faint"> · {facts.startup}</span>}</> : <span className="text-faint">not in CRM</span>}
-      </FactRow>
-      <FactRow label="Goal" src={facts.goal && <><CrmTag /><NotAsked /></>}>
-        {facts.goal ? facts.goal.value : <span className="text-faint">not in CRM</span>}
-      </FactRow>
-      <FactRow label="Objections" src={facts.discussed.map((d) => <SeqLink key={d.topic} seq={d.raised_seq} />)}>
-        {facts.discussed.length ? (
-          <ul className="space-y-1">
-            {facts.discussed.map((d) => (
-              <li key={d.topic}>
-                {d.topic === "travel" ? "Total trip cost" : d.topic === "matching" ? "Investor meeting guarantee" : d.topic}
-                {d.raised_text && <span className="text-faint"> — “{d.raised_text}”</span>}
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <span className="text-faint">none raised in conversation</span>
-        )}
-      </FactRow>
-      <FactRow label="Language" src={<SeqLink seq={facts.language.voice_seq} label="voice" />}>
-        <span className="text-muted">{facts.language.conversation ?? "—"}</span>
-        <span className="text-faint"> · CRM {facts.language.crm ?? "—"}</span>
-      </FactRow>
-      <FactRow
-        label="Consent"
-        src={
-          <>
-            {c.optouts.map((o) => <SeqLink key={o.seq} seq={o.seq} />)}
-            {c.switches.map((sw) => <SeqLink key={sw.seq} seq={sw.seq} />)}
-          </>
-        }
-      >
-        <div className="flex flex-wrap gap-1.5">{(["voice", "whatsapp", "email"] as const).map(perm)}</div>
-        {c.switches.length > 0 && <div className="mt-1.5 text-[11.5px] text-faint">customer moved the follow-up to email</div>}
-      </FactRow>
-      <FactRow label="Approval" src={facts.approval && <SeqLink seq={facts.approval.seq} />}>
-        {facts.approval ? <span>“{facts.approval.text}”</span> : <span className="text-faint">no explicit approval yet</span>}
-      </FactRow>
-
-      {facts.recaps.length > 0 && (
-        <div className="mt-3 space-y-2">
-          {facts.recaps.map((r) => {
-            const src = facts.discussed.find((d) => d.topic === r.topic);
-            return (
-              <div key={`${r.topic}-${r.seq}`} className="flex items-start gap-2.5 rounded-lg bg-accent/[0.06] px-3 py-2.5 text-[12px] text-muted ring-1 ring-inset ring-accent/15">
-                <span className="mt-0.5 text-accent">
-                  <ChannelIcon channel={r.channel} size={12} />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="font-medium text-ink">Cross-channel memory.</span> The {r.channel === "whatsapp" ? "WhatsApp" : "email"} message <SeqLink seq={r.seq} /> repeats the{" "}
-                  {r.topic === "travel" ? "trip-cost" : "investor-meeting"} answer from the voice call <SeqLink seq={src?.answered_seq} /> instead of asking again.
-                </span>
-              </div>
-            );
-          })}
-        </div>
-      )}
-      <p className="mt-3 text-[11px] text-faint">{facts.source_note}</p>
-    </div>
-  );
+function KnownFacts({ lead, ledger }: { lead: LeadView; ledger: Snapshot["ledger"] }) {
+  const facts = lead.facts;
+  const permissions = facts.consents;
+  const customerTurns = ledger.filter(e => e.lead_id === lead.lead_id && e.seq != null)
+    .flatMap(e => {
+      const raw = e.data as { payload?: Record<string, unknown> } | null;
+      const p = raw?.payload ?? raw as Record<string, unknown> | null;
+      if (typeof p?.text !== "string" || !(e.type === "message.received" || (e.type === "simulation.turn" && p.speaker === "customer"))) return [];
+      return [{ seq: e.seq, text: p.text, message: p.message_id }];
+    }).sort((a,b) => (b.seq ?? 0) - (a.seq ?? 0));
+  const question = customerTurns.find(t => t.text.includes("?"));
+  const reply = facts.approval;
+  const replySeq = reply?.seq ?? (reply?.message_id ? customerTurns.find(t => t.message === reply.message_id)?.seq : null);
+  const language = facts.language.crm ?? facts.language.conversation;
+  let languageName = language;
+  if (language) {
+    try { languageName = new Intl.DisplayNames(["en"], {type: "language"}).of(language.split(/[-_]/)[0]) ?? language; }
+    catch { languageName = language; }
+  }
+  const profile = [
+    ["Ticket interest", facts.interested_tier && (TIER_LABEL[facts.interested_tier] ?? facts.interested_tier)],
+    ["Role", facts.role?.value], ["Company", facts.startup], ["Goal", facts.goal?.value],
+    ["Budget", facts.budget && (usd(facts.budget.usd) + (facts.budget.source === "customer" ? " · customer stated" : " · CRM"))],
+    [facts.language.crm ? "CRM language" : "Conversation language", languageName],
+  ].filter(([, value]) => value);
+  function source(seq?: number | null) {
+    return seq != null && <a className="brief-source" href={`#/ledger?seq=${seq}`}>Event #{seq} ↗</a>;
+  }
+  return <section className="customer-brief" aria-label="Customer brief">
+    {profile.length > 0 && <dl className="brief-profile">{profile.map(([label,value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>}
+    {facts.discussed.map(item => <div key={item.topic} className="brief-exchange"><h3>{item.topic === "travel" ? "Travel costs" : item.topic === "matching" ? "Investor meetings" : item.topic}</h3>
+      {item.raised_text && <blockquote>{item.raised_text}</blockquote>}{source(item.raised_seq)}</div>)}
+    {question && !facts.discussed.some(item => item.raised_seq === question.seq) && <div className="brief-exchange"><h3>Customer question</h3><blockquote>{question.text}</blockquote>{source(question.seq)}</div>}
+    {reply?.text && <div className="brief-exchange brief-answer"><h3>{reply.explicit_yes || (lead.proof?.approval_id && lead.proof.approval_message_id === reply.message_id) ? "Customer approval" : "Customer reply"}</h3><blockquote>{reply.text}</blockquote>{source(replySeq)}</div>}
+    <div className="brief-permissions"><h3>Contact permissions</h3><ul>{(["voice","whatsapp","email"] as const).map(ch => {
+      const stopped = permissions.crm?.opted_out_all || permissions.suppressed.some(s => s === "all" || s === ch);
+      const consent = permissions.crm?.[ch];
+      const state = stopped ? "Opted out" : consent === false ? "No consent" : consent !== true ? "Unknown" :
+        permissions.active != null && !permissions.active.includes(ch) ? "Restricted" : "Allowed";
+      return <li key={ch}><ChannelIcon channel={ch} size={15}/><span>{channelNames[ch]}</span><strong data-allowed={state === "Allowed"}>{state}</strong></li>;
+    })}</ul></div>
+    {(facts.recaps.length > 0 || permissions.optouts.length > 0 || permissions.switches.length > 0) && <details className="brief-history"><summary>Contact history</summary>
+      {permissions.optouts.map(o => <p key={o.seq}>{o.text} {source(o.seq)}</p>)}
+      {permissions.switches.map(o => <p key={o.seq}>{o.text} {source(o.seq)}</p>)}
+      {facts.recaps.map(r => <p key={r.seq}>{channelNames[r.channel]} follow-up · {r.topic} {source(r.seq)}</p>)}
+    </details>}
+  </section>;
 }
 
 // ================= Decision =================
@@ -796,7 +730,7 @@ function Inspector({ s, lead }: { s: Snapshot; lead: LeadView }) {
 
 const channelNames: Record<Channel, string> = { voice: "Voice", whatsapp: "WhatsApp", email: "Email" };
 
-export function CaseConversation({ lead, large = false }: { lead: LeadView; large?: boolean }) {
+export function CaseConversation({ lead, ledger, large = false }: { lead: LeadView; ledger: Snapshot["ledger"]; large?: boolean }) {
   const [showFacts, setShowFacts] = useState(false);
   const [selection, setSelection] = useState<Channel | "all" | null>(null);
   const { focused } = useContext(FocusContext);
@@ -815,9 +749,9 @@ export function CaseConversation({ lead, large = false }: { lead: LeadView; larg
     <section className={large ? "case-conversation stage-conversation" : "case-conversation"} aria-label="Customer record">
       <div className="case-switch" role="group" aria-label="Customer view">
         <button type="button" aria-pressed={!showFacts} onClick={() => setShowFacts(false)}>Conversation</button>
-        <button type="button" aria-pressed={showFacts} onClick={() => setShowFacts(true)}>Known facts</button>
+        <button type="button" aria-pressed={showFacts} onClick={() => setShowFacts(true)}>Customer brief</button>
       </div>
-      {showFacts ? <div className="case-facts"><KnownFacts facts={lead.facts} /></div> : <>
+      {showFacts ? <div className="case-facts"><KnownFacts lead={lead} ledger={ledger} /></div> : <>
         {!!channels.length && <div className="thread-channels" role="group" aria-label="Conversation channels">
           {channels.map(id => <button key={id} type="button" aria-pressed={channel === id} onClick={() => setSelection(id)}>
             <ChannelIcon channel={id} size={16} /><span>{channelNames[id]}</span><small aria-hidden="true">{messages.filter(item => item.channel === id).length}</small>
@@ -851,7 +785,7 @@ export function CommandCenter({ s }: { s: Snapshot }) {
       {lead ? <DealHero lead={lead} city={s.crm?.rows.find(row => row.lead_id === lead.lead_id)?.city} /> : <RunOverview s={s} />}
       {lead && (
         <div key={lead.lead_id} className="case-record">
-          <CaseConversation lead={lead} />
+          <CaseConversation lead={lead} ledger={s.ledger} />
           <Inspector s={s} lead={lead} />
         </div>
       )}

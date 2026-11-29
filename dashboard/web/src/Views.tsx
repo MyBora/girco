@@ -25,7 +25,7 @@ export function Presentation({ s }: { s: Snapshot }) {
         </a>}
       </header>
       <div className="stage-body">
-        <CaseConversation key={lead.lead_id} lead={lead} large />
+        <CaseConversation key={lead.lead_id} lead={lead} ledger={s.ledger} large />
         <section className="stage-receipt" aria-label={evidence ? "Order evidence" : "Sale outcome"}>
           {evidence ? <div className="stage-order">
             <h2>Sandbox order confirmed</h2>
