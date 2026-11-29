@@ -1,0 +1,19 @@
+{
+  "run_id": "fa04b38e-94af-42bc-99e8-76c637962cb4",
+  "lead_id": "lead_014",
+  "channel": "whatsapp",
+  "offer_message_id": "msg_8385ec72878ae3e5",
+  "customer_message_id": "msg_5fabaa3b94542741",
+  "approval_id": "appr_1dec395503e54891",
+  "approval_source": "message",
+  "order_id": "order_1e89c3ad2c8cff06",
+  "tier_id": "pass_founder",
+  "quantity": 1,
+  "amount_usd": "231.2",
+  "state": "confirmed_mock",
+  "payment_status": "not_charged",
+  "quote_id": "quote_e90a983a401334e4",
+  "hold_id": "hold_14789a56f361a488",
+  "campaign_code": "EARLY20",
+  "orders_for_lead": 1
+}

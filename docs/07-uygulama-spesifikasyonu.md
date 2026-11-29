@@ -474,6 +474,8 @@ evidence: <turn_id|message_id>: "<müşterinin cümlesi, kısa>"
 
 ## 17. Bilinmeyenler: varsayılan davranış ve tespit
 
+**29 Kasım, açık sc_08.** Yeni dev koşusunda Elif'in ilk görüşmesini sc_08 ile açtığımızda müşteri fiyat itirazında İngilizceye, WhatsApp isteğinde tekrar Türkçeye geçti. Mevcut ajan davranışıyla hakem hem sc_08'i hem sc_13'ü geçirdi. Açık testi tekrarlarken satış öncesi başlangıç ve seçilen senaryo kaydedilir. Ajanın dil kararı müşterinin sözlerine ve ifade ettiği tercihe dayanır. [Görüşme ve kanıtlar](../eval/rounds/bilingual-open-dev-20261129/rapor.md)
+
 **29 Kasım, yeni dev koşusu.** Açık sc_13'te sunucu, persona kimliği verilmeden Elif'e sesli persona atadı. Ses, görüşme özeti ve WhatsApp takibi birlikte geçti. Öncelik sunucu atamasındadır. Kesin ve belirsizlik içermeyen `PERSONA_NOT_FOUND` gelirse yalnızca yayımlanan açık dev örneğinde aynı örneğin açık kimliği bir kez denenebilir. Gizli koşuda kimlik seçilmez. Kesin eşleştirme hatasından sonra daha önce temas görmemiş uygun lead için izinli yazılı başlangıç yerelde sınandı. Eski koşunun 404 nedeni bilinmiyor. [Görüşme, ölçüm ve kapsam](../eval/rounds/fresh-open-dev-20261129/rapor.md)
 
 E-posta önerisine kendi WhatsApp konuşmasında bilet fiyatını sorarak yanıt veren müşteri, geçerli sunucu teklifini o kanalda alabilir. Aktör son müşteri yanıtını, izinleri, teklif geçerliliğini ve temas sınırını gönderimden önce kontrol eder. Bu sorudan sipariş çıkarmak için fiyatlı teklife ayrıca açık müşteri onayı gerekir. [Doğrulanmış dev siparişi](../eval/rounds/fresh-open-dev-20261129/receipt.json)

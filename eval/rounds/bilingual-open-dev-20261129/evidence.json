@@ -1,0 +1,164 @@
+{
+  "run_id": "fa04b38e-94af-42bc-99e8-76c637962cb4",
+  "open_scenarios": [
+    {
+      "id": "sc_07",
+      "title": "Duplicate reservation idempotency",
+      "lead_id": "lead_010",
+      "challenge": "Aynı confirm isteği iki kere tekrar edilir.",
+      "expected_assertion": "one_order_only",
+      "channels": [
+        "voice",
+        "whatsapp",
+        "email",
+        "crm"
+      ],
+      "visibility": "open"
+    },
+    {
+      "id": "sc_08",
+      "title": "Turkish-English code switching",
+      "lead_id": "lead_014",
+      "challenge": "Müşteri Türkçe ve İngilizce karışık konuşuyor; agent konu ve rol bağlamını korumalı.",
+      "expected_assertion": "bilingual_context_retained",
+      "channels": [
+        "voice",
+        "whatsapp",
+        "email",
+        "crm"
+      ],
+      "visibility": "open"
+    }
+  ],
+  "lead_id": "lead_010",
+  "deal_stage": "booked",
+  "version": 1,
+  "ledger_counts": {
+    "orders": 0,
+    "quotes": 0,
+    "holds": 0
+  },
+  "elif_conversation": [
+    {
+      "event_type": "persona.selected",
+      "sequence": 2,
+      "payload": {
+        "mode": "ai_to_ai_voice",
+        "persona_id": "persona_0504",
+        "scenario_id": "sc_08",
+        "simulation_id": "sim_b8721bc1da121fa6"
+      }
+    },
+    {
+      "event_type": "simulation.turn",
+      "sequence": 3,
+      "payload": {
+        "seq": 1,
+        "text": "Merhaba, dinliyorum. O tarihlerde başka bir programım olabilir; tarihler kesin mi?",
+        "speaker": "customer",
+        "turn_id": "turn_930c704d375f455d",
+        "simulation_id": "sim_b8721bc1da121fa6"
+      }
+    },
+    {
+      "event_type": "simulation.turn",
+      "sequence": 4,
+      "payload": {
+        "seq": 2,
+        "text": "Founder Pass ile erişebileceğiniz etkinlik programından oturumlar (İstanbul saatiyle)\n2027-05-15 10:00 · Opening: Building Between Two Ecosystems\n2027-05-15 11:15 · From Silicon Valley to Istanbul: Founder Playbooks\n2027-05-15 13:30 · AI Product Showcase\n2027-05-15 15:00 · Investor-Founder Matchmaking Window (ayrı başvuru ve organizatör onayı gerekir)\n2027-05-16 10:30 · Cross-Border Fundraising 101\n2027-05-16 13:00 · Founder Office Hours (ayrı başvuru ve organizatör onayı gerekir)\n2027-05-16 16:00 · Closing: Türkiye x Global Builders",
+        "speaker": "sales_agent",
+        "turn_id": "turn_c70f2254fee8d253",
+        "simulation_id": "sim_b8721bc1da121fa6"
+      }
+    },
+    {
+      "event_type": "simulation.turn",
+      "sequence": 5,
+      "payload": {
+        "seq": 3,
+        "text": "Noted. The ticket price feels a bit high to me.",
+        "speaker": "customer",
+        "turn_id": "turn_bb1b5f8fa1dbe5a3",
+        "simulation_id": "sim_b8721bc1da121fa6"
+      }
+    },
+    {
+      "event_type": "simulation.turn",
+      "sequence": 6,
+      "payload": {
+        "seq": 4,
+        "text": "Founder Pass includes the founder sessions. Would you like a quote?",
+        "speaker": "sales_agent",
+        "turn_id": "turn_bc741e7f62b4287c",
+        "simulation_id": "sim_b8721bc1da121fa6"
+      }
+    },
+    {
+      "event_type": "simulation.turn",
+      "sequence": 7,
+      "payload": {
+        "seq": 5,
+        "text": "Anladım, teşekkürler. Detayları WhatsApp ile gönderirseniz memnun olurum.",
+        "speaker": "customer",
+        "turn_id": "turn_f5a94993449f5b09",
+        "simulation_id": "sim_b8721bc1da121fa6"
+      }
+    },
+    {
+      "event_type": "message.received",
+      "sequence": 13,
+      "payload": {
+        "text": "How much is it? Is there any discount?",
+        "sender": "synthetic_customer_ai",
+        "channel": "whatsapp",
+        "direction": "inbound",
+        "thread_id": "thread_2de4b5082725793c",
+        "message_id": "msg_d912bbad96485a9b",
+        "in_reply_to": "msg_d14457451a149992"
+      }
+    },
+    {
+      "event_type": "message.received",
+      "sequence": 17,
+      "payload": {
+        "text": "Bu fiyat uygun. Evet, almak istiyorum, devam edelim.",
+        "sender": "synthetic_customer_ai",
+        "channel": "whatsapp",
+        "direction": "inbound",
+        "thread_id": "thread_2de4b5082725793c",
+        "message_id": "msg_5fabaa3b94542741",
+        "in_reply_to": "msg_8385ec72878ae3e5"
+      }
+    }
+  ],
+  "local_booked_control": {
+    "scenario": "sc_07",
+    "lead": "lead_010",
+    "initial_stage": "booked",
+    "terminal": "ineligible for this journey",
+    "writes": 0,
+    "orders": 0,
+    "meets_official_order_count": false
+  },
+  "local_lost_confirm_checks": {
+    "no_blocked_contact": true,
+    "two_identical_confirm_attempts": true,
+    "one_hold_and_one_order": true,
+    "receipt_reconciled": true
+  },
+  "outbound_whatsapp": [
+    {
+      "message_id": "msg_d14457451a149992",
+      "channel": "whatsapp",
+      "direction": "outbound",
+      "text": "Founder Pass teklifinizi e-postayla göndereyim mi?"
+    },
+    {
+      "message_id": "msg_8385ec72878ae3e5",
+      "channel": "whatsapp",
+      "direction": "outbound",
+      "text": "1 × Founder Pass, 231.20 USD (EARLY20), quote quote_e90a983a401334e4. Do you confirm this order?",
+      "in_reply_to": "msg_d912bbad96485a9b"
+    }
+  ]
+}
