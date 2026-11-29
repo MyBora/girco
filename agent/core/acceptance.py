@@ -165,11 +165,13 @@ def opt_out(text, channel):
                  r"\bliste(?:ler)?(?:niz|iniz)?den\s+(?:çıkar|çıkart|sil)|iletişimi kes", t):
         return "all"
     scopes = set()
-    if re.search(r"aramayın|bir daha arama|(?:do not|don't|never|stop) call|no (?:more )?(?:phone )?calls", t):
+    if re.search(r"aramayın|bir daha arama|(?:^|\bbeni (?:artık )?|\bartık )arama(?=$|[,;.!?]| (?:lütfen|ve|ama)\b)|"
+                 r"(?:do not|don't|never|stop) call|no (?:more )?(?:phone )?calls", t):
         scopes.add("voice")
     if re.search(r"(?:e-?posta|e-?mail)(?:ları|larıma|larınızı|larınız|larını|yla|dan|den|le| ile)?"
                  r"(?: (?:artık|bana|bir daha))* (?:(?:gönderme|yazma|atma)(?:y[ıi]n(?:[ıi]z)?)?\b|istemiyorum\b)|"
-                 r"(?:do not|don't|never|stop) e-?mail|no (?:more )?e-?mails", t):
+                 r"(?:do not|don't|never|stop) e-?mail|no (?:more )?e-?mails|"
+                 r"\b(?:(?:do not|don't|never) send|stop sending) (?:me )?(?:(?:any more|any|more|an) )?e-?mails?\b", t):
         scopes.add("email")
     if re.search(r"whatsapp.{0,18}(?:yazma|gönderme|atma|istemi)|whatsapp(?:'tan|tan| üzerinden) değil|"
                  r"(?:do not|don't|stop|no more) (?:messag\w* (?:me )?(?:on |via )?)?whatsapp", t):
@@ -178,7 +180,9 @@ def opt_out(text, channel):
         return "all"
     if scopes:
         return scopes.pop() if len(scopes) == 1 else "all"
-    if re.search(r"unsubscribe|\bstop\b", t):
+    # A transport stop is a place. A separate stop request in the same message still applies.
+    contact_text = re.sub(r"\b(?:bus|tram|metro|train|subway) stop\b", "", t)
+    if re.search(r"unsubscribe|\bstop\b", contact_text):
         return "all"
     if re.search(r"yazmayın|yazma\b|mesaj atma|don't message|do not message", t):
         return channel if channel in {"whatsapp", "email"} else "all"

@@ -156,6 +156,25 @@ async def test_optout_then_crash_before_session_close_resumes_without_contact(tm
         assert not w.data["messages"] and not w.data["orders"] and not w.data["audit"]
 
 
+async def test_informal_voice_optout_ends_session_before_next_turn(monkeypatch):
+    async with setup() as (world, worker):
+        post = world.post
+
+        def withdraw(path, body, headers, method):
+            status, result = post(path, body, headers, method)
+            if path == "simulations/start":
+                result["next"]["text"] = "Beni artık arama."
+            return status, result
+
+        monkeypatch.setattr(world, "post", withdraw)
+        actor = elif_actor(worker)
+        await actor.run()
+        assert not any(path.endswith("/turns") for _, path, _, _ in world.calls)
+        assert worker.api.store.suppressed(worker.api.run, actor.lead_id) == {"voice"}
+        assert not any(s["active"] for s in world.data["sessions"].values())
+        assert not world.data["messages"] and not world.data["orders"]
+
+
 async def test_late_inbound_wakes_waiter_after_restart(tmp_path):
     path = tmp_path / "waiter.db"
     async with setup(path) as (w, worker):
@@ -257,15 +276,16 @@ async def test_paged_thousand_lead_intake_excludes_optouts_and_stale_booked_crm(
         assert len(w.data["orders"]) == 2 and not w.data["audit"]
 
 
-def test_old_m1_database_backfills_optouts_atomically(tmp_path):
+@pytest.mark.parametrize("version", [0, 2])
+def test_old_database_backfills_optouts_atomically(tmp_path, version):
     path = tmp_path / "old.db"
     db = Store(path)
     event = {"event_id": "old", "lead_id": "lead", "event_type": "message.received", "channel": "email",
-             "message": {"text": "Do not call me"}}
+             "message": {"text": "Beni artık arama."}}
     with db.db:
         db.db.execute("INSERT INTO events VALUES(?,?,?,?,?)", ("run", "old", "lead", "message.received", json.dumps(event)))
         db.db.execute("INSERT INTO leads_local VALUES(?,?,?)", ("run", "lead", json.dumps({"dnc": ["email"]})))
-        db.db.execute("PRAGMA user_version=0")
+        db.db.execute(f"PRAGMA user_version={version}")
     db.close()
     db = Store(path)
     assert db.suppressed("run", "lead") == {"voice", "email"}
@@ -294,6 +314,9 @@ async def test_dev_evaluation_does_not_touch_a_lead_and_refuses_hidden(monkeypat
     ("WhatsApp'tan yazmayın", "whatsapp"), ("Stop calling me", "voice"),
     ("Don't email or call me, please.", "all"), ("Stop emailing me", "email"),
     ("Please stop", "all"), ("Bana ulaşmayın", "all"), ("Send me an email", None),
+    ("Please do not send me any more emails.", "email"), ("Stop sending me emails.", "email"),
+    ("Is there a bus stop near the venue?", None), ("Arama motorunda buldum.", None),
+    ("We're at the bus stop. Stop contacting me.", "all"),
 ])
 def test_opt_out_scope_across_channels(utterance, scope):
     assert opt_out(utterance, "email") == scope
