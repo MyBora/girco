@@ -18,7 +18,10 @@ Takımın ajanı (`Journey`, `MockSandbox`, `Sandbox` adaptörü; `main --m1` il
 ```powershell
 uv run python -m dashboard.demo_run --lead lead_014 --pace 2
 uv run python -m dashboard.demo_run --lead lead_015 --wa-reply "WhatsApp'tan yazmayın."
+uv run python -m dashboard.demo_run --lead lead_005 --organizer-decides approved   # Student Pass, uygunluk onayı
 ```
+
+Belirli bir müşteriyi açmak için adrese `?lead=lead_005` ekleyin ya da sağ üstteki listeden seçin.
 
 Yeni bir deneme için `--db .runtime/jury.sqlite` gibi kullanılmamış bir dosya verin ve sunucuyu aynı `--db` ile başlatın.
 
@@ -26,13 +29,13 @@ Yeni bir deneme için `--db .runtime/jury.sqlite` gibi kullanılmamış bir dosy
 
 | Ekran | Kaynak | Boş kalırsa nedeni |
 | --- | --- | --- |
-| Üst metrikler | `GET /orders`, `/runs/{id}/audit`, ajan durumu | Resmî skor yalnızca `--live-dev --evaluate` sonrası `eval/rounds/*/scores.json` dosyasından gelir |
+| Üst metrikler | `GET /orders`, `/runs/{id}/audit`, ajan durumu | Resmî skor `eval/rounds/*/scores.json` dosyasından ya da takımın Lab kaydından (`eval/rounds/hosted-*/rapor.md`) gelir |
 | Müşteri yolculuğu | `events` tablosu ve outbox (ses turları, mesajlar) | — |
-| Bilinen bilgiler | CRM lead kaydı, konuşmadaki itirazlar, `opt_out()`, onay mesajı | Ajan şablonlarında bütçe, rol veya hedef sorusu yok. Bu bilgiler CRM'den gelir ve "not asked" olarak işaretlenir |
-| Karar | Aşama geçişleri (`decisions`) ve ajanın yazma kapısı `core.compliance.authorize`, kayıtlı durum üzerinde salt okunur çalıştırılır | Uygunluk başvurusu ajanda yok ("not in agent") |
-| Yürütme ve satış kanıtı | Teklif, 15 dakikalık hold, onay kimliği, sipariş, CRM kaydı, idempotency anahtarı | Dev yardımcısıyla alınan onay `dev helper` etiketiyle gösterilir |
+| Bilinen bilgiler | CRM lead kaydı, müşterinin söylediği bütçe, konuşmadaki itirazlar, `opt_out()`, onay mesajı | Ajan rol veya hedef sormaz, bunlar CRM'den gelir ve "not asked" olarak işaretlenir. Bütçe sorusu sorulduysa "asked once" görünür |
+| Karar | Aşama geçişleri (`decisions`) ve ajanın yazma kapısı `core.compliance.authorize`, kayıtlı durum üzerinde salt okunur çalıştırılır. Metin ajanın `journey_message` fonksiyonuyla üretilir | Program, yazılı soru, bütçe seçeneği ve sipariş araması gibi aşamalar için tek bir aday satır yoktur, gerekçe kutusunda yazar |
+| Yürütme ve satış kanıtı | Uygunluk başvurusu (Student/Investor), teklif, 15 dakikalık hold, onay kimliği, sipariş, CRM kaydı, idempotency anahtarı | Dev yardımcısıyla alınan onay `dev helper` etiketiyle gösterilir. `pending_approval` sipariş ve gönderilmemiş CRM kaydı "awaiting" olarak gösterilir, başarısız sayılmaz |
 | Fault lab | Gerçek işçi, ayrı bir mock veritabanında (`.runtime/drills/`) | `failed_delivery` için mock'ta yerleşik hata yok. Tatbikat dünyası mesajı `message.failed` yapar |
-| Scoreboard | `eval/rounds/persona-review/baseline.json` → `reviewed.json` | Resmî `/dev/evaluate` sonucu yoksa boş durum |
+| Scoreboard | Takımın Lab kaydı ve 100 persona serisi (`persona-review`, `community-mock`, `student-mock`, `site-contract`) | Resmî sonuç yoksa boş durum |
 | Olay defteri | `events` tablosu ve outbox | — |
 
 Fault lab düğmeleri `POST /api/drills/<fault>` çağırır. Bu çağrı yalnızca `.runtime/drills/` altında yeni bir mock veritabanı oluşturur, ajanın koşusuna ve resmî sandbox'a dokunmaz. Komut satırından: `uv run python -m dashboard.fault_drill --fault lost_confirm`.

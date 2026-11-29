@@ -5,6 +5,7 @@ difference is a pause before every write so the dashboard shows each step as it 
 
     .venv/bin/python -m dashboard.demo_run --lead lead_014 --pace 2
     .venv/bin/python -m dashboard.demo_run --lead lead_015 --wa-reply "WhatsApp'tan yazmayın."
+    .venv/bin/python -m dashboard.demo_run --lead lead_005 --organizer-decides approved   # Student Pass
 """
 
 import argparse
@@ -40,6 +41,12 @@ async def run(args, db):
     try:
         run_info, leads, tickets, campaigns = await bootstrap(api)
         state = await Journey(api, perception, run_info, leads[args.lead], tickets, campaigns, helper=True).run()
+        if args.organizer_decides and state.get("stage") == "eligibility_wait":
+            # The organizer's review, as the mock models it (same helper the team's tests use).
+            await asyncio.sleep(args.pace)
+            world.decide_eligibility(state["eligibility_id"], args.organizer_decides)
+            run_info, leads, tickets, campaigns = await bootstrap(api)
+            state = await Journey(api, perception, run_info, leads[args.lead], tickets, campaigns, helper=True).run()
         return {"run_id": api.run, "lead": args.lead, "stage": state["stage"], "reason": state.get("terminal"),
                 "order_id": state.get("order_id")}
     finally:
@@ -54,6 +61,8 @@ def main():
     parser.add_argument("--db", type=Path, default=ROOT / ".runtime" / "mock.sqlite")
     parser.add_argument("--wa-reply", help="synthetic customer's WhatsApp reply (mock fixture)")
     parser.add_argument("--email-reply", help="synthetic customer's email reply (mock fixture)")
+    parser.add_argument("--organizer-decides", choices=("approved", "rejected"),
+                        help="Student/Investor: the mock organizer decides the eligibility request, then the journey continues")
     args = parser.parse_args()
     args.db.parent.mkdir(parents=True, exist_ok=True)
     try:

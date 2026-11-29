@@ -26,7 +26,15 @@ export interface Discussed {
 
 export interface Facts {
   source_note: string;
-  budget: { usd: string; source: "crm"; used_by: string } | null;
+  budget: {
+    usd: string;
+    crm_usd: string | null;
+    declared_usd: string | null;
+    declared_seq: number | null;
+    source: "crm" | "customer";
+    asked: boolean;
+    used_by: string;
+  } | null;
   role: { value: string; source: "crm" } | null;
   startup: string | null;
   goal: { value: string; source: "crm" } | null;
@@ -77,6 +85,8 @@ export interface Decision {
 }
 
 export interface Execution {
+  eligibility: { required: boolean; tier_id: string; request_id: string | null; state: string | null; seq: number | null } | null;
+  reconciling: boolean;
   consent: { email_allowed: boolean | null; audit_for_lead: number; suppressed: string[] };
   quote: {
     quote_id: string;
@@ -128,9 +138,10 @@ export interface Proof {
   approval_message_id: string | null;
   approval_source: string | null;
   linked_seqs: number[];
-  checks: Record<string, boolean | null>; // null = pending (e.g. CRM write not yet sent)
+  checks: Record<string, boolean | null>; // null = pending (CRM write not yet sent, organizer approval)
   verified: boolean;
   pending: boolean;
+  pending_reasons: string[];
 }
 
 export interface LeadView {
@@ -223,5 +234,14 @@ export interface Snapshot {
   audit: { lead_id: string; channel: string }[];
   scores: { round: string; file: string; modified_at?: string; reports?: unknown; error?: string }[];
   persona_rounds: PersonaRound[];
+  hosted_lab: {
+    file: string;
+    round: string;
+    scenarios: { id: string; name: string; score: number }[];
+    passed: number;
+    total: number;
+    task_success_pct: number | null;
+    label: string | null;
+  }[];
   drills: Drill[];
 }

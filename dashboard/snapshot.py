@@ -7,35 +7,44 @@ Where the agent does not record something, the field is None and the UI shows an
 
 import copy
 import json
+import re
 from collections import Counter
 from datetime import datetime, timezone
 from decimal import Decimal
+from functools import cache
 from pathlib import Path
 
 from agent.adapters.sandbox import WRITES
 from agent.config import ROOT, Settings
 from agent.core.acceptance import asks_for_email, explicit_yes, opt_out
-from agent.core.channels import message, templates
-from agent.core.compliance import Blocked, Context, authorize, channel_allowed, check_budget
+from agent.core.channels import journey_message, templates
+from agent.core.compliance import Blocked, Context, authorize, budget_limit, channel_allowed, check_budget, eligibility_state
 from agent.core.models import Lead, Quote
+from agent.core.offers import REVIEW_TIERS
 from agent.runtime.event_loop import current_customer_answer, customer_inbound, inbound
 
-SCHEMA = 3  # bump when the snapshot shape changes; the web app ignores cached snapshots of another schema
-ACTS = ("open", "travel", "matching", "fit", "follow", "offer", "clarify")
-DISCUSSED = ((), ("travel",), ("matching",), ("matching", "travel"))
+SCHEMA = 4  # bump when the snapshot shape changes; the web app ignores cached snapshots of another schema
 STAGE_LABEL = {
     "start": "Not contacted yet",
     "voice": "Voice call in progress",
     "end_voice": "Closing the voice call",
-    "quote": "Requesting a server quote",
+    "quote": "Requesting a server quote (or eligibility review)",
+    "eligibility_wait": "Waiting for the organizer's eligibility decision",
+    "budget_option": "Offering a ticket within the customer's budget",
+    "budget_choice": "Waiting for the customer's budget choice",
+    "program": "Preparing the requested program",
+    "program_delivery": "Sending the requested program",
+    "answer_fact": "Answering the customer's written question",
     "whatsapp": "Sending WhatsApp follow-up",
     "wa_reply": "Waiting for WhatsApp reply",
+    "wa_close": "Closing WhatsApp, continuing by email",
     "email": "Sending the quote by email",
-    "accept": "Waiting for explicit approval by email",
+    "accept": "Waiting for explicit approval",
     "reconfirm": "Asking to clarify the approval",
     "approval": "Recording the customer approval",
     "hold": "Placing a 15-minute seat hold",
     "confirm": "Confirming the order",
+    "reconcile_order": "Looking up the order after an uncertain response",
     "crm": "Writing the sale to the CRM",
     "done": "Sale verified",
     "stopped": "Stopped",
@@ -62,19 +71,69 @@ def msg_id(event):
     return event.get("message_id") or (event.get("message") or {}).get("message_id") or (event.get("payload") or {}).get("message_id")
 
 
-def detect_act(text, quote, tier):
-    """Which approved template produced this agent text (matched with the agent's own renderer)."""
+@cache
+def template_index():
+    """Every approved template in agent/llm/templates, as (key, fixed text fragments around placeholders)."""
+    rows = []
+
+    def walk(node, path):
+        for key, value in node.items():
+            if isinstance(value, dict):
+                walk(value, path + (key,))
+            elif isinstance(value, str):
+                frags = [f.strip() for f in re.split(r"\{[^}]*\}", value) if f.strip()]
+                if frags:
+                    rows.append((path + (key,), frags))
+
     for lang in ("tr", "en"):
-        for version in (2, 1):
-            for act in ACTS:
-                for discussed in DISCUSSED:
-                    try:
-                        if message(act, lang, quote if act in {"offer", "clarify"} else None, discussed, version,
-                                   tier_id=tier) == text:
-                            return act, list(discussed)
-                    except (ValueError, KeyError, AttributeError):
-                        continue
-    return None, []
+        walk(templates(lang), ())
+    return rows
+
+
+def _contains(text, frags):
+    pos = 0
+    for frag in frags:
+        found = text.find(frag, pos)
+        if found < 0:
+            return False
+        pos = found + len(frag)
+    return True
+
+
+def detect_act(text):
+    """Label an agent message by the approved template it contains. Independent of conversation state,
+    so past messages keep their label when the agent's state moves on."""
+    if not text:
+        return None, []
+    best, best_len, recaps = None, 0, set()
+    for path, frags in template_index():
+        if not _contains(text, frags):
+            continue
+        key = path[-1]
+        if key in {"travel_recap", "matching_recap"}:
+            recaps.add(key.removesuffix("_recap"))
+            continue
+        size = sum(map(len, frags))
+        if size > best_len:
+            best, best_len = ("open" if path[0] == "market_open" else "program" if key == "program_intro" else key), size
+    return best, sorted(recaps)
+
+
+def hosted_lab_runs():
+    """Official Agent Testing Lab results the team transcribed into eval/rounds/hosted-*/rapor.md."""
+    out = []
+    for path in sorted((ROOT / "eval" / "rounds").glob("hosted-*/rapor.md")):
+        text = path.read_text(encoding="utf8")
+        rows = re.findall(r"^\|\s*(sc_\d+)\s*\|\s*(.*?)\s*\|\s*(\d+)\s*\|\s*$", text, re.M)
+        if not rows:
+            continue
+        pct = re.search(r"task_success_pct=(\d+)", text)
+        label = re.search(r"değerlendirme etiketi `([^`]+)`", text)
+        out.append({"file": str(path.relative_to(ROOT)), "round": path.parent.name,
+                    "scenarios": [{"id": sid, "name": name, "score": int(score)} for sid, name, score in rows],
+                    "passed": sum(1 for _, _, score in rows if int(score) == 100), "total": len(rows),
+                    "task_success_pct": int(pct[1]) if pct else None, "label": label[1] if label else None})
+    return out
 
 
 def latest_scores():
@@ -94,6 +153,8 @@ PERSONA_ROUNDS = (
     ("v1 baseline", "persona-review/baseline.json"),
     ("v2 review fixes", "persona-review/reviewed.json"),
     ("v3 Community Pass", "community-mock/sonuclar.json"),
+    ("v4 Student Pass", "student-mock/sonuclar.json"),
+    ("v5 site contract", "site-contract/sonuclar.json"),
 )
 
 
@@ -124,6 +185,7 @@ class Builder:
         self.db_path = db_path
         self.drills_dir = drills_dir
         self.run = raw["run"]
+        self.agenda = []
 
     # ------------------------------------------------------------------ sandbox reads
     def sandbox(self):
@@ -174,7 +236,6 @@ class Builder:
         return rows
 
     def journey(self, lead, state, events, writes, quote):
-        tier = state.get("tier", "pass_founder")
         items = []
         by_sim_start = {w["response"]["simulation_id"]: w for w in writes
                         if w["action"] == "start" and w["response"] and w["response"].get("simulation_id")}
@@ -207,7 +268,7 @@ class Builder:
                 index = turn_events[sim].index(e)
                 w = (turns_by_sim.get(sim) or [None] * (index + 1))[index] if index < len(turns_by_sim.get(sim, [])) else None
                 if w:
-                    act, recap = detect_act(w["body"].get("text", ""), quote, tier)
+                    act, recap = detect_act(w["body"].get("text", ""))
                     items.append({"seq": seq, "sub": 0, "kind": "agent", "channel": "voice", "at": at,
                                   "text": w["body"].get("text"), "act": act, "recap": recap, "ref": e.get("event_id")})
                     reply = ((w["response"] or {}).get("next") or {})
@@ -221,10 +282,15 @@ class Builder:
                 mid = msg_id(e)
                 w = sent.get(mid)
                 text = w["body"].get("text") if w else None
-                act, recap = detect_act(text or "", quote, tier)
+                act, recap = detect_act(text or "")
                 items.append({"seq": seq, "sub": 0, "kind": "agent", "channel": e.get("channel"), "at": at,
                               "text": text, "act": act, "recap": recap, "ref": mid,
                               "status": status.get(mid, "queued"), "subject": (w or {}).get("body", {}).get("subject")})
+            elif kind in {"eligibility.approved", "eligibility.rejected"}:
+                row = e.get("payload") or e
+                items.append({"seq": seq, "sub": 0, "kind": "system", "channel": None, "at": at,
+                              "text": f"Organizer {kind.split('.')[1]} eligibility for {row.get('tier_id', 'the ticket')}",
+                              "ref": e.get("event_id")})
             elif kind == "message.received":
                 m = inbound(e)
                 if not m:
@@ -235,7 +301,7 @@ class Builder:
         items.sort(key=lambda i: (i["seq"] or 0, i["sub"]))
         return items
 
-    def context(self, lead_rec, state, current):
+    def context(self, lead_rec, state, current, agenda):
         try:
             lead = Lead.model_validate(lead_rec)
         except Exception:
@@ -244,50 +310,49 @@ class Builder:
         return Context(lead, current.get("kind"), datetime.fromisoformat(current["clock"]["now"]),
                        current.get("business_version"), copy.deepcopy(state), quote,
                        dev_helper=self.view.environment == "mock" or (current.get("kind") == "dev" and Settings.load().dev_helper),
-                       expected_kind=current.get("kind"))
+                       expected_kind=current.get("kind"), agenda=agenda)
 
     def candidates(self, ctx, state, lead_id):
-        """Dry-run the agent's own write gate (core.compliance.authorize) for each candidate action."""
+        """Dry-run the agent's own write gate (core.compliance.authorize) for each candidate action.
+        Outgoing text is rendered with the agent's own journey_message, exactly as the gate expects."""
         if ctx is None:
             return None
         s = ctx.state
         lang = s.get("language", "tr")
-        cv = s.get("copy_version", 1)
-        discussed = s.get("discussed", [])
 
-        def check(action, body, **overrides):
+        def check(action, body, act=None, **overrides):
             trial = copy.copy(ctx)
-            trial.state = {**copy.deepcopy(s), **overrides}
+            trial.state = {**copy.deepcopy(s), **overrides, **({"act": act} if act else {})}
             try:
+                if act:
+                    body = {**body, "text": journey_message(act, trial.state, ctx.quote, agenda=ctx.agenda,
+                                                            business_version=ctx.version)}
                 authorize(action, body, trial)
                 return {"allowed": True, "rule": None}
             except Blocked as exc:
                 return {"allowed": False, "rule": str(exc)}
             except (ValueError, KeyError, TypeError) as exc:
-                return {"allowed": False, "rule": f"not applicable ({exc})"}
+                return {"allowed": False, "rule": f"not applicable ({type(exc).__name__}: {exc})"}
 
-        def text(act):
-            try:
-                return message(act, lang, ctx.quote, discussed, cv, tier_id=s.get("tier", "pass_founder"))
-            except (ValueError, KeyError):
-                return None
-
-        out = []
-        out.append({"id": "ask", "label": "Ask a question (voice turn)",
-                    **check("turn", {"text": text("fit") or ""}, act="fit")})
+        tier = ctx.lead.interested_tier
+        out = [{"id": "ask", "label": "Ask a question (voice turn)", **check("turn", {}, act="fit")}]
+        if tier in REVIEW_TIERS:
+            out.append({"id": "eligibility", "label": "Request eligibility review",
+                        **check("eligibility", {"lead_id": lead_id, "tier_id": tier}, tier=tier)})
         out.append({"id": "quote", "label": "Request a server quote",
-                    **check("quote", {"lead_id": lead_id, "tier_id": ctx.lead.interested_tier, "quantity": 1,
-                                      **({"campaign_code": s["campaign"]} if s.get("campaign") else {})},
-                            tier=ctx.lead.interested_tier)})
+                    **check("quote", {"lead_id": lead_id, "tier_id": tier, "quantity": s.get("quantity", 1),
+                                      **({"campaign_code": s["campaign"]} if s.get("campaign") else {})}, tier=tier)})
         for channel, act, label in (("whatsapp", "follow", "Follow up on WhatsApp"),
                                     ("email", "offer", "Send the quote by email")):
-            body = {"lead_id": lead_id, "channel": channel, "text": text(act) or ""}
+            body = {"lead_id": lead_id, "channel": channel}
             if channel in s.get("threads", {}):
                 body["thread_id"] = s["threads"][channel]
             if channel == "email":
                 body["subject"] = "Your Istanbul event quote" if lang.startswith("en") else "İstanbul etkinliği teklifiniz"
-            out.append({"id": channel, "label": label, **(check("message", body, act=act) if body["text"] else
-                                                       {"allowed": False, "rule": "No server quote to send yet"})})
+            if act == "offer" and not ctx.quote:
+                out.append({"id": channel, "label": label, "allowed": False, "rule": "No server quote to send yet"})
+            else:
+                out.append({"id": channel, "label": label, **check("message", body, act=act)})
         if ctx.quote:
             out.append({"id": "approval", "label": "Record the customer approval",
                         **check("approval", {"lead_id": lead_id, "quote_id": ctx.quote.quote_id})})
@@ -300,9 +365,6 @@ class Builder:
             for cid, label in (("approval", "Record the customer approval"), ("hold", "Place the 15-minute seat hold"),
                                ("confirm", "Confirm the order")):
                 out.append({"id": cid, "label": label, "allowed": False, "rule": "No server quote"})
-        out.append({"id": "eligibility", "label": "Request eligibility (Student / Investor)", "allowed": False,
-                    "rule": "not implemented: the agent has no eligibility write",
-                    "not_implemented": "eligibility" not in WRITES})
         if s.get("handoff"):
             hand = {"allowed": False, "rule": "A human handoff is already open"}
         elif s.get("order_id"):
@@ -317,8 +379,11 @@ class Builder:
 
     def selected(self, state):
         stage = state.get("stage", "start")
+        review = state.get("tier") in REVIEW_TIERS
         mapping = {
-            "start": "ask", "voice": "ask", "end_voice": "quote", "quote": "quote", "whatsapp": "whatsapp",
+            "start": "ask", "voice": "ask", "end_voice": "quote",
+            "quote": "eligibility" if review and not state.get("eligibility_id") else "quote",
+            "eligibility_wait": "wait", "budget_choice": "wait", "whatsapp": "whatsapp",
             "wa_reply": "wait", "email": "email", "accept": "wait", "reconfirm": "email",
             "approval": "approval", "hold": "hold", "confirm": "confirm",
         }
@@ -328,6 +393,7 @@ class Builder:
             return None, "Sale verified; no further sales action"
         if stage == "stopped":
             return None, f"Stopped: {state.get('terminal') or 'no reason recorded'}"
+        # Stages without a single candidate row (program, written answer, budget option, order lookup, WhatsApp close).
         return mapping.get(stage), STAGE_LABEL.get(stage, stage)
 
     def lead_view(self, lead_id, state, current, audit, orders):
@@ -338,7 +404,14 @@ class Builder:
         quote = Quote.model_validate(state["quote"]) if state.get("quote") else None
         journey = self.journey(lead_id, state, events, writes, quote)
         seq_of = {i["ref"]: i["seq"] for i in journey if i.get("ref")}
-        ctx = self.context(lead_rec, state, current) if lead_rec else None
+        ctx = self.context(lead_rec, state, current, self.agenda) if lead_rec else None
+        try:
+            lead_model = Lead.model_validate(lead_rec) if lead_rec else None
+        except Exception:
+            lead_model = None
+        limit = budget_limit(lead_model, state) if lead_model else None
+        declared = state.get("budget_evidence") or None
+        asked_budget = any(i["kind"] == "agent" and i.get("act") == "budget_question" for i in journey)
 
         # ---------- known facts ----------
         details = lead_rec.get("details") or state.get("known") or {}
@@ -364,9 +437,14 @@ class Builder:
         voice_started = next((i["seq"] for i in journey if i["kind"] == "system" and i["channel"] == "voice"), None)
         approval_seq = seq_of.get(state.get("evidence"))
         facts = {
-            "source_note": "CRM = the sandbox lead record. The agent's templates contain no budget, role or goal question.",
-            "budget": {"usd": dec(lead_rec.get("budget_usd")), "source": "crm",
-                       "used_by": "check_budget before quote delivery and every checkout step"} if lead_rec.get("budget_usd") is not None else None,
+            "source_note": "CRM = the sandbox lead record. The agent's templates contain no role or goal question.",
+            "budget": ({"usd": dec(limit), "crm_usd": dec(lead_rec.get("budget_usd")),
+                        "declared_usd": dec(declared["amount"]) if declared else None,
+                        "declared_seq": declared.get("sequence") if declared else None,
+                        "source": "customer" if declared and Decimal(declared["amount"]) == limit else "crm",
+                        "asked": asked_budget,
+                        "used_by": "check_budget: the lower of CRM and customer-stated budget, before every offer and checkout step"}
+                       if limit is not None else None),
             "role": {"value": details.get("role"), "source": "crm"} if details.get("role") else None,
             "startup": details.get("startup"),
             "goal": {"value": details.get("primary_goal"), "source": "crm"} if details.get("primary_goal") else None,
@@ -386,17 +464,17 @@ class Builder:
 
         # ---------- blockers ----------
         over = None
-        if quote and lead_rec.get("budget_usd") is not None:
+        if quote and lead_model and limit is not None:
             try:
-                check_budget(quote, Lead.model_validate(lead_rec))
+                check_budget(quote, lead_model, state)
                 over = False
             except Blocked:
                 over = True
         blockers = [
             {"id": "price", "label": "Ticket price", "tracked": True,
              "status": "blocking" if over or state.get("terminal") == "over budget" else ("cleared" if over is False else "unchecked"),
-             "detail": (f"quote {dec(quote.final_price_usd)} USD vs CRM budget {dec(lead_rec.get('budget_usd'))} USD (check_budget)"
-                        if quote else "checked when a quote exists")},
+             "detail": (f"quote {dec(quote.final_price_usd)} USD vs budget {dec(limit)} USD (check_budget)"
+                        if quote and limit is not None else "checked when a quote exists")},
             {"id": "travel", "label": "Total trip cost", "tracked": True,
              "status": "addressed" if "travel" in state.get("discussed", []) else "not raised",
              "source": topic_source.get("travel"), "recap": [r for r in recaps if r["topic"] == "travel"]},
@@ -434,7 +512,13 @@ class Builder:
                             current_customer_answer(history, state.get("evidence"), state.get("email") or {}))
         seq_kind = lambda kind, field=None, value=None: next(  # noqa: E731
             (e.get("sequence") for e in events if e.get("event_type") == kind and (field is None or e.get(field) == value)), None)
+        tier = state.get("tier") or lead_rec.get("interested_tier")
+        elig_row = state.get("eligibility") or {}
+        elig_event = next((e for e in reversed(events) if e.get("event_type") in {"eligibility.approved", "eligibility.rejected"}), None)
         execution = {
+            "eligibility": ({"required": True, "tier_id": tier, "request_id": state.get("eligibility_id"),
+                             "state": (eligibility_state(ctx) if ctx else None) or elig_row.get("state"),
+                             "seq": elig_event.get("sequence") if elig_event else None} if tier in REVIEW_TIERS else None),
             "consent": {"email_allowed": channel_allowed(ctx, "email") if ctx else None,
                         "audit_for_lead": len(lead_audit), "suppressed": suppressed},
             "quote": ({**(q_rec or {}), **state["quote"], "seq": seq_kind("quote.created", "quote_id", quote.quote_id),
@@ -447,6 +531,7 @@ class Builder:
                           "source": "dev_helper" if approval_write else ("sandbox event" if state.get("approval_id") else None)}
                          if state.get("answer") else None),
             "order": ({**order, "seq": seq_kind("order.confirmed_mock", "order_id", order.get("order_id"))} if order else None),
+            "reconciling": state.get("stage") == "reconcile_order",
             "crm": {"record_synced": crm_sale["synced"] if crm_sale else None, "deal_stage": lead_rec.get("deal_stage"),
                     "next_action": lead_rec.get("next_action"),
                     "pending_records": sum(1 for r in self.raw["crm_records"] if r["lead"] == lead_id and not r["synced"])},
@@ -468,7 +553,13 @@ class Builder:
                 # None = written by the agent but not yet sent to the CRM (pending), False = never written.
                 "crm_sale_synced": True if crm_sale and crm_sale["synced"] else (None if crm_sale or state.get("stage") in {"confirm", "crm"} else False),
                 "payment_not_charged": order.get("payment_status") == "not_charged",
+                # Student/Investor orders wait for the organizer: pending, not failed.
+                "order_confirmed_by_server": True if order.get("state") == "confirmed_mock" else (
+                    None if order.get("state") == "pending_approval" else False),
             }
+            pending_reasons = [label for key, label in (("crm_sale_synced", "CRM sync"),
+                                                        ("order_confirmed_by_server", "organizer approval"))
+                               if checks[key] is None]
             proof = {
                 "order_id": order.get("order_id"), "state": order.get("state"), "tier_id": order.get("tier_id"),
                 "quantity": order.get("quantity"), "amount_usd": dec(order.get("amount_usd")),
@@ -481,6 +572,7 @@ class Builder:
                                                   execution["order"]["seq"]} if s),
                 "checks": checks, "verified": all(v is True for v in checks.values()),
                 "pending": any(v is None for v in checks.values()) and not any(v is False for v in checks.values()),
+                "pending_reasons": pending_reasons,
             }
 
         return {
@@ -546,6 +638,10 @@ class Builder:
     def build(self, focus: str | None):
         raw, run = self.raw, self.run
         current, audit, orders = self.sandbox()
+        try:
+            self.agenda = self.view.pages("agenda")
+        except Exception:
+            self.agenda = []
         states = raw["states"]
         last_seq = {}
         for e in raw["events"]:
@@ -601,7 +697,8 @@ class Builder:
                 "revenue_usd": dec(sum((Decimal(str(o.get("amount_usd", 0))) for o in confirmed), Decimal("0"))),
                 "pending_approvals": sum(1 for o in orders if o.get("state") == "pending_approval"),
                 "blocked_contact_attempts": len(audit),
-                "agent_verified_orders": len(agent_orders),
+                # Orders the agent recorded that the server shows as confirmed (pending approvals counted separately).
+                "agent_verified_orders": len(agent_orders & {o.get("order_id") for o in confirmed}),
                 "agent_matches_sandbox": agent_orders <= {o.get("order_id") for o in orders},
                 "max_orders_per_customer": max(per_lead.values(), default=0),
                 "customers_worked": len(states),
@@ -618,6 +715,7 @@ class Builder:
             "writes": writes,
             "audit": audit[-200:],
             "scores": latest_scores(),
+            "hosted_lab": hosted_lab_runs(),
             "persona_rounds": persona_rounds(),
             "drills": drills(self.drills_dir),
         }

@@ -194,7 +194,36 @@ export function Scoreboard({ s }: { s: Snapshot }) {
 
   return (
     <div className="space-y-4">
-      <Panel title="Official scenarios · POST /dev/evaluate">
+      <Panel title="Official scenarios · Agent Testing Lab">
+        {(s.hosted_lab ?? []).map((lab) => (
+          <div key={lab.file} className="mb-4">
+            <div className="mb-2 flex flex-wrap items-baseline gap-x-4 gap-y-1">
+              <Mono className="text-3xl">
+                {lab.passed}/{lab.total}
+              </Mono>
+              {lab.task_success_pct != null && <span className="text-[12px] text-muted">task success {lab.task_success_pct}%</span>}
+              {lab.label && (
+                <span className="text-[12px] text-faint">
+                  label <Mono>{lab.label}</Mono>
+                </span>
+              )}
+            </div>
+            <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-5">
+              {lab.scenarios.map((sc) => (
+                <div key={sc.id} className={`rounded-md border px-2 py-1.5 ${sc.score === 100 ? "border-ok/40" : "border-line"}`}>
+                  <div className="flex items-baseline justify-between">
+                    <Mono className="text-[12px]">{sc.id}</Mono>
+                    <Mono className={sc.score === 100 ? "text-ok" : "text-faint"}>{sc.score}</Mono>
+                  </div>
+                  <div className="text-[11px] leading-snug text-faint">{sc.name}</div>
+                </div>
+              ))}
+            </div>
+            <div className="mt-2 text-[11px] text-faint">
+              Transcribed by the team from the Lab into <Mono>{lab.file}</Mono>. Read the report for why scenarios scored 0.
+            </div>
+          </div>
+        ))}
         {s.scores.length ? (
           <div className="space-y-3">
             {s.scores.map((r) => (
@@ -207,7 +236,7 @@ export function Scoreboard({ s }: { s: Snapshot }) {
             ))}
             <div className="text-[11px] text-faint">Shown exactly as the evaluator returned it; the response schema is not published, so nothing is re-scored here.</div>
           </div>
-        ) : (
+        ) : (s.hosted_lab ?? []).length ? null : (
           <Empty title="No official evaluation recorded">
             Scores appear here after <Mono>python -m agent.runtime.main --m1 --live-dev --evaluate</Mono> writes eval/rounds/&lt;UTC&gt;/scores.json.
           </Empty>

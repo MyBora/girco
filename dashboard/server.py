@@ -24,7 +24,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 from agent.config import ROOT
-from dashboard.snapshot import Builder, now_iso
+from dashboard.snapshot import SCHEMA, Builder, now_iso
 from dashboard.sources import LiveView, MockView, read_agent_db
 
 HERE = Path(__file__).resolve().parent
@@ -78,7 +78,9 @@ class Dashboard:
         for name in (lead, None):
             path = self.cache_file(name)
             if path.exists():
-                return json.loads(path.read_text(encoding="utf8"))
+                data = json.loads(path.read_text(encoding="utf8"))
+                if data.get("meta", {}).get("schema") == SCHEMA:  # never replay another version's snapshot
+                    return data
         return None
 
 

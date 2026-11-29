@@ -114,3 +114,83 @@ async def test_checkout_steps_are_candidates_checked_by_the_agent_gate(tmp_path)
     for step in ("approval", "hold", "confirm"):
         assert cands[step]["rule"] == "Missing current unconditional customer approval"
     assert lead["proof"] is None
+
+
+async def review_journey(path, lead, decision=None):
+    """Student/Investor journey; optionally the mock organizer decides and the journey continues."""
+    db = Store(path)
+    world = MockSandbox(db.db)
+    api = Sandbox("mock", db, transport=world.transport, sleep=lambda _: asyncio.sleep(0))
+    run, leads, tickets, campaigns = await bootstrap(api)
+    state = await Journey(api, Perception(db), run, leads[lead], tickets, campaigns, True, wait_seconds=0.01).run()
+    if decision:
+        world.decide_eligibility(state["eligibility_id"], decision)
+        run, leads, tickets, campaigns = await bootstrap(api)
+        await Journey(api, Perception(db), run, leads[lead], tickets, campaigns, True, wait_seconds=0.01).run()
+    await api.close()
+    db.close()
+
+
+@pytest.mark.parametrize("lead", ["lead_005", "lead_002"])
+async def test_review_tier_waits_for_the_organizer(tmp_path, lead):
+    path = tmp_path / "run.sqlite"
+    await review_journey(path, lead)
+    view = snapshot(path, lead)["lead"]
+    cands = {c["id"]: c for c in view["decision"]["candidates"]}
+    assert view["stage"] == "eligibility_wait" and view["decision"]["selected"] == "wait"
+    assert view["execution"]["eligibility"]["state"] == "requested" and view["proof"] is None
+    assert cands["quote"]["rule"] == "Ticket eligibility is not approved"
+
+
+async def test_approved_student_order_is_pending_not_failed(tmp_path):
+    path = tmp_path / "run.sqlite"
+    await review_journey(path, "lead_005", "approved")
+    snap = snapshot(path, "lead_005")
+    view = snap["lead"]
+    assert view["execution"]["eligibility"]["state"] == "approved"
+    assert view["execution"]["order"]["state"] == "pending_approval" and snap["metrics"]["pending_approvals"] == 1
+    proof = view["proof"]
+    assert proof["pending"] and proof["pending_reasons"] == ["organizer approval"] and not proof["verified"]
+    assert not [k for k, v in proof["checks"].items() if v is False]
+
+
+async def test_rejected_student_stops_without_order(tmp_path):
+    path = tmp_path / "run.sqlite"
+    await review_journey(path, "lead_005", "rejected")
+    view = snapshot(path, "lead_005")["lead"]
+    assert view["execution"]["eligibility"]["state"] == "rejected"
+    assert view["proof"] is None and view["execution"]["order"] is None
+
+
+@pytest.mark.parametrize("lead,decision", [("lead_014", None), ("lead_003", None), ("lead_005", "approved")])
+async def test_every_agent_message_matches_an_approved_template(tmp_path, lead, decision):
+    path = tmp_path / "run.sqlite"
+    if decision:
+        await review_journey(path, lead, decision)
+    else:
+        await journey(path, lead=lead)
+    agent_items = [i for i in snapshot(path, lead)["lead"]["journey"] if i["kind"] == "agent"]
+    assert agent_items and all(i["act"] for i in agent_items)
+
+
+def test_hosted_lab_report_is_read_as_recorded():
+    from dashboard.snapshot import hosted_lab_runs
+
+    runs = {r["round"]: r for r in hosted_lab_runs()}
+    lab = runs["hosted-open-lab-20261129"]
+    assert (lab["passed"], lab["total"], lab["task_success_pct"]) == (2, 10, 20)
+    assert {s["id"] for s in lab["scenarios"] if s["score"] == 100} == {"sc_05", "sc_06"}
+
+
+def test_server_never_replays_a_snapshot_from_another_schema(tmp_path):
+    import json as _json
+
+    from dashboard.server import Dashboard
+    from dashboard.snapshot import SCHEMA
+
+    app = Dashboard(tmp_path / "missing.sqlite", None, tmp_path / "cache", tmp_path / "drills", 10)
+    app.cache_dir.mkdir()
+    app.cache_file(None).write_text(_json.dumps({"meta": {"schema": SCHEMA - 1}}))
+    assert app.cached(None) is None
+    app.cache_file(None).write_text(_json.dumps({"meta": {"schema": SCHEMA}}))
+    assert app.cached(None)["meta"]["schema"] == SCHEMA

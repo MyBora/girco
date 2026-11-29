@@ -22,6 +22,9 @@ function readRoute(): Route {
 
 const LEAD_KEY = "girco.dashboard.lead";
 function readLead(): string | null {
+  // ?lead=lead_005 in the URL wins (bookmarkable for the demo), then the viewer's last choice.
+  const fromUrl = new URLSearchParams(window.location.search).get("lead");
+  if (fromUrl && /^[A-Za-z0-9_-]{1,128}$/.test(fromUrl)) return fromUrl;
   try {
     return localStorage.getItem(LEAD_KEY);
   } catch {

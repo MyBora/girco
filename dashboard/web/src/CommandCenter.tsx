@@ -24,6 +24,7 @@ function Tile({ label, value, sub, empty }: { label: string; value: React.ReactN
 export function Metrics({ s }: { s: Snapshot }) {
   const m = s.metrics;
   const score = s.scores.filter((x) => !x.error).at(-1);
+  const lab = (s.hosted_lab ?? []).at(-1);
   return (
     <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
       <Tile
@@ -36,7 +37,7 @@ export function Metrics({ s }: { s: Snapshot }) {
           </>
         }
       />
-      <Tile label="Mock revenue" value={usd(m.revenue_usd)} sub="sum of amount_usd · payment not charged" />
+      <Tile label="Mock revenue" value={usd(m.revenue_usd)} sub="confirmed orders only · pending approvals excluded · not charged" />
       <Tile label="Pending approvals" value={m.pending_approvals} sub="orders in pending_approval (GET /orders)" />
       <Tile
         label="Blocked contact attempts"
@@ -50,6 +51,12 @@ export function Metrics({ s }: { s: Snapshot }) {
       />
       {score ? (
         <Tile label="Latest official scenario score" value={<span className="text-[18px]">{score.round}</span>} sub={<>see Scoreboard · {score.file}</>} />
+      ) : lab ? (
+        <Tile
+          label="Latest official scenario score"
+          value={`${lab.passed}/${lab.total}`}
+          sub={<>Agent Testing Lab{lab.task_success_pct != null && <> · task success {lab.task_success_pct}%</>} · transcribed in {lab.file}</>}
+        />
       ) : (
         <Tile label="Latest official scenario score" value="—" empty sub="no /dev/evaluate run recorded (eval/rounds/*/scores.json)" />
       )}
@@ -178,13 +185,28 @@ export function KnownFacts({ facts }: { facts: Facts }) {
   };
   return (
     <div>
-      <FactRow label="Budget" src={facts.budget && <><CrmTag /><NotAsked /></>}>
+      <FactRow
+        label="Budget"
+        src={
+          facts.budget && (
+            <>
+              {facts.budget.source === "customer" ? <SeqLink seq={facts.budget.declared_seq} /> : <CrmTag />}
+              {facts.budget.asked ? <Badge>asked once</Badge> : <NotAsked />}
+            </>
+          )
+        }
+      >
         {facts.budget ? (
           <>
-            <Mono>{usd(facts.budget.usd)}</Mono> <span className="text-[11px] text-faint">· {facts.budget.used_by}</span>
+            <Mono>{usd(facts.budget.usd)}</Mono>{" "}
+            <span className="text-[11px] text-faint">
+              · {facts.budget.source === "customer" ? "stated by the customer" : "from CRM"}
+              {facts.budget.crm_usd && facts.budget.declared_usd && <> (CRM {usd(facts.budget.crm_usd)}, customer {usd(facts.budget.declared_usd)})</>}
+            </span>
+            <div className="text-[11px] text-faint">{facts.budget.used_by}</div>
           </>
         ) : (
-          <span className="text-faint">not in CRM</span>
+          <span className="text-faint">no budget known</span>
         )}
       </FactRow>
       <FactRow label="Role" src={facts.role && <><CrmTag /><NotAsked /></>}>
@@ -423,7 +445,11 @@ function HoldClock({ s, expires }: { s: Snapshot; expires: string }) {
   );
 }
 
-const ACTIVE: Record<string, number> = { start: 0, voice: 0, end_voice: 0, quote: 1, whatsapp: 1, wa_reply: 1, email: 1, accept: 3, reconfirm: 3, approval: 3, hold: 2, confirm: 4, crm: 5, done: 7, stopped: -1 };
+const ACTIVE: Record<string, number> = {
+  start: 0, voice: 0, end_voice: 0, quote: 1, eligibility_wait: 8, budget_option: 1, budget_choice: 1, program: 1,
+  program_delivery: 1, answer_fact: 1, whatsapp: 1, wa_reply: 1, wa_close: 1, email: 1, accept: 3, reconfirm: 3,
+  approval: 3, hold: 2, confirm: 4, reconcile_order: 4, crm: 5, done: 7, stopped: -1,
+};
 
 export function Checklist({ s, lead, large = false }: { s: Snapshot; lead: LeadView; large?: boolean }) {
   const ex: Execution = lead.execution;
@@ -443,6 +469,28 @@ export function Checklist({ s, lead, large = false }: { s: Snapshot; lead: LeadV
           email {ex.consent.email_allowed ? "permitted" : "not permitted"} · audit entries <Mono>{ex.consent.audit_for_lead}</Mono>
           {ex.consent.suppressed.length > 0 && <> · opted out: {ex.consent.suppressed.join(", ")}</>}
         </Step>
+        {ex.eligibility && (
+          <Step
+            large={large}
+            title="Eligibility review (organizer)"
+            state={ex.eligibility.state === "approved" ? "verified" : ex.eligibility.state === "rejected" ? "na" : ex.eligibility.request_id ? "pending" : pending(8)}
+          >
+            {ex.eligibility.request_id ? (
+              <>
+                <Mono className="text-ink">{ex.eligibility.request_id}</Mono> · <Mono>{ex.eligibility.state ?? "requested"}</Mono> <SeqLink seq={ex.eligibility.seq} />
+                <div>
+                  {ex.eligibility.state === "approved"
+                    ? "approved: quote and checkout may proceed"
+                    : ex.eligibility.state === "rejected"
+                      ? <span className="text-warn">rejected by the organizer: sale stopped, nothing promised</span>
+                      : "waiting for the organizer; no quote or promise until approved"}
+                </div>
+              </>
+            ) : (
+              `${TIER_LABEL[ex.eligibility.tier_id] ?? ex.eligibility.tier_id} needs organizer approval before any quote`
+            )}
+          </Step>
+        )}
         <Step large={large} title="Server quote" state={ex.quote ? (ex.quote.within_budget ? "verified" : "pending") : pending(1)}>
           {ex.quote ? (
             <>
@@ -494,10 +542,17 @@ export function Checklist({ s, lead, large = false }: { s: Snapshot; lead: LeadV
           {ex.order ? (
             <>
               <Mono className="text-ink">{ex.order.order_id}</Mono> · <Mono>{ex.order.state}</Mono> · payment {ex.order.payment_status} <SeqLink seq={ex.order.seq} />
+              {ex.order.state === "pending_approval" && <div className="text-warn">awaiting the organizer's approval of this order</div>}
             </>
+          ) : ex.reconciling ? (
+            <span className="text-warn">response uncertain: looking up the existing order with the same key, never re-booking</span>
           ) : null}
         </Step>
-        <Step large={large} title="CRM synced" state={ex.order ? (ex.crm.record_synced && ex.crm.deal_stage === "booked" ? "verified" : "pending") : pending(5)}>
+        <Step
+          large={large}
+          title="CRM synced"
+          state={ex.order ? (ex.crm.record_synced && (ex.crm.deal_stage === "booked" || ex.order.state === "pending_approval") ? "verified" : "pending") : pending(5)}
+        >
           {ex.order || ex.crm.deal_stage ? (
             <>
               deal stage <Mono className="text-ink">{ex.crm.deal_stage ?? "—"}</Mono>
@@ -535,7 +590,7 @@ export function ProofCard({ proof, large = false }: { proof: Proof | null; large
         {proof.verified ? (
           <Badge tone="ok">all checks pass</Badge>
         ) : proof.pending ? (
-          <Badge tone="warn">CRM sync in progress</Badge>
+          <Badge tone="warn">{proof.pending_reasons?.length ? `awaiting ${proof.pending_reasons.join(" and ")}` : "pending"}</Badge>
         ) : (
           <Badge tone="bad">a check failed</Badge>
         )}

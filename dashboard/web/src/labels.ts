@@ -9,6 +9,19 @@ export const ACT_LABEL: Record<string, string> = {
   follow: "WhatsApp follow-up",
   offer: "quote + closing question",
   clarify: "asks to clarify approval",
+  program: "sends the requested program",
+  budget_question: "asks: ticket price or total budget?",
+  community_option: "offers Community Pass within budget",
+  list_price: "states the current list price",
+  quote_after_travel: "offers a priced next step",
+  student_requested: "eligibility submitted · not guaranteed",
+  student_requested_here: "eligibility submitted · not guaranteed",
+  student_documents: "asks for student document",
+  student_documents_here: "asks for student document",
+  student_rejected: "eligibility rejected · sale stopped",
+  investor_requested: "eligibility submitted · not guaranteed",
+  investor_requested_here: "eligibility submitted · not guaranteed",
+  investor_rejected: "eligibility rejected · sale stopped",
 };
 
 export const TIER_LABEL: Record<string, string> = {
@@ -22,12 +35,13 @@ export const CHECK_LABEL: Record<string, string> = {
   order_matches_quote: "Order amount, tier, quantity = server quote",
   order_matches_hold: "Order consumed the agent's hold",
   one_order_for_customer: "Exactly one order for this customer",
-  within_crm_budget: "Price within CRM budget",
+  within_crm_budget: "Price within budget (CRM and customer-stated)",
   explicit_unconditional_yes: "Explicit, unconditional yes",
   approval_is_latest_customer_answer: "Approval is the latest customer answer",
   no_blocked_contact_attempts: "No blocked contact attempts (audit)",
   crm_sale_synced: "Sale written to the CRM",
   payment_not_charged: "Payment not charged (mock order)",
+  order_confirmed_by_server: "Order confirmed by the server",
 };
 
 export const FAULT_LABEL: Record<string, string> = {
