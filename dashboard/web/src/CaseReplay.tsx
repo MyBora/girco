@@ -19,10 +19,10 @@ function frame(event: Entry, turns: JourneyItem[]): Frame {
   const p = { ...raw, ...object(raw.payload) };
   const title = titles[event.type] ?? event.type.replace(/[._]/g, " ");
   const lines = turns.filter(t => (t.kind === "customer" || t.kind === "agent") && t.text)
-    .map(t => ({speaker: t.kind === "customer" ? "Customer" : "ATLAS", text: t.text!}));
+    .map(t => ({speaker: t.kind === "customer" ? "Customer" : "Atlas", text: t.text!}));
   if (!lines.length && typeof p.text === "string" && p.text) {
     const customer = p.speaker === "customer" || p.sender === "synthetic_customer_ai";
-    lines.push({speaker: customer ? "Customer" : p.speaker === "sales_agent" || p.speaker === "agent" || p.direction === "outbound" ? "Sales agent" : "Recorded turn", text: p.text});
+    lines.push({speaker: customer ? "Customer" : p.speaker === "sales_agent" || p.speaker === "agent" || p.direction === "outbound" ? "Atlas" : "Recorded turn", text: p.text});
   }
   const amount = event.type === "quote.created" ? p.final_price_usd : p.amount_usd;
   const price = (typeof amount === "number" || (typeof amount === "string" && amount.trim())) && Number.isFinite(Number(amount))
@@ -197,7 +197,7 @@ function Playback({ frames, customer, proof }: { frames: Frame[]; customer: stri
   </div>;
 }
 
-export function CaseReplay({ s, requested, choose }: { s: Snapshot; requested: string | null; choose: (id: string) => void }) {
+export function CaseReplay({ s, requested }: { s: Snapshot; requested: string | null }) {
   const events = s.ledger.filter(e => e.seq != null && e.lead_id && e.type !== "persona.selected" && e.type !== "message.delivered")
     .sort((a,b) => a.seq! - b.seq!);
   const ids = [...new Set(events.map(e => e.lead_id!))];
@@ -212,9 +212,7 @@ export function CaseReplay({ s, requested, choose }: { s: Snapshot; requested: s
   return <section className="case-playback">
     <header className="playback-heading"><div><h1 className="page-title">Case replay</h1>
       {id && <a className="return-to-case" href={`?lead=${encodeURIComponent(id)}#/`}>← Customer file</a>}</div>
-      {id && <label>Customer<select value={id} onChange={e => choose(e.target.value)}>
-        {(ids.includes(id) ? ids : [id,...ids]).map(lid => <option key={lid} value={lid}>{names.get(lid) ?? lid} · {lid}</option>)}
-      </select></label>}</header>
+      </header>
     {frames.length ? <Playback key={s.meta.run_id + "/" + id} frames={frames} proof={s.lead?.lead_id === id ? s.lead.proof : null} customer={(id && names.get(id)) || "Customer"} /> :
       <p className="scene-empty">No customer events in the current ledger for this selection.</p>}
   </section>;

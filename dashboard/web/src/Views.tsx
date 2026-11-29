@@ -1,11 +1,13 @@
 import { Fragment, useMemo, useState } from "react";
-import type { Drill, Snapshot } from "./types";
+import type { Drill, LeadView, OrderEvidence, Snapshot } from "./types";
 import { CaseConversation, ProofCard, RunOverview, usd } from "./CommandCenter";
 import { OfficialResults } from "./OfficialResults";
 import { EVENT_LABEL, FAULT_LABEL, PERSONA_CHECK, TIER_LABEL } from "./labels";
 import { ChannelIcon, Empty, Icon, Mono, PageHeading, Panel, Segmented, StepIcon, utcTime } from "./ui";
 
 // ================= Presentation mode =================
+// Five-minute jury view: the conversation on the left, one receipt on the right that walks
+// price → the customer's own yes → the server's order, each linked back to its sandbox event.
 export function Presentation({ s }: { s: Snapshot }) {
   const lead = s.lead;
   if (!lead) return <RunOverview s={s} />;
@@ -20,24 +22,63 @@ export function Presentation({ s }: { s: Snapshot }) {
           <p>{ticket ? TIER_LABEL[ticket] ?? ticket : lead.stage_label}</p>
           <h1>{lead.name ?? lead.lead_id}</h1>
         </div>
-        {confirmation && <a href={`?lead=${encodeURIComponent(lead.lead_id)}#/replay?seq=${confirmation.seq}`}>
-          Replay order evidence <Icon.arrow size={14} />
-        </a>}
       </header>
       <div className="stage-body">
         <CaseConversation key={lead.lead_id} lead={lead} ledger={s.ledger} large />
-        <section className="stage-receipt" aria-label={evidence ? "Order evidence" : "Sale outcome"}>
-          {evidence ? <div className="stage-order">
-            <h2>Sandbox order confirmed</h2>
-            <p className="stage-order-amount">{usd(evidence.ordered_usd)}</p>
-            <dl>
-              <div><dt>Server quote</dt><dd>{usd(evidence.quoted_usd)}</dd></div>
-              <div><dt>Agent journal</dt><dd>{evidence.local_order_match ? "Order ID matches" : "No matching order ID"}</dd></div>
-            </dl>
-            <p className="stage-order-id"><Mono>{evidence.order_id}</Mono></p>
-          </div> : <ProofCard key={lead.proof?.order_id ?? lead.lead_id} lead={lead} />}
+        <section className="stage-receipt" aria-label={evidence ? "Order receipt" : "Sale outcome"}>
+          {evidence && confirmation ? <StageReceipt lead={lead} evidence={evidence} orderSeq={confirmation.seq!} /> : <ProofCard key={lead.proof?.order_id ?? lead.lead_id} lead={lead} />}
         </section>
       </div>
+    </div>
+  );
+}
+
+function StageReceipt({ lead, evidence, orderSeq }: { lead: LeadView; evidence: OrderEvidence; orderSeq: number }) {
+  const proof = lead.proof;
+  const quote = evidence.links.find(l => l.field === "quote_id");
+  const approvalLink = evidence.links.find(l => l.field === "approval_id");
+  const approval = proof?.approval_message_id ? lead.journey.find(j => j.kind === "customer" && j.ref === proof.approval_message_id) : undefined;
+  const checks = proof ? Object.values(proof.checks) : [];
+  const passed = checks.filter(v => v === true).length;
+  const failed = checks.filter(v => v === false).length;
+  const replay = (seq: number) => `?lead=${encodeURIComponent(lead.lead_id)}#/replay?seq=${seq}`;
+  const notCharged = proof?.checks.payment_not_charged === true;
+  return (
+    <div className="stage-order">
+      <h2>Sandbox order confirmed</h2>
+      <p className="stage-order-amount">{usd(evidence.ordered_usd)}</p>
+      {(proof || notCharged) && <p className="stage-order-ticket">{[proof ? `${TIER_LABEL[proof.tier_id] ?? proof.tier_id} × ${proof.quantity}` : null, notCharged ? "No payment collected" : null].filter(Boolean).join(" · ")}</p>}
+
+      <dl className="stage-price">
+        {proof?.base_price_usd != null && <div><dt>List price</dt><dd>{usd(proof.base_price_usd)}</dd></div>}
+        {proof?.discount_usd != null && Number(proof.discount_usd) > 0 && <div><dt>{proof.campaign_code ?? "Discount"}</dt><dd>−{usd(proof.discount_usd)}</dd></div>}
+        <div className="stage-price-total"><dt>Server quote</dt>
+          <dd>{usd(evidence.quoted_usd)}{quote?.sequence != null && <a href={replay(quote.sequence)} aria-label={`Server quote, event ${quote.sequence}`}><Mono>#{quote.sequence}</Mono></a>}</dd></div>
+      </dl>
+      {evidence.price_matches === false && <p className="stage-checks text-warn">The order amount differs from the server quote</p>}
+      {quote && quote.status !== "matched" && <p className="stage-checks text-warn">{quote.status === "conflict" ? "The order names a different quote than the one sent" : "The quote behind this order is not in the event log"}</p>}
+
+      {approval?.text && <figure className="stage-approval">
+        <figcaption>
+          <span>Customer’s answer</span>
+          <span className="stage-approval-meta">{approval.channel && <ChannelIcon channel={approval.channel} size={14} />}
+            {approval.seq != null && <a href={replay(approval.seq)} aria-label={`Customer answer, event ${approval.seq}`}><Mono>#{approval.seq}</Mono></a>}</span>
+        </figcaption>
+        <blockquote>“{approval.text}”</blockquote>
+        {approvalLink?.status === "matched" && approvalLink.sequence != null && <p>Approval recorded by the sandbox · <a href={replay(approvalLink.sequence)}><Mono>#{approvalLink.sequence}</Mono></a></p>}
+      </figure>}
+
+      <div className="stage-order-ref">
+        <div>
+          <small>Order</small>
+          <Mono>{evidence.order_id}</Mono>
+          <span>{evidence.local_order_match ? "Order ID matches the agent journal" : "Order ID missing from the agent journal"}</span>
+        </div>
+        <a className="action" href={replay(orderSeq)}>Order evidence <Icon.arrow size={14} /></a>
+      </div>
+      {proof && checks.length > 0 && <p className={`stage-checks ${failed ? "text-warn" : "text-ok"}`}>
+        {failed ? `Agent checks ${passed} of ${checks.length} passed · review in the customer file` : `All ${checks.length} agent checks passed`}
+      </p>}
     </div>
   );
 }

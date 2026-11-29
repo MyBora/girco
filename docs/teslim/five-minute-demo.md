@@ -12,7 +12,7 @@ Four slides, including the demo. Rehearse to 4:45 and leave 15 seconds for switc
 ## Demo sequence
 
 1. Start the official sandbox run at 0:45 if the team has rehearsed the live path on an authorized dev run. Keep the presentation view open. Point to one exchange from the call and one from WhatsApp. Skip greetings and read only the approval line.
-2. Open **Replay order evidence** once the sale completes. Point at the amount and the journal match. Expand **Inspect order references** only to show the matched quote, approval, and hold. Use the returned order ID for the live run. Slide 4’s figures refer to the previously recorded run.
+2. Once the sale completes, walk the receipt on the right of the presentation: price, the customer’s answer, the order. Then open **Order evidence**. Point at the amount and the journal match. Expand **Inspect order references** only to show the matched quote, approval, and hold. Use the returned order ID for the live run. Slide 4’s figures refer to the previously recorded run.
 3. If the run stalls or the session fails, switch to the saved fallback by 2:00. Say “This is a recording of an official dev run.” The organizer’s presentation criterion calls for a live API demo. [Scoring notes](../06-sandbox-bulgulari.md)
 4. Keep CRM, Fault Lab, Scoreboard, and the email path ready for questions. This recorded sale demonstrates voice and WhatsApp. Use the saved evidence for the exact price and order ID. [Verification record](../../eval/rounds/attribution-fc3f135c-ffb5-4dbd-8f53-316ba0da26c9/proof.json)
 

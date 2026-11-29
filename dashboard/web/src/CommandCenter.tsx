@@ -318,9 +318,10 @@ export function Journey({ lead, large = false, channel }: { lead: LeadView; larg
         const isCustomer = j.kind === "customer";
         const isAgent = j.kind === "agent";
         const tags = isCustomer && j.seq != null ? notes.get(j.seq) ?? [] : [];
-        const verifiedApproval = isCustomer && !!j.ref && lead.proof?.verified && lead.proof.approval_message_id === j.ref;
+        const approvalTurn = isCustomer && !!j.ref && lead.proof?.approval_message_id === j.ref;
+        const verifiedApproval = approvalTurn && !!lead.proof?.verified;
         return (
-          <li key={key} data-seq={j.seq} data-kind={j.kind} className={`stage-turn ${isAgent ? "stage-turn-agent" : ""} ${verifiedApproval ? "stage-turn-approved" : ""} ${isNew} ${flash}`}>
+          <li key={key} data-seq={j.seq} data-kind={j.kind} className={`stage-turn ${isAgent ? "stage-turn-agent" : ""} ${verifiedApproval ? "stage-turn-approved" : approvalTurn ? "stage-turn-answer" : ""} ${isNew} ${flash}`}>
             <div className="stage-speaker">
               <span>{isCustomer ? (lead.name?.split(" ")[0] || "Customer") : isAgent ? "Atlas" : "Other sender"}</span>
               <span className="flex items-center gap-1.5 text-faint">
@@ -332,6 +333,7 @@ export function Journey({ lead, large = false, channel }: { lead: LeadView; larg
               <p className="stage-message whitespace-pre-wrap break-words">{j.text ?? <span className="text-faint">Text unavailable</span>}</p>
               <div className="flex flex-wrap gap-x-3">
                 {!large && isAgent && j.act && <span className="mt-1 text-xs text-muted">{ACT_LABEL[j.act] ?? j.act}</span>}
+                {approvalTurn && !verifiedApproval && !tags.includes("explicit approval") && <span className="mt-1 text-xs text-muted">answer the order was placed on</span>}
                 {tags.map((tag) => <span key={tag} className={`mt-1 text-xs ${verifiedApproval && tag === "explicit approval" ? "text-ok" : "text-muted"}`}>{tag}</span>)}
                 {(j.recap ?? []).map(topic => <RecalledAnswer key={topic} lead={lead} topic={topic} />)}
                 {j.status === "failed" && <span className="mt-1 text-xs text-warn">Delivery failed</span>}

@@ -120,8 +120,8 @@ Konuşmacı yandaki Duplicate events kartını gösterir:
 | Belirti | Hemen yapılacak |
 | --- | --- |
 | Satış 60 saniyede bitmedi (kip A) | Known facts ve Decision'ı anlatarak devam edin. Bitince Proof of Sale'e dönün |
-| Üst bantta sarı **REPLAY** | Sunucu ya da veritabanı okunamıyor. Söyleyin: "Bağlantı koptu, son kaydı gösteriyoruz." Akışa devam edin |
-| `NO DATA` ya da boş sayfa | İkinci terminalde sunucuyu `--replay` ile başlatın, sayfayı yenileyin, REPLAY olduğunu söyleyin |
+| Üst çubukta sarı noktalı **Offline** | Sunucu ya da veritabanı okunamıyor. Söyleyin: "Bağlantı koptu, son kaydı gösteriyoruz." Akışa devam edin |
+| `No data` ya da boş sayfa | İkinci terminalde sunucuyu `--replay` ile başlatın, sayfayı yenileyin. Üst çubuk **Recorded** yazar; kayıt olduğunu söyleyin |
 | Drill düğmesi hata verdi | Önceden dolu sonucu gösterin. Kartta çalıştırma saati yazar |
 | Kip A satışı durdu (`stopped`) | Decision panelindeki durma nedenini okuyun. Kip B'ye geçmeyin, kalan ekranlar aynı veriyle çalışır |
 

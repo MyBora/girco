@@ -1,5 +1,5 @@
 import { EVENT_LABEL } from "./labels";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNow, useSnapshot, type Feed } from "./data";
 import type { JourneyItem, Snapshot } from "./types";
 import { CommandCenter } from "./CommandCenter";
@@ -7,7 +7,8 @@ import { FaultLab, Ledger, Presentation, Scoreboard } from "./Views";
 import { CaseIndex } from "./CaseIndex";
 import { CaseReplay } from "./CaseReplay";
 import { CrmScreen } from "./Crm";
-import { Badge, Dot, FocusContext, Icon, Mono, ago, short, utcTime } from "./ui";
+import { Dot, FocusContext, Icon, Mono, ago, short, utcTime } from "./ui";
+import { withSandboxTurns } from "./sandboxTurns";
 import { ErrorBoundary } from "./ErrorBoundary";
 
 type Route = "command" | "crm" | "present" | "faults" | "scores" | "ledger" | "replay";
@@ -38,23 +39,6 @@ function readLead(): string | null {
   }
 }
 
-function ModePill({ feed, large }: { feed: Feed; large?: boolean }) {
-  const size = large ? "px-3 py-1.5 text-[13px]" : "px-2.5 py-1 text-[11px]";
-  if (feed.mode === "live")
-    return (
-      <span className={`inline-flex items-center gap-2 rounded-md border border-line bg-inset font-semibold text-ink ${size}`}>
-        <Dot tone="ok" /> Live
-      </span>
-    );
-  if (feed.mode === "replay")
-    return <span className={`inline-flex items-center gap-2 rounded-md bg-warn font-semibold text-bg ${size}`}>REPLAY</span>;
-  return (
-    <span className={`inline-flex items-center gap-2 rounded-md border border-line font-medium text-muted ${size}`}>
-      {feed.mode === "loading" ? "Connecting" : "No data"}
-    </span>
-  );
-}
-
 function Brand({ presentation = false }: { presentation?: boolean }) {
   return (
     <a href="#/" aria-label="ATLAS" className="brand rounded-md">
@@ -79,73 +63,107 @@ function WorkspaceNavigation({ route }: { route: Route }) {
   );
 }
 
-function Status({ feed, s, compact = false }: { feed: Feed; s: Snapshot | null; compact?: boolean }) {
+// One compact source status: what the screen shows (live or recorded) and where it comes from.
+// The snapshot time, run and clock stay one click away instead of competing with the case.
+function SourceStatus({ feed, s, ticker = false }: { feed: Feed; s: Snapshot | null; ticker?: boolean }) {
   const now = useNow(1000);
-  if (!s) return null;
-  const fresh = feed.lastOkAt != null && now - feed.lastOkAt < 6000 && feed.mode === "live";
-  const env = s.meta.environment;
+  const ref = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    const close = (e: Event) => {
+      const el = ref.current;
+      if (!el?.open) return;
+      if (e instanceof KeyboardEvent) {
+        if (e.key !== "Escape") return;
+        e.stopPropagation(); // Escape closes the details first, and does not also leave the presentation
+        el.open = false;
+        el.querySelector("summary")?.focus();
+      } else if (!el.contains(e.target as Node)) el.open = false;
+    };
+    window.addEventListener("keydown", close, true);
+    document.addEventListener("pointerdown", close);
+    return () => {
+      window.removeEventListener("keydown", close, true);
+      document.removeEventListener("pointerdown", close);
+    };
+  }, []);
+  if (!s) return <span className="source-status-plain">{feed.mode === "loading" ? "Connecting…" : "No data"}</span>;
+  const official = s.meta.environment !== "mock";
+  // Three different reasons a snapshot is not live, each said plainly:
+  // the server was started on a saved recording; the API stopped answering; or the first poll is still out.
+  const served = feed.mode === "replay" && !feed.error && s.meta.mode === "replay";
+  // dashboard/server.py marks its own fallback with this reason; a --replay recording has a different one.
+  const serverFallback = served && /^Live read failed/.test(s.meta.replay_reason ?? "");
+  const recorded = served && !serverFallback;
+  const offline = (feed.mode === "replay" && !!feed.error) || serverFallback;
+  const connecting = feed.mode === "loading" || (feed.mode === "replay" && !feed.error && !recorded);
+  const replay = recorded || offline;
+  const fresh = feed.mode === "live" && feed.lastOkAt != null && now - feed.lastOkAt < 6000;
   const failing = s.meta.sandbox_errors.length > 0;
+  const state = recorded ? "Recorded" : offline ? "Offline" : connecting ? "Connecting" : feed.mode === "live" ? "Live" : "No data";
+  const tone = replay || failing ? "warn" : fresh ? "ok" : "neutral";
+  const generated = s.meta.generated_at ? new Date(s.meta.generated_at) : null;
+  const day = generated && !Number.isNaN(generated.getTime())
+    ? generated.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : null;
+  const last = latestEvent(s);
   return (
-    <div className="feed-environment flex min-w-0 items-center gap-3 text-xs text-faint">
-      {env === "mock" ? (
-        <span className="whitespace-nowrap text-muted">Mock sandbox</span>
-      ) : (
-        <Badge tone={failing ? "warn" : "accent"}>Official · {env}</Badge>
-      )}
-      {!compact && <>
-        <span title={`run ${s.meta.run_id}`} className="hidden whitespace-nowrap min-[1640px]:inline">
-          run <Mono className="text-muted">{short(s.meta.run_id, 14)}</Mono>
-        </span>
-        <span title="Sandbox clock (UTC)" className="hidden whitespace-nowrap min-[1640px]:inline">
-          <span className="text-muted">{utcTime(s.meta.sandbox_clock)}</span> UTC
-        </span>
-        <span className="hidden h-3 w-px bg-line lg:inline" />
-        <span className="hidden lg:inline-flex"><Ticker s={s} fresh={fresh} title={`last poll ${ago(feed.lastOkAt, now)}`} replay={feed.mode === "replay"} /></span>
-      </>}
+    <div className="source-cluster">
+      <details ref={ref} className="source-status" data-tone={tone}>
+        <summary aria-label={`${state} · ${official ? "Official sandbox" : "Mock sandbox"}. Show source details`}>
+          <Dot tone={tone} pulse={fresh} />
+          <span className="source-state">{state}</span>
+          <span className="source-sep" aria-hidden="true">·</span>
+          <span>{official ? "Official sandbox" : "Mock sandbox"}</span>
+          <i aria-hidden="true" />
+        </summary>
+        <div className="source-details">
+          <dl>
+            {offline && <div><dt>Connection</dt><dd className="text-warn">{serverFallback ? "The server could not read live data" : `API not responding · last live poll ${ago(feed.lastOkAt, now)}`}</dd></div>}
+            <div><dt>{replay ? "Snapshot" : "Last update"}</dt>
+              <dd>{replay ? <>{day} · <Mono>{utcTime(s.meta.generated_at)}</Mono> UTC</> : ago(feed.lastOkAt, now)}</dd></div>
+            <div><dt>Source</dt><dd>{official ? `Official sandbox · ${s.meta.environment}` : "Local mock sandbox"}</dd></div>
+            <div><dt>Run</dt><dd><Mono>{short(s.meta.run_id, 14)}</Mono></dd></div>
+            <div><dt>Sandbox clock</dt><dd><Mono>{utcTime(s.meta.sandbox_clock)}</Mono> UTC</dd></div>
+            <div><dt>Latest event</dt><dd>{last ? <><Mono>#{last.seq}</Mono> {last.label}{last.name ? ` · ${last.name}` : ""}</> : "None yet"}</dd></div>
+            {failing && <div><dt>Sandbox errors</dt><dd className="text-warn">{s.meta.sandbox_errors.length}</dd></div>}
+          </dl>
+          {recorded && <p>A saved recording. Nothing on screen changes until the dashboard is started on live data.</p>}
+          {offline && <p>The connection dropped. This is the last snapshot received; the page reconnects by itself.</p>}
+        </div>
+      </details>
+      {ticker && feed.mode === "live" && <span className="hidden lg:inline-flex"><Ticker s={s} /></span>}
     </div>
   );
 }
 
-// The newest sandbox event, so the screen visibly moves while the agent works.
-function Ticker({ s, fresh, title, replay }: { s: Snapshot; fresh: boolean; title: string; replay: boolean }) {
+function latestEvent(s: Snapshot) {
   const last = s.ledger.reduce<Snapshot["ledger"][number] | null>((m, r) => (r.seq != null && (m?.seq == null || r.seq > m.seq) ? r : m), null);
-  const name = last?.lead_id ? (s.crm?.rows.find((r) => r.lead_id === last.lead_id)?.name ?? last.lead_id) : null;
-  const win = last?.type?.startsWith("order.confirmed");
+  if (!last) return null;
+  const name = last.lead_id ? (s.crm?.rows.find((r) => r.lead_id === last.lead_id)?.name ?? last.lead_id) : null;
+  return { seq: last.seq, type: last.type, key: last.seq ?? last.event_id, label: EVENT_LABEL[last.type] ?? last.type, name };
+}
+
+// The newest sandbox event, shown only while live so the screen visibly moves as the agent works.
+function Ticker({ s }: { s: Snapshot }) {
+  const last = latestEvent(s);
+  if (!last) return null;
   return (
-    <span className="flex min-w-0 items-center gap-2" title={`${title}${last ? ` · ${last.type}` : ""}`}>
-      <Dot tone={fresh ? "accent" : replay ? "warn" : "neutral"} pulse={fresh} />
-      <Mono className="text-muted">#{s.meta.max_sequence}</Mono>
-      {last ? (
-        <span key={last.seq ?? last.event_id} className="rise flex min-w-0 max-w-[300px] items-center gap-1.5">
-          <span className={`whitespace-nowrap ${win ? "text-ok" : "text-ink"}`}>{EVENT_LABEL[last.type] ?? last.type}</span>
-          {name && <span className="truncate text-faint">· {name}</span>}
-        </span>
-      ) : (
-        <span>no events yet</span>
-      )}
+    <span key={last.key} className="rise source-ticker" title={last.type}>
+      <Mono>#{last.seq}</Mono>
+      <span className={last.type.startsWith("order.confirmed") ? "text-ok" : "text-ink"}>{last.label}</span>
+      {last.name && <span className="truncate text-faint">· {last.name}</span>}
     </span>
   );
 }
 
 function Header({ feed, s, lead, setLead, route, large }: { feed: Feed; s: Snapshot | null; lead: string | null; setLead: (l: string | null) => void; route: Route; large?: boolean }) {
+  const picker = s && s.leads.length > 0 && (route === "command" || route === "present" || route === "replay");
   return (
     <header className="workspace-header">
       <div className="workspace-toolbar">
-        {large ? <Brand presentation /> : <Status feed={feed} s={s} compact={route === "replay"} />}
-        <div className="ml-auto flex shrink-0 items-center gap-3">
-          {large && <Status feed={feed} s={s} compact />}
-          {s && s.leads.length > 0 && (route === "command" || route === "present") &&
-            <CaseIndex s={s} selected={lead} onSelect={setLead} />}
-          <ModePill feed={feed} large={large} />
-        </div>
+        {large && <Brand presentation />}
+        <SourceStatus feed={feed} s={s} ticker={!large} />
+        {picker && <div className="toolbar-picker"><CaseIndex s={s} selected={lead} onSelect={setLead} /></div>}
       </div>
-      {feed.mode === "replay" && (
-        <div className="flex items-center gap-2 border-t border-warn/30 bg-warn/[0.08] px-6 py-2 text-[12px] text-warn">
-          <span className="text-warn/90" title={feed.replayReason ?? undefined}>
-            {s?.meta.environment === "mock" ? "Recorded mock sandbox" : "Recorded official sandbox"} · {utcTime(s?.meta.generated_at)} UTC
-          </span>
-        </div>
-      )}
     </header>
   );
 }
@@ -155,7 +173,7 @@ export default function App() {
   const [lead, setLeadState] = useState<string | null>(readLead);
   const [focused, setFocused] = useState<{ seq: number; kind?: JourneyItem["kind"] } | null>(null);
   const feed = useSnapshot(lead);
-  const s = feed.snapshot;
+  const s = useMemo(() => (feed.snapshot ? withSandboxTurns(feed.snapshot) : null), [feed.snapshot]);
 
   useEffect(() => {
     const onHash = () => setRoute(readRoute());
@@ -215,7 +233,7 @@ export default function App() {
                 {route === "present" ? (
                   <Presentation s={s} />
                 ) : route === "replay" ? (
-                  <CaseReplay s={s} requested={lead} choose={setLead} />
+                  <CaseReplay s={s} requested={lead} />
                 ) : route === "crm" ? (
                   <CrmScreen
                     s={s}

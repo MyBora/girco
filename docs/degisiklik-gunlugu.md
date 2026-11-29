@@ -2,6 +2,10 @@
 
 > 05 §7.2 biçiminde, her eval turundan sonra en üste eklenir. Kural ihlali düzeltmeleri önce gelir. Yarışma kuralları asla gevşetilmez.
 
+## 29 Kasım 2026 · Pano üst çubuğu, sunum makbuzu ve tam konuşma
+
+Üst çubuktaki kaynak rozeti, REPLAY etiketi, tam genişlikteki kayıt şeridi ve dosya adı ipucu tek bir durum düğmesinde birleşti: "Live", "Recorded" (sunucu `--replay` ile başlatıldı), "Offline" (canlı veriye ulaşılamıyor, son anlık görüntü gösteriliyor) ya da "Connecting", ardından "Official sandbox" veya "Mock sandbox". Kayıt zamanı, run, sandbox saati ve son olay düğmeye tıklanınca açılan ayrıntıda duruyor. Ajan günlüğünde eksik olan sesli turlar ve müşteri yanıtları, aynı anlık görüntüdeki sandbox olaylarından kendi olay numaralarıyla konuşmaya eklendi. Böylece kayıtlı resmî satışta müşterinin "Evet, almak istiyorum" yanıtı (#17) görünüyor. Sunum makbuzu sırasıyla liste fiyatını, kampanyayı, sunucu teklifini, müşterinin yanıtını ve siparişi gösteriyor, her biri oynatıcıdaki olaya bağlanıyor. Ajanın kendi kontrollerinden üçü başarısız olduğu için makbuzda "review" uyarısı korunuyor ve yanıt yeşil yerine nötr işaretleniyor. Standart pakette 620, persona paketinde 100 test geçti. [Pano](../dashboard/README.md)
+
 ## 29 Kasım 2026 · Sipariş kaynağının doğrulanması
 
 Oynatıcı sipariş karesinde GET /orders kaydındaki teklif, onay ve hold kimliklerini aynı koşu ve müşterinin önceki olaylarıyla karşılaştırır. Kanıt açıldığında teklif ve sipariş tutarları, kaynak olay bağlantıları ve yerel ajanda aynı sipariş kimliğinin bulunup bulunmadığı gösterilir. Eksik referanslar başarılı kontrol olarak sayılmaz.

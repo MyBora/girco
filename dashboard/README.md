@@ -59,13 +59,20 @@ Yeni bir deneme için `--db .runtime/jury.sqlite` gibi kullanılmamış bir dosy
 | Fault lab | Gerçek işçi, ayrı bir mock veritabanında (`.runtime/drills/`) | `failed_delivery` için mock'ta yerleşik hata yok. Tatbikat dünyası mesajı `message.failed` yapar |
 | Scoreboard | Takımın Lab kaydı ve 100 persona serisi (`persona-review`, `community-mock`, `student-mock`, `site-contract`) | Resmî sonuç yoksa boş durum |
 | Olay defteri | `events` tablosu ve outbox | — |
-| Üst çubuktaki olay şeridi | `events` tablosundaki en yüksek sıra numaralı olay | Olay yoksa "no events yet" |
+| Üst çubuktaki durum ve olay şeridi | Durum: anlık görüntünün kaynağı (`meta.environment`, `meta.mode`) ve tarayıcının son başarılı sorgusu. Olay şeridi: `events` tablosundaki en yüksek sıra numaralı olay | Olay şeridi yalnızca canlı veride görünür. Kayıt zamanı, run ve sandbox saati duruma tıklanınca açılır |
 
 Fault lab düğmeleri `POST /api/drills/<fault>` çağırır. Bu çağrı yalnızca `.runtime/drills/` altında yeni bir mock veritabanı oluşturur, ajanın koşusuna ve resmî sandbox'a dokunmaz. Komut satırından: `uv run python -m dashboard.fault_drill --fault lost_confirm`.
 
-## Bağlantı kesilirse (REPLAY)
+## Bağlantı kesilirse
 
-Sayfa internetten bir şey yüklemez, yazı tipleri pakete dahildir. REPLAY her zaman sarı bant ve rozetle gösterilir.
+Sayfa internetten bir şey yüklemez, yazı tipleri pakete dahildir. Üst çubuktaki durum verinin canlı olup olmadığını adıyla söyler. Kayıtlı ve bağlantısı kopmuş veri sarı noktayla gösterilir:
+
+| Durum | Anlamı |
+| --- | --- |
+| `Live · Official sandbox` / `Live · Mock sandbox` | Son sorgu başarılı, veri canlı |
+| `Recorded · Official sandbox` / `Recorded · Mock sandbox` | Sunucu `--replay` ile kayıtlı bir anlık görüntüden başlatıldı |
+| `Offline · …` | Sunucu ya da tarayıcı canlı veriye ulaşamıyor; son iyi anlık görüntü gösteriliyor ve sayfa kendiliğinden yeniden bağlanıyor |
+| `Connecting · …` | Sayfa açıldı, ilk canlı sorgu henüz dönmedi |
 
 - Sunucu veritabanını okuyamazsa son iyi anlık görüntüyü `dashboard/cache/` içinden sunar.
 - Tarayıcı sunucuya ulaşamazsa son anlık görüntüyü tarayıcı belleğinden gösterir.
