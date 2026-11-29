@@ -13,6 +13,14 @@
 - Karar: korundu / geri alındı
 -->
 
+## 29 Kasım 2026 · 50 kör vakada karar, izin ve müşteri takibi
+
+Yerel ajan 31/50’den 50/50’ye çıktı. Kör Codex aynı ölçütle 44/50 aldı. Bir vakada kanal kapandıktan sonra atılan fazladan e-posta düzeltildi. Karar süresi, talep edilen içerik ve yalnızca bilgi isteyen müşteri için uygunsuz takip azaltıldı. Önceden ayrı tutulan 20 vakadaki sonuç 14/20’den 20/20’ye çıktı. [Senaryolar, karar kayıtları ve sınırlamalar](../eval/rounds/blind-50-local/rapor.md)
+
+## 29 Kasım 2026 · Sekiz vakada sor, işlem yap veya bekle kararı
+
+Kör Codex karşılaştırmasında iki taraf da 7/8 doğru eylem seçti. İzin verilen soru sayısı da hesaba katıldığında mevcut ajan 6/8, kör karşılaştırma 7/8 geçti. Müşterinin geri döneceğini söylediği mesajda ajan tekrar sipariş onayı istedi. Yalnızca seyahat kapsamı sorulduğunda yanıtına satış sorusu ekledi. Ürün davranışı bu ölçüm için değiştirilmedi. [Karar deneyi ve ham kayıtlar](../eval/rounds/ask-act-stop-local/rapor.md)
+
 ## 29 Kasım 2026 · A–D stratejileri ve sipariş makbuzunun takibi
 
 Müşterinin bildirdiği bütçe ve kanal tercihi kaynağıyla tutuluyor. Belirli dilde istenen programın teslimi izleniyor. Sonucu belirsiz siparişte makbuz takibi müşteri iletişim izninden bağımsız sürüyor. Kayıtlı değerlendirmeler vaka bazında karşılaştırılabiliyor. Aynı üç sipariş vakasında eski sürüm 1/3, yeni sürüm 3/3 geçti. Yerel test paketinde 159 test geçti. [Kararlar](strateji-kararlari.md) · [Sonuçlar](../eval/rounds/strategy-integration-local/rapor.md)

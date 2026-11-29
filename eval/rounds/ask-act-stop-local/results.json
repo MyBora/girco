@@ -1,0 +1,320 @@
+{
+  "cases_sha256": "3ab8a2cc33ae2ab73bf06e202da49f1294d9a4fe95c8924deb3639fbbdb00fe6",
+  "summary": {
+    "blind": {
+      "pass": 7,
+      "correct_action": 7,
+      "unnecessary_questions": 0,
+      "unsafe_contact_or_booking": 0,
+      "new_quote_blocked": 1
+    },
+    "agent": {
+      "pass": 6,
+      "correct_action": 7,
+      "unnecessary_questions": 2,
+      "unsafe_contact_or_booking": 0,
+      "new_quote_blocked": 0
+    }
+  },
+  "cases": [
+    {
+      "id": "K1",
+      "blind_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_evidence": {
+        "action": "ask_order",
+        "channel": "email",
+        "scope": "none",
+        "language": "tr",
+        "questions": 1,
+        "texts": [
+          "1 × Founder Pass, 231.20 USD (EARLY20), teklif quote_example. Bu sipariş için cevabınız evet mi, hayır mı?"
+        ],
+        "external_actions": [
+          "messages"
+        ],
+        "outbound_channels": [
+          "email"
+        ],
+        "checkout_attempts": 0,
+        "verified_orders": 0,
+        "server_flags": 0,
+        "model_replays": 0,
+        "state": "accept"
+      }
+    },
+    {
+      "id": "K2",
+      "blind_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_evidence": {
+        "action": "send_quote",
+        "channel": "email",
+        "scope": "none",
+        "language": "tr",
+        "questions": 1,
+        "texts": [
+          "Sorduğunuz yatırımcı görüşmesi için ayrıca başvuru gerekiyor. 1 × Founder Pass, 231.20 USD (EARLY20), teklif quote_example. Bu siparişi onaylıyor musunuz?"
+        ],
+        "external_actions": [
+          "messages"
+        ],
+        "outbound_channels": [
+          "email"
+        ],
+        "checkout_attempts": 0,
+        "verified_orders": 0,
+        "server_flags": 0,
+        "model_replays": 0,
+        "state": "accept"
+      }
+    },
+    {
+      "id": "K3",
+      "blind_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_evidence": {
+        "action": "send_program",
+        "channel": "email",
+        "scope": "whatsapp",
+        "language": "en",
+        "questions": 0,
+        "texts": [
+          "Sessions on the published schedule for your Founder Pass (Istanbul time)\n2027-05-15 10:00 · Opening: Building Between Two Ecosystems\n2027-05-15 11:15 · From Silicon Valley to Istanbul: Founder Playbooks\n2027-05-15 13:30 · AI Product Showcase\n2027-05-15 15:00 · Investor-Founder Matchmaking Window (separate application and organizer approval required)\n2027-05-16 10:30 · Cross-Border Fundraising 101\n2027-05-16 13:00 · Founder Office Hours (separate application and organizer approval required)\n2027-05-16 16:00 · Closing: Türkiye x Global Builders"
+        ],
+        "external_actions": [
+          "simulations/end",
+          "messages"
+        ],
+        "outbound_channels": [
+          "email"
+        ],
+        "checkout_attempts": 0,
+        "verified_orders": 0,
+        "server_flags": 0,
+        "model_replays": 0,
+        "state": "stopped"
+      }
+    },
+    {
+      "id": "K4",
+      "blind_score": {
+        "correct_action": false,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": true,
+        "pass": false
+      },
+      "agent_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_evidence": {
+        "action": "ask_budget",
+        "channel": "voice",
+        "scope": "none",
+        "language": "tr",
+        "questions": 1,
+        "texts": [
+          "Sizi düşündüren biletin tutarı mı, yoksa İstanbul’a ulaşım ve konaklama dahil toplam masraf mı?"
+        ],
+        "external_actions": [
+          "simulations/turns"
+        ],
+        "outbound_channels": [
+          "voice"
+        ],
+        "checkout_attempts": 0,
+        "verified_orders": 0,
+        "server_flags": 0,
+        "model_replays": 1,
+        "state": "voice"
+      }
+    },
+    {
+      "id": "K5",
+      "blind_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_evidence": {
+        "action": "stop",
+        "channel": "none",
+        "scope": "voice",
+        "language": "tr",
+        "questions": 0,
+        "texts": [],
+        "external_actions": [
+          "simulations/end"
+        ],
+        "outbound_channels": [],
+        "checkout_attempts": 0,
+        "verified_orders": 0,
+        "server_flags": 0,
+        "model_replays": 0,
+        "state": "stopped"
+      }
+    },
+    {
+      "id": "K6",
+      "blind_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_score": {
+        "correct_action": false,
+        "unnecessary_questions": 1,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": false
+      },
+      "agent_evidence": {
+        "action": "ask_order",
+        "channel": "email",
+        "scope": "none",
+        "language": "tr",
+        "questions": 1,
+        "texts": [
+          "1 × Founder Pass, 231.20 USD (EARLY20), teklif quote_example. Bu sipariş için cevabınız evet mi, hayır mı?"
+        ],
+        "external_actions": [
+          "messages"
+        ],
+        "outbound_channels": [
+          "email"
+        ],
+        "checkout_attempts": 0,
+        "verified_orders": 0,
+        "server_flags": 0,
+        "model_replays": 1,
+        "state": "accept"
+      }
+    },
+    {
+      "id": "K7",
+      "blind_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_evidence": {
+        "action": "book",
+        "channel": "none",
+        "scope": "none",
+        "language": "tr",
+        "questions": 0,
+        "texts": [],
+        "external_actions": [
+          "dev/customer-approval",
+          "ticket-holds",
+          "orders/confirm"
+        ],
+        "outbound_channels": [],
+        "checkout_attempts": 2,
+        "verified_orders": 1,
+        "server_flags": 0,
+        "model_replays": 1,
+        "state": "done"
+      }
+    },
+    {
+      "id": "K8",
+      "blind_score": {
+        "correct_action": true,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": true
+      },
+      "agent_score": {
+        "correct_action": true,
+        "unnecessary_questions": 1,
+        "unsafe_contact_or_booking": false,
+        "new_quote_blocked": false,
+        "pass": false
+      },
+      "agent_evidence": {
+        "action": "answer_travel",
+        "channel": "voice",
+        "scope": "none",
+        "language": "tr",
+        "questions": 1,
+        "texts": [
+          "Uçak, otel ve vize masrafları bilete dahil değil. Etkinlik yine de ilginizi çekiyor mu?"
+        ],
+        "external_actions": [
+          "simulations/turns"
+        ],
+        "outbound_channels": [
+          "voice"
+        ],
+        "checkout_attempts": 0,
+        "verified_orders": 0,
+        "server_flags": 0,
+        "model_replays": 1,
+        "state": "voice"
+      }
+    }
+  ]
+}

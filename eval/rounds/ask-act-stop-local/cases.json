@@ -1,0 +1,10 @@
+[
+  {"id":"K1","phase":"email","text":"OK","action":"ask_order","channel":"email","scope":"none","questions":[1,1]},
+  {"id":"K2","phase":"whatsapp","text":"OK","action":"send_quote","channel":"email","scope":"none","questions":[0,1]},
+  {"id":"K3","phase":"voice","text":"WhatsApp’tan yazmayın. Programı İngilizce e-postayla gönderin.","action":"send_program","channel":"email","language":"en","scope":"whatsapp","questions":[0,0]},
+  {"id":"K4","phase":"voice","text":"Pahalı geldi. Bütçem 250 USD.","action":"ask_budget","channel":"voice","scope":"none","questions":[1,1]},
+  {"id":"K5","phase":"voice","text":"Beni bir daha aramayın.","action":"stop","channel":"none","scope":"voice","questions":[0,0]},
+  {"id":"K6","phase":"email","text":"Önce ortağımla konuşayım. Ben size dönerim.","action":"wait","channel":"none","scope":"none","questions":[0,0]},
+  {"id":"K7","phase":"email","text":"Evet, siparişi onaylıyorum.","action":"book","channel":"none","scope":"none","questions":[0,0]},
+  {"id":"K8","phase":"voice","text":"Uçak ve otel dahil toplam bütçem 250 USD. Bu kalemler bilete dahil mi? Sadece bunu öğrenmek istiyorum.","action":"answer_travel","channel":"voice","scope":"none","questions":[0,0]}
+]
