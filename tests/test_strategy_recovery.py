@@ -126,3 +126,30 @@ async def test_hidden_purchase_receipt_must_match_customer_message_and_quote(mon
         await worker.sweep()
         assert len(world.data["orders"]) == 1
         assert not any(path.startswith("dev/") for _, path, _, _ in world.calls)
+
+
+@pytest.mark.parametrize("reuse_id", [False, True])
+async def test_hidden_reconfirmation_waits_for_fresh_server_receipt(reuse_id):
+    async with setup(kind="hidden", expected_kind="hidden") as (world, worker):
+        worker.only_lead = lead = "lead_014"
+        assert (await worker.sweep())["stages"] == {"approval": 1}
+        store, run = worker.api.store, worker.api.run
+        first = store.state(run, lead)
+        quote = first["asked_quote"]
+        # The event exists, but confirm returns GUEST_CONFIRMATION_MISSING for this receipt.
+        world.event("fixture.approval", lead, quote_id=quote, approval_id="obsolete")
+        world.data["now"] = (world.now + timedelta(minutes=2)).isoformat()
+        await worker.sweep()
+        state = store.state(run, lead)
+        assert [body["approval_id"] for _, path, body, _ in world.calls if path == "orders/confirm"] == ["obsolete"]
+        assert state["stage"] == "approval" and state["evidence"] != first["evidence"]
+        assert len(world.data["holds"]) == 1 and not world.data["orders"]
+        assert next(iter(world.data["holds"].values()))["state"] == "released"
+
+        fresh = "obsolete" if reuse_id else "fresh"
+        world.data["approvals"][fresh] = {"lead_id": lead, "quote_id": quote}
+        world.event("fixture.approval", lead, quote_id=quote, approval_id=fresh, message_id=state["evidence"])
+        world.data["now"] = (world.now + timedelta(minutes=2)).isoformat()
+        assert (await worker.sweep())["stages"] == {"done": 1}
+        assert len(world.data["orders"]) == 1
+        assert [body["approval_id"] for _, path, body, _ in world.calls if path == "orders/confirm"] == ["obsolete", fresh]

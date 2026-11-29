@@ -924,13 +924,15 @@ class Journey:
         if s["stage"] == "approval":
             await self.refresh()
             aid = None
+            rejected = s.get("rejected_approval_id")
             for e in self.history():
                 if e["event_type"].startswith(("eligibility.", "matchmaking.")):
                     continue
                 detail = e.get("payload") or e
                 if (detail.get("quote_id") == qid and detail.get("lead_id", self.lead_id) == self.lead_id
                         and e.get("quote_id", qid) == qid and detail.get("kind") not in {"eligibility", "matchmaking"}
-                        and detail.get("approval_id")):
+                        and detail.get("approval_id")
+                        and (detail["approval_id"] != rejected or detail.get("message_id") == s["evidence"])):
                     aid = detail["approval_id"]
             if not aid and not self.ctx.dev_helper:
                 # Some run versions attach the purchase receipt to the inbound message.
@@ -1126,6 +1128,7 @@ class Journey:
                 await self.write("release", {}, s["hold_id"])
                 if not s.get("reconfirmed") and s["touches"] < 3:
                     self.save("reconfirm", accepted_label=False, accept_quote=None, approval_id=None,
+                              rejected_approval_id=s["approval_id"], hold_id=None, hold_expires=None,
                               reply_to=s["evidence"], reply_channel=s.get("closing_channel", "email"),
                               evidence="", hold_attempt=s.get("hold_attempt", 0) + 1)
                     return await self._advance()
