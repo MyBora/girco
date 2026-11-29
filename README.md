@@ -6,9 +6,9 @@ Girişimciler Global Connect hackathonu için outbound satış ajanı. Ajan, org
 
 ## Belgeler
 
-Satış, kanal geçişi, sipariş ve ölçüm için hangi kararların kodda çalıştığını [A–D strateji kararlarından](docs/strateji-kararlari.md) inceleyebilirsiniz. [Son yerel test ve sürüm karşılaştırması](eval/rounds/strategy-integration-local/rapor.md)
+Satış, kanal geçişi, sipariş ve ölçüm için hangi kararların kodda çalıştığını [A–D strateji kararlarından](docs/strateji-kararlari.md) inceleyebilirsiniz. [A–D kararlarının yerel karşılaştırması](eval/rounds/strategy-integration-local/rapor.md) · [Son yerel deney ve 682 testin sonucu](eval/rounds/event-information-local/rapor.md)
 
-Projeyi devralan ekip üyesi [güncel durum ve devir belgesinden](docs/devir/DEVIR.md) başlayabilir. [Yeni ajana gönderilecek prompt](docs/devir/sonraki-ajana-prompt.txt)
+Projeyi devralan ekip üyesi [güncel ChatGPT devrinden](docs/devir/GUNCEL_DEVIR.md) başlayabilir. Son resmî 9/10, Onur’un açık kalan kontrolü, 27 yeni müşteri yolculuğu ve kararların gerekçeleri bu belgede. [Yeni ajana gönderilecek prompt](docs/devir/sonraki-ajana-prompt.txt)
 
 | Belge | İçerik |
 |---|---|

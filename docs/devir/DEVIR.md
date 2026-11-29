@@ -1,5 +1,7 @@
 # Global Connect satış ajanı · Ekip devri
 
+> Bu belge 28 Kasım’daki ekip devridir. Projeyi bugün devralıyorsanız [güncel devir belgesinden](GUNCEL_DEVIR.md) başlayın.
+
 **28 Kasım 2026 · `MyBora/girco` · `feat/m2`**
 
 **Güncel durum.** `5d8de97` ile dört bilet yerelde çalışıyor. Student ve Investor için uygunluk kararı ayrı izleniyor. Son ölçümde 228 test ve 100 persona geçti, 21 mock sipariş oluştu. İşçi gizli koşu türünü yerel taklitte işliyor. Resmî dev skoru ve gerçek satın alma onayı olayının biçimi açık. [Site incelemesi ve ölçüm](../../eval/rounds/site-contract/rapor.md) · [GitHub dalı](https://github.com/MyBora/girco/tree/feat/m2)
