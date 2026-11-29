@@ -38,7 +38,7 @@ def display_time(raw):
     return f"{stamp.day} {MONTHS[stamp.month - 1]} {stamp.year} · {stamp:%H:%M} TSİ"
 
 
-def status(profile, state, suppressed, initial):
+def status(profile, state, suppressed, initial, missing_receipt=False):
     if state.get("stage") == "reconcile_order":
         return "Sipariş sonucu araştırılıyor"
     if state.get("recovery_review"):
@@ -49,6 +49,8 @@ def status(profile, state, suppressed, initial):
         return "Sipariş onay bekliyor"
     if state.get("order_id"):
         return "Bu çalıştırmada satış"
+    if missing_receipt and profile["deal_stage"] == "booked":
+        return "Sipariş kaydı doğrulanmalı"
     if initial == "booked":
         return "Başlangıçta biletli"
     if profile["permissions"]["opted_out_all"] or "all" in suppressed:
@@ -146,6 +148,8 @@ def travel_panel(db, run):
 
 
 def followup(profile, state, label):
+    if label == "Sipariş kaydı doğrulanmalı":
+        return "CRM biletli görünüyor. Bu çalıştırmada eşleşen sipariş bulunamadı. Mevcut kayıt ekipçe doğrulanmalı."
     if label == "İletişim kapalı":
         return "İletişim izni kapalı"
     action = profile.get("next_action") or ""
@@ -204,11 +208,16 @@ def render(db, run=None, *, presentation=False):
         dnc[lead].add(channel)
     counts = Counter()
     cards = []
+    missing = set()
+    if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='booking_discrepancies'").fetchone():
+        missing = {r[0] for r in db.execute("""SELECT lead FROM booking_discrepancies WHERE run=?
+            EXCEPT SELECT lead FROM events WHERE run=? AND kind='order.confirmed_mock'
+            EXCEPT SELECT lead FROM booked_leads WHERE run=?""", (run, run, run))}
     rows = db.execute("""SELECT p.lead,p.initial_stage,p.data,l.data FROM crm_profiles p
                       LEFT JOIN leads_local l ON l.run=p.run AND l.lead=p.lead WHERE p.run=? ORDER BY p.lead""", (run,))
     for lid, initial, raw, local in rows:
         profile, state = json.loads(raw), json.loads(local or "{}")
-        label = status(profile, state, dnc[lid], initial)
+        label = status(profile, state, dnc[lid], initial, lid in missing)
         counts[label] += 1
         priority = 0 if label == "İnsana devir" else 1 if label in WAITING else 2 if label == "Akış sürüyor" else 3
         due = deadlines.get(lid) if label == "İnsana devir" else None

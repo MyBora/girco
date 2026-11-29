@@ -9,12 +9,53 @@ from agent.adapters.mock_sandbox import MockSandbox
 from agent.adapters.sandbox import Sandbox, SandboxError
 from agent.adapters.llm import Perception
 from agent.config import ROOT
-from agent.core.compliance import Blocked, budget_limit
+from agent.core.compliance import WORKSPACE_VOICE, Blocked, budget_limit
 from agent.core.crm import card_patch
 from agent.core.models import Quote
 from agent.runtime.actor import Journey, bootstrap
 from agent.runtime.event_loop import collect, current_customer_answer
 from agent.runtime.store import Store
+
+
+@pytest.mark.parametrize("kind,default_error,expected", [
+    ("dev", "PERSONA_NOT_FOUND", ["default", "workspace"]),
+    ("hidden", "PERSONA_NOT_FOUND", ["default"]),
+    ("hidden", "LEAD_NOT_FOUND", ["default"]),
+])
+async def test_missing_persona_routes_only_after_definitive_failure(kind, default_error, expected):
+    world, db = MockSandbox(), Store(":memory:")
+    world.data["kind"] = kind
+    world.wa_reply = ""
+    starts = []
+    def transport(req):
+        if req.url.path.endswith("/simulations/start"):
+            body = json.loads(req.content)
+            if "persona_id" not in body:
+                starts.append("default")
+                return httpx.Response(404, json={"error": {"code": default_error}})
+            assert body == WORKSPACE_VOICE
+            starts.append("workspace")
+        return world.handle(req)
+    api = Sandbox("mock", db, transport=httpx.MockTransport(transport), expected_kind=kind)
+    model = Perception(db)
+    try:
+        run, leads, tiers, campaigns = await bootstrap(api)
+        case = {"id": "sc_13", "visibility": "open", "lead_id": "lead_014"} if kind == "dev" else None
+        journey = Journey(api, model, run, leads["lead_014"], tiers, campaigns, open_scenario=case, wait_seconds=0)
+        if default_error == "LEAD_NOT_FOUND":
+            with pytest.raises(SandboxError, match="LEAD_NOT_FOUND"):
+                await journey.run()
+            assert not world.data["messages"]
+        else:
+            state = await journey.run()
+            assert len(world.data["sessions"]) == int(kind == "dev")
+            assert len(world.data["messages"]) == 1
+            assert state["stage"] == ("wa_reply" if kind == "dev" else "intro_wait")
+        assert starts == expected and not world.data["audit"]
+    finally:
+        await api.close()
+        await model.close()
+        db.close()
 
 
 @pytest.mark.parametrize("reply,expected_stage", [
@@ -24,9 +65,11 @@ async def test_open_dev_written_contact_after_missing_voice_persona(reply, expec
     world, db = MockSandbox(), Store(":memory:")
     world.wa_reply = reply
     sent = []
+    starts = []
 
     def transport(req):
         if req.url.path.endswith("/simulations/start"):
+            starts.append((json.loads(req.content), req.headers["Idempotency-Key"]))
             return httpx.Response(404, json={"error": {"code": "PERSONA_NOT_FOUND"}})
         if req.method == "POST" and req.url.path.endswith("/messages"):
             sent.append(json.loads(req.content))
@@ -49,6 +92,8 @@ async def test_open_dev_written_contact_after_missing_voice_persona(reply, expec
         run, leads, tiers, campaigns = await bootstrap(api)
         journey = Journey(api, model, run, leads["lead_014"], tiers, campaigns, open_scenario=case, wait_seconds=0)
         state = await journey.run()
+        assert starts[-1][0] == WORKSPACE_VOICE and "persona_id" not in starts[-2][0]
+        assert starts[-1][1] != starts[-2][1] and set(state["voice_start_errors"]) == {"workspace", "default"}
         assert state["stage"] == expected_stage
         assert len(sent) == (2 if reply.startswith(("Founder", "Uçak")) else 1)
         assert not world.data["sessions"] and not world.data["orders"]

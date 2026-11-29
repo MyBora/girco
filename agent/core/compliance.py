@@ -90,6 +90,16 @@ def eligibility_state(ctx):
 
 
 OPEN_SCENARIOS = ("sc_01", "sc_02", "sc_03", "sc_04", "sc_05", "sc_06", "sc_07", "sc_08", "sc_13", "sc_14")
+# The sole explicit voice request published in the organizer's Developer Workspace.
+WORKSPACE_VOICE = {"lead_id": "lead_014", "persona_id": "persona_0001", "scenario_id": "sc_13", "mode": "ai_to_ai_voice"}
+BOOKING_CHECK = {
+    "tr": "Merhaba, etkinlik kaydınız biletli görünüyor fakat sipariş numaranızı bulamadım. Daha önce bu etkinlik için bir bilet onayı aldınız mı?",
+    "en": "Hello, your event registration shows a booking, but I couldn't find the order number. Have you already received a ticket confirmation for this event?",
+}
+BOOKING_EMAIL = {
+    "tr": ("Bilet kaydınız hakkında", "Etkinliğin kayıt kartında biletiniz onaylı görünüyor. Sipariş listesinde adınıza eşleşen bir numara bulamadım. Daha önce bilet aldıysanız etkinlik sipariş numaranızı paylaşır mısınız? Hiç bilet almadıysanız bunu belirtmeniz yeterli."),
+    "en": ("About your ticket registration", "The event registration shows a booking, but I couldn't match it to an order in your name. If you already bought a ticket, could you share the event order number? If you have never purchased a ticket, please let me know."),
+}
 
 
 def authorize_evaluation(kind, scenario):
@@ -113,6 +123,20 @@ def authorize(action, body, ctx, *, replay_confirm=False, requested_price_reply=
     if action == "release":
         require(s.get("hold_id") and not body, "Invalid release")
         return
+    if action in {"booking_check", "booking_email"}:
+        lang = "en" if lead.preferred_language.startswith("en") else "tr"
+        channel = "whatsapp" if action == "booking_check" else "email"
+        expected = {"lead_id": lead.id, "channel": channel, "text": BOOKING_CHECK[lang]}
+        if channel == "email":
+            expected["subject"], expected["text"] = BOOKING_EMAIL[lang]
+        require(ctx.run_kind == "dev" and s.get("open_scenario") in OPEN_SCENARIOS and s.get("booking_discrepancy")
+                and lead.deal_stage == "booked" and not s.get("booking_observed") and not s.get("dnc")
+                and channel_allowed(ctx, channel) and body == expected,
+                "Booking check requires an unresolved, permitted open dev record")
+        return
+    if action == "start" and "persona_id" in body:
+        require(ctx.run_kind == "dev" and body == WORKSPACE_VOICE and s.get("open_scenario") == body["scenario_id"],
+                "Persona override outside published open dev fixture")
     if action in {"activity", "patch"}:
         if action == "patch":
             limits = {"notes": 4000, "next_action": 500, "key_objection": 500, "deal_stage": 32}
@@ -158,7 +182,7 @@ def authorize(action, body, ctx, *, replay_confirm=False, requested_price_reply=
         act = s.get("act")
         if act == "written_intro":
             require(action == "message" and s["stage"] == "written_intro" and s.get("voice_failure") == "PERSONA_NOT_FOUND"
-                    and ctx.run_kind == "dev" and s.get("open_scenario")
+                    and (ctx.run_kind == "hidden" or s.get("open_scenario"))
                     and not s.get("session_id") and not s.get("dnc") and s["touches"] == 0
                     and channel == s.get("intro_channel"), "Unexpected written first contact")
         elif act == "quote_invite":

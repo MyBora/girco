@@ -9,7 +9,7 @@ import httpx
 
 from agent.config import SANDBOX
 from agent.core.channels import closing_prompt
-from agent.core.acceptance import accepts_quote_invitation, explicit_quote_request
+from agent.core.acceptance import accepts_quote_invitation, explicit_quote_request, wants_booking_email
 from agent.core.compliance import SupersededAnswer, authorize, authorize_evaluation, path_id, require
 from agent.core.idempotency import key
 from agent.core.privacy import redact_fields
@@ -26,6 +26,8 @@ class SandboxError(Exception):
 
 # A new writable endpoint must declare its purpose and pass core.compliance.
 WRITES = {"start": ("POST", "simulations/start"), "turn": ("POST", "simulations/{session}/turns"),
+          "booking_check": ("POST", "messages"),
+          "booking_email": ("POST", "messages"),
           "end": ("POST", "simulations/{session}/end"), "quote": ("POST", "quotes"),
           "eligibility": ("POST", "eligibility-requests"),
           "message": ("POST", "messages"), "approval": ("POST", "dev/customer-approval"),
@@ -166,6 +168,26 @@ class Sandbox:
             if self.store.booking_observed(self.run, ctx.lead.id):
                 ctx.state["booking_observed"] = True
             replay = action == "confirm" and self.store.attempted(idem)
+            if action == "booking_email":
+                source = ctx.state.get("service_source")
+                prompt = ctx.state.get("service_prompt")
+                history = self.store.history(self.run, ctx.lead.id)
+                require(source and prompt and recent_customer_reply(history, source, ctx.now)
+                        and current_customer_answer(history, source, prompt)
+                        and any(m.get("message_id") == source and wants_booking_email(m.get("text", ""))
+                                for e in history if (m := customer_inbound(e))), "No current booking email request")
+            if action == "booking_check":
+                require(not any(e["event_type"] in {"message.queued", "message.received", "simulation.started",
+                            "quote.created", "ticket_hold.created", "customer.approval_recorded", "order.confirmed_mock"}
+                            for e in self.store.history(self.run, ctx.lead.id)), "Booking already has history")
+            if (action == "message" and ctx.state.get("act") == "offer" and body.get("in_reply_to")
+                    and ctx.state.get("wa_price_source") == body["in_reply_to"]):
+                source = body["in_reply_to"]
+                history = self.store.history(self.run, ctx.lead.id)
+                attempted = self.store.attempted(idem)
+                if (not recent_customer_reply(history, source, ctx.now) or
+                        not current_customer_answer(history, source, None if attempted else ctx.state["wa"])):
+                    raise SupersededAnswer("Customer price question no longer current")
             if action == "message" and ctx.state.get("act") == "written_intro" and not self.store.attempted(idem):
                 prior = self.store.history(self.run, ctx.lead.id)
                 require(not any(e["event_type"] in {"message.queued", "message.received", "simulation.started"}

@@ -2,9 +2,9 @@
 import json
 import sqlite3
 from pathlib import Path
-from agent.core.acceptance import opt_out
+from agent.core.acceptance import asks_ticket_price, opt_out
 from agent.core.privacy import redact_fields
-from agent.runtime.event_loop import message_event, suppressions
+from agent.runtime.event_loop import customer_inbound, message_event, suppressions
 
 
 class Store:
@@ -27,6 +27,7 @@ class Store:
                 seen INTEGER NOT NULL, PRIMARY KEY(run,lead));
             CREATE TABLE IF NOT EXISTS dnc(run TEXT, lead TEXT, channel TEXT, PRIMARY KEY(run,lead,channel));
             CREATE TABLE IF NOT EXISTS booked_leads(run TEXT, lead TEXT, PRIMARY KEY(run,lead));
+            CREATE TABLE IF NOT EXISTS booking_discrepancies(run TEXT, lead TEXT, PRIMARY KEY(run,lead));
             CREATE TABLE IF NOT EXISTS crm_runs(run TEXT PRIMARY KEY, environment TEXT, clock TEXT);
             CREATE TABLE IF NOT EXISTS crm_profiles(run TEXT, lead TEXT, initial_stage TEXT, data TEXT,
                 PRIMARY KEY(run,lead));
@@ -53,6 +54,16 @@ class Store:
                         if scope:
                             self._suppress(run, lid, [scope])
                 self.db.execute("PRAGMA user_version=6")
+        if self.db.execute("PRAGMA user_version").fetchone()[0] < 7:
+            with self.db:
+                for run, lid, raw in self.db.execute("SELECT run,lead,data FROM leads_local"):
+                    state = json.loads(raw)
+                    if state.get("terminal") != "email follow-up not requested":
+                        continue
+                    last = next((m for e in reversed(self.history(run, lid)) if (m := customer_inbound(e))), {})
+                    if asks_ticket_price(last.get("text", "")):
+                        self.db.execute("UPDATE worker_queue SET due=0,seen=-1 WHERE run=? AND lead=?", (run, lid))
+                self.db.execute("PRAGMA user_version=7")
 
     def state(self, run, lead):
         row = self.db.execute("SELECT data FROM leads_local WHERE run=? AND lead=?", (run, lead)).fetchone()
@@ -160,10 +171,15 @@ class Store:
                                   UNION ALL SELECT 1 FROM events WHERE run=? AND lead=?
                                   AND kind='order.confirmed_mock' LIMIT 1""", (run, lead, run, lead)).fetchone() is not None
 
-    def remember_bookings(self, run, orders):
+    def remember_bookings(self, run, orders, leads=()):
         with self.db:
             self.db.executemany("INSERT OR IGNORE INTO booked_leads VALUES(?,?)",
                                 ((run, row["lead_id"]) for row in orders if row.get("state") != "cancelled"))
+            for lead in leads:
+                if lead.deal_stage == "booked" and not self.booking_observed(run, lead.id):
+                    self.db.execute("INSERT OR IGNORE INTO booking_discrepancies VALUES(?,?)", (run, lead.id))
+                else:
+                    self.db.execute("DELETE FROM booking_discrepancies WHERE run=? AND lead=?", (run, lead.id))
 
     def crm_changes(self, run, after):
         return self.db.execute("SELECT lead,MAX(rowid) FROM events WHERE run=? AND kind='lead.updated' "

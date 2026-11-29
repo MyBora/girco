@@ -62,6 +62,28 @@ def resolution_candidate(text):
                               r"but|however|if|unless|maybe|still|doesn't|didn't|not yet|not interested|not sure)\b", t))
 
 
+def asks_ticket_price(text):
+    """Complete, direct price/discount questions in reply to an existing ticket offer invitation."""
+    questions = [q.strip() for q in re.split(r"[.?!]+", normalize(text).replace("’", "'")) if q.strip()]
+    forms = (r"(?:bilet(?:in)? )?fiyat[ıi]? (?:ne kadar|kaç(?: (?:dolar|usd))?)|bilet ne kadar|"
+             r"(?:bir )?indirim var mı|indirimli fiyat (?:ne kadar|nedir)|"
+             r"(?:what(?:'s| is) (?:the |your )?(?:ticket )?price|how much (?:is (?:it|the ticket)|does (?:it|the ticket) cost)|"
+             r"(?:is there|do you (?:have|offer)) (?:a|any) (?:discount|discounts))")
+    return bool(questions) and all(re.fullmatch(forms, q) for q in questions)
+
+
+def wants_booking_email(text):
+    if opt_out(text, "whatsapp") or asks_for_time(text):
+        return False
+    reply = normalize(text).strip(" ?!.")
+    return bool(re.fullmatch(r"(?:(?:tabii|evet|olur)[, ]+)?(?:bunu |detayları |ayrıntıları )?"
+                             r"e-?posta(?:yla| ile) (?:ayrıntılı (?:bir )?şekilde |detaylı (?:olarak )?)?"
+                             r"(?:gönder(?:in|ir misiniz|ebilir misiniz)|paylaş(?:ın|ır mısınız|abilir misiniz))", reply)
+                or re.fullmatch(r"(?:(?:yes|sure)[, ]+)?(?:(?:can you|could you|please) )?"
+                                r"(?:email me (?:the details|the information)|send (?:me )?(?:this|the details|it) "
+                                r"(?:via|by) email)(?: please)?", reply))
+
+
 def reply_language(text, current):
     """Follow explicit instructions first. Recognize clear requests without guessing from pass names."""
     t = normalize(text)

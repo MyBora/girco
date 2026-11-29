@@ -7,12 +7,12 @@ from decimal import Decimal
 from pydantic import ValidationError
 
 from agent.adapters.sandbox import SandboxError
-from agent.core.acceptance import (SHORT_YES, accepts_quote_invitation, asks_about_coverage, asks_for_email, asks_for_time,
+from agent.core.acceptance import (SHORT_YES, accepts_quote_invitation, asks_about_coverage, asks_for_email, asks_for_time, asks_ticket_price,
                                    asks_for_whatsapp, content_language, explicit_quote_request, explicit_yes, normalize,
                                    offers_program, only_wants_information, opt_out, permanent_language, program_request,
                                    quote_withheld, requires_guarantee, resolution_candidate, whatsapp_only)
 from agent.core.channels import closing_prompt, journey_message, message_language, offer_channel
-from agent.core.compliance import (Blocked, Context, EligibilityChanged, OverBudget, SupersededAnswer,
+from agent.core.compliance import (WORKSPACE_VOICE, Blocked, Context, EligibilityChanged, OverBudget, SupersededAnswer,
                                    TicketPreferenceChanged, budget_limit, can_start_journey, channel_allowed, check_budget, eligibility_state,
                                    path_id, require)
 from agent.core.crm import handoff_reason
@@ -56,7 +56,9 @@ async def bootstrap(api, expected_run=None, only_lead=None):
     for name in ("agenda", "faq", "meeting-slots"):
         api.knowledge[name] = await pages(api, name)
     leads = await load_leads(api, only_lead)
-    api.store.remember_bookings(current, await pages(api, "orders"))
+    orders = await pages(api, "orders")
+    api.verify_run(await api.read("runs/current"))
+    api.store.remember_bookings(current, orders, leads.values())
     return run, leads, await pages(api, "tickets"), await pages(api, "campaigns")
 
 
@@ -285,18 +287,28 @@ class Journey:
             body = {"lead_id": self.lead_id, "mode": "ai_to_ai_voice"}
             if s.get("open_scenario"):
                 body["scenario_id"] = s["open_scenario"]
-            try:
-                result = await self.write("start", body, "session-1")
-            except SandboxError as exc:
-                if (exc.status != 404 or exc.code != "PERSONA_NOT_FOUND" or exc.uncertain or
-                        self.ctx.run_kind != "dev" or not s.get("open_scenario")):
-                    raise
+            while True:
+                fixture = s.get("voice_fixture") and self.ctx.run_kind == "dev"
+                try:
+                    result = await self.write("start", dict(WORKSPACE_VOICE) if fixture else body,
+                                              "workspace-session-1" if fixture else "session-1")
+                    break
+                except SandboxError as exc:
+                    if (exc.status != 404 or exc.code != "PERSONA_NOT_FOUND" or exc.uncertain
+                            or self.ctx.run_kind == "dev" and not s.get("open_scenario")):
+                        raise
+                    s.setdefault("voice_start_errors", {})["workspace" if fixture else "default"] = {
+                        "status": exc.status, "error": exc.code, "request_id": self.api.last_request_id}
+                    if (not fixture and self.ctx.run_kind == "dev" and body["lead_id"] == WORKSPACE_VOICE["lead_id"]
+                            and body.get("scenario_id") == WORKSPACE_VOICE["scenario_id"]):
+                        self.save("start", voice_fixture=True)
+                        continue
                 await self.refresh()
                 if not can_start_journey(self.ctx.lead, s["dnc"]) or s.get("terminal"):
                     self.save("stopped", terminal=s.get("terminal") or "no permitted first contact")
                     return
                 channel = "whatsapp" if channel_allowed(self.ctx, "whatsapp") else "email"
-                self.save("written_intro", voice_failure=exc.code, intro_channel=channel)
+                self.save("written_intro", voice_failure="PERSONA_NOT_FOUND", intro_channel=channel)
                 return
             self.save("voice", session_id=path_id(result["simulation_id"]), next_turn=result.get("next"),
                       voice_input_sequence=self.latest_sequence(),
@@ -948,7 +960,7 @@ class Journey:
                                      f'WhatsApp üzerinden e-posta takibi istendi: {msg["text"][:800]}',
                                      "Güncel teklifi e-posta ile gönder")
                 self.save("email", record=record, closing_channel="email")
-            else:
+            elif not self.answer_wa_price(msg):
                 self.save("stopped", terminal="email follow-up not requested")
                 return
         if s["stage"] in {"email", "wa_close"}:
@@ -1028,6 +1040,10 @@ class Journey:
                 self.handoff("Satın alma koşulu için garanti verilemeyeceğini ekip açıklasın",
                              msg["text"], path_id(msg["message_id"]), channel)
                 return
+            if channel == "whatsapp" and s.get("wa_price_source") and asks_ticket_price(msg["text"]):
+                # The current question already displays the price in this thread.
+                # Another price question cannot authorize checkout or justify a repeated close.
+                return
             if obs.intent != "accept" or not explicit_yes(msg["text"]):
                 if s.get("reconfirmed") or s["touches"] >= 3 or obs.intent == "decline" or s.get("terminal"):
                     self.save("stopped", terminal="no unconditional approval")
@@ -1037,6 +1053,22 @@ class Journey:
                 return
             self.save("approval", accept_quote=s["asked_quote"], answer=msg["text"], accepted_label=True,
                       accept_seq=event.get("sequence", 0), evidence=path_id(msg["message_id"]))
+
+    def answer_wa_price(self, msg):
+        s, quote = self.s, self.ctx.quote
+        source = msg.get("message_id")
+        if (not source or not asks_ticket_price(msg.get("text", "")) or not quote or not s.get("wa")
+                or s.get("facts_only") or s.get("handoff") or s.get("asked_quote") or s["touches"] >= 3
+                or self.ctx.lead.deal_stage in {"booked", "not_interested"} or s.get("booking_observed")
+                or s.get("terminal") not in {None, "email follow-up not requested"}
+                or not channel_allowed(self.ctx, "whatsapp") or not quote.valid(self.ctx.now, self.ctx.version)):
+            return False
+        history = self.history()
+        if not current_customer_answer(history, source, s["wa"]) or not recent_customer_reply(history, source, self.ctx.now):
+            return False
+        self.save("wa_close", terminal=None, closing_channel="whatsapp", wa_price_source=source,
+                  reply_to=source, reply_channel="whatsapp")
+        return True
 
     async def recover_order(self):
         rows = await pages(self.api, "orders", lead_id=self.lead_id)
@@ -1278,6 +1310,10 @@ class Journey:
 
     async def _advance(self):
         s = self.s
+        if s["stage"] == "stopped" and s.get("terminal") == "email follow-up not requested":
+            await self.refresh()
+            msg = next((m for e in reversed(self.history()) if (m := customer_inbound(e))), {})
+            self.answer_wa_price(msg)
         if s["stage"] == "stopped" and s.get("terminal") == "no unconditional approval":
             await self.resume_buyer_confirmation()
         if s["stage"] in {"done", "stopped"}:
