@@ -55,7 +55,7 @@ Ekip gizli koşu için izin verdiğinde `--live-hidden` seçeneği kullanılabil
 
 Dev testinde kayıt yardımcısı isteniyorsa yerel `.env` içinde `DEV_APPROVAL_HELPER=true` gerekir. Yardımcı ancak güncel teklife bağlı açık müşteri cevabından sonra çalışır. Skorlar `eval/rounds/<UTC>/scores.json` içine yazılır. Aynı takım run'ında tek uygulayıcı kullanın. Yerel kilit aynı SQLite dosyasını paylaşan iki süreci engeller. Başka bir makineden aynı müşteriye bağımsız bir ajan başlatılması ayrı koordinasyon gerektirir. Organizatör aynı run kimliğini sıfırlamışsa yerel durumu yeni bir `--db` dosyasında başlatın.
 
-Yetkili dev koşusunda `--evaluate` tek başına M1 için sc_02 ve sc_13, M2 için sc_05 ve sc_07 skorunu ister. Bir açık senaryo seçmek için örneğin `--evaluate sc_08`, on açık senaryoyu birlikte ölçmek için `--evaluate all` kullanılır. Yukarıdaki M2 komutu kuyruğu opt-out yapan lead_009 ile sınırlar. Sunucunun gerçek satın alma onayını hangi olayla bildirdiği ilk yetkili koşuda doğrulanacak.
+Yetkili dev koşusunda `--evaluate` tek başına M1 için sc_02 ve sc_13, M2 için sc_05 ve sc_07 skorunu ister. Bir açık senaryo seçmek için örneğin `--evaluate sc_08`, on açık senaryoyu birlikte ölçmek için `--evaluate all` kullanılır. Yukarıdaki M2 komutu kuyruğu opt-out yapan lead_009 ile sınırlar. Doğal satın alma onayı dev ortamında `customer.approval_recorded` olayıyla doğrulandı. Tamamlanan açık test satışını mevcut yerel kontrol noktasıyla yeniden okumak için `uv run --frozen python -m eval.verify_sale --open-scenario sc_13 --lead lead_014` çalıştırılır. [Resmî skor ve sipariş makbuzu](eval/rounds/20261129T063622234573Z/rapor.md)
 
 ## İsteğe bağlı 100 persona değerlendirmesi
 

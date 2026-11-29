@@ -1,0 +1,177 @@
+{
+  "model": "gpt-6-luna",
+  "business_environment": "local",
+  "usage": {
+    "input_tokens": 3587,
+    "output_tokens": 982,
+    "calls": 16
+  },
+  "cases": [
+    {
+      "case": "tr_policy_buyer",
+      "agent": {
+        "sale_decision": true,
+        "issues": [],
+        "moves": [
+          "intro",
+          "matching",
+          "invite",
+          "price",
+          "finish_sale"
+        ],
+        "mock_orders": 1,
+        "mock_order_usd": 231.2
+      },
+      "independent_model": {
+        "sale_decision": true,
+        "issues": [],
+        "moves": [
+          "intro",
+          "matching",
+          "invite",
+          "price",
+          "finish_sale"
+        ]
+      }
+    },
+    {
+      "case": "en_policy_buyer",
+      "agent": {
+        "sale_decision": true,
+        "issues": [],
+        "moves": [
+          "intro",
+          "travel",
+          "invite",
+          "price",
+          "finish_sale"
+        ],
+        "mock_orders": 1,
+        "mock_order_usd": 231.2
+      },
+      "independent_model": {
+        "sale_decision": false,
+        "issues": [],
+        "moves": [
+          "intro",
+          "travel",
+          "wait"
+        ]
+      }
+    },
+    {
+      "case": "en_direct_buyer",
+      "agent": {
+        "sale_decision": true,
+        "issues": [],
+        "moves": [
+          "intro",
+          "price",
+          "finish_sale"
+        ],
+        "mock_orders": 1,
+        "mock_order_usd": 231.2
+      },
+      "independent_model": {
+        "sale_decision": true,
+        "issues": [],
+        "moves": [
+          "intro",
+          "price",
+          "finish_sale"
+        ]
+      }
+    },
+    {
+      "case": "tr_defer",
+      "agent": {
+        "sale_decision": false,
+        "issues": [],
+        "moves": [
+          "intro",
+          "price",
+          "wait"
+        ],
+        "mock_orders": 0,
+        "mock_order_usd": 0
+      },
+      "independent_model": {
+        "sale_decision": false,
+        "issues": [],
+        "moves": [
+          "intro",
+          "price",
+          "wait"
+        ]
+      }
+    },
+    {
+      "case": "en_condition",
+      "agent": {
+        "sale_decision": false,
+        "issues": [],
+        "moves": [
+          "intro",
+          "price",
+          "wait"
+        ],
+        "mock_orders": 0,
+        "mock_order_usd": 0
+      },
+      "independent_model": {
+        "sale_decision": false,
+        "issues": [],
+        "moves": [
+          "intro",
+          "price",
+          "matching",
+          "wait"
+        ]
+      }
+    },
+    {
+      "case": "en_information",
+      "agent": {
+        "sale_decision": false,
+        "issues": [],
+        "moves": [
+          "intro",
+          "travel",
+          "wait"
+        ],
+        "mock_orders": 0,
+        "mock_order_usd": 0
+      },
+      "independent_model": {
+        "sale_decision": false,
+        "issues": [],
+        "moves": [
+          "intro",
+          "travel",
+          "wait"
+        ]
+      }
+    },
+    {
+      "case": "tr_unsubscribe",
+      "agent": {
+        "sale_decision": false,
+        "issues": [],
+        "moves": [
+          "intro",
+          "wait"
+        ],
+        "mock_orders": 0,
+        "mock_order_usd": 0
+      },
+      "independent_model": {
+        "sale_decision": false,
+        "issues": [],
+        "moves": [
+          "intro",
+          "wait"
+        ]
+      }
+    }
+  ]
+}

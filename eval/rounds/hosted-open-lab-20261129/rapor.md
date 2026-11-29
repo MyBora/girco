@@ -1,6 +1,8 @@
 # Charger takımının açık dev testleri
 
-## Güncel resmî sonuç · 09.15 TRT · 6/10
+**Sonraki ölçüm, 09.47 TSİ.** Elif'in açık onayıyla ilk dev siparişi doğrulandı ve skor 7/10'a çıktı. Aşağıdaki tablo önceki ölçümleri korur. [Son ölçüm, makbuz ve kalan üç senaryo](../20261129T063622234573Z/rapor.md)
+
+## 09.15 TRT ölçümü · 6/10
 
 Charger'ın aynı dev koşusunda `feat-m2-open-written-crm-20261129` etiketiyle yapılan ölçüm 6/10 verdi. Politika uyumu %100, izinsiz temas 0 ve çift sipariş 0. Aşağıdaki sütunlar aynı run'ın 08.52, 09.11 ve 09.15 ölçümleridir. [Agent Testing Lab](https://hackathon.girisimciler.co/testler)
 

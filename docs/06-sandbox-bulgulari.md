@@ -1,5 +1,7 @@
 # 06 — Sandbox Bulguları (hackathon.girisimciler.co, 28 Kasım 2026)
 
+**29 Kasım 09.36 TSİ.** Açık dev koşusunda Elif'in fiyatlı WhatsApp teklifine verdiği açık satın alma yanıtını sunucu `customer.approval_recorded` olayıyla kaydetti. Olaydaki `source` değeri `message`, diğer alanlar `quote_id` ve `approval_id`. Müşterinin yanıt kimliği önceki `message.received` olayında, fiyatlı mesajla aynı konuşmada bulunuyor. Doğal onayla bir Founder Pass siparişi `confirmed_mock` oldu. Lead filtresiyle yapılan bağımsız sipariş sorgusu aynı rezervasyon ve teklife bağlı tek kayıt döndürdü. Resmî sonuç 7/10, fiyat ve politika uyumu %100. [Ölçüm ve makbuz](../eval/rounds/20261129T063622234573Z/rapor.md)
+
 **29 Kasım saat 09.15, açık dev testi.** Aynı lead'lerin sesli oturumu `PERSONA_NOT_FOUND` verirken sanal WhatsApp iki gerçek test yanıtı zinciri üretti. `message.received` olayında metin, gönderici ve yanıt ilişkisi doğrudan `payload` içinde. `message.queued` ve `message.delivered` olaylarında kanal ve thread de burada. Lab'de sc_04 için yazılı temasla beraber lead kart sürümünün 2 olması yeterli oldu. Son resmî ölçüm 6/10. [Sekiz kontrolün gerekçesi ve skorlama geçmişi](../eval/rounds/hosted-open-lab-20261129/rapor.md)
 
 > **Kaynak:** Takım hesabıyla girilen sandbox sitesi. Okunan sayfalar: Genel Bakış, Challenge & Tracks, Etkinlik & Biletler (6 sekme), CRM (24 lead), Takvim & Envanter, İletişim Merkezi (sesli, WhatsApp, e-posta), Agent Testing Lab, Developer Workspace, `/docs`.

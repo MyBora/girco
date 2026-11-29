@@ -2,6 +2,10 @@
 
 > 05 §7.2 biçiminde, her eval turundan sonra en üste eklenir. Kural ihlali düzeltmeleri önce gelir. Yarışma kuralları asla gevşetilmez.
 
+## 29 Kasım 2026 · Açık müşteri onayıyla ilk doğrulanmış dev siparişi
+
+Kaynağı belirsiz onay, belirsiz bilet sayısı ve yazılı itirazdan sonra kaçırılan satış düzeltildi. Açık dev senaryosunda müşteri WhatsApp üzerinden güncel fiyatı istedi ve fiyatlı teklife ayrı bir satın alma onayı verdi. Doğal onay, rezervasyon ve tek sipariş sunucuda doğrulandı. Skor 6/10'dan 7/10'a çıktı. Aynı turda 100 yerel persona, 1.000 davranış birleşimi ve bağımsız Luna ile yedi tam yazışma karşılaştırıldı. [Rapor, resmî skor ve makbuz](../eval/rounds/20261129T063622234573Z/rapor.md)
+
 ## 29 Kasım 2026 · Sitedeki on açık test
 
 09.15 ölçümünde aynı dev run'ında 6/10 görüldü. İki açık test lead'iyle izinli WhatsApp görüşmeleri, canlı mesaj olaylarının çözülmesi ve bir müşteri sorusunun sürüm kontrollü CRM kartına kaydı doğrulandı. İlk sekiz başarısız kontrolün dördü geçti. [Üç resmî ölçümün karşılaştırması](../eval/rounds/hosted-open-lab-20261129/rapor.md)

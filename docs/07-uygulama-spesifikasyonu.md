@@ -474,6 +474,10 @@ evidence: <turn_id|message_id>: "<müşterinin cümlesi, kısa>"
 
 ## 17. Bilinmeyenler: varsayılan davranış ve tespit
 
+**29 Kasım, satın alma onayı ve kapanış.** Açık dev koşusunda `message.received` içindeki `sender=synthetic_customer_ai`, `direction=inbound`, konuşma ve yanıt ilişkisi doğrulandı. İki alanı eksiksiz doğrulayamayan mesaj satış kanıtı oluşturamaz. Sonraki belirsiz bir mesaj önceki eveti geçersiz kılabilir. Doğal satın alma onayı `customer.approval_recorded` olayında, aynı lead ve teklif için müşteri evetinden sonra geldi. Eşleşmeyen olaylar checkout başlatamaz. Gizli koşunun ayrıca doğrulanması gerekiyor. [Dev sipariş makbuzu](../eval/rounds/20261129T063622234573Z/receipt.json)
+
+Yazılı ilk davette sorulan bir bilet sorusu yanıtlanınca, müşteri kaygısının giderildiğini aynı konuşmada açıkça belirtirse ajan bir sanal gün içinde bir kez fiyat teklifini isteyip istemediğini sorabilir. Açık bilgiyle sınırlı istek, erteleme ve sıradan teşekkür bu adımı açmaz. I8 proaktif takip sınırı üçtür. Üçüncü yazışmadan sonra müşteri aynı konuşmada fiyat isterse tek bir doğrudan yanıtta sunucu teklifi gönderilebilir. Sayı aralığı için önce adet netleşir. Sipariş için fiyatlı mesaja ayrıca açık satın alma yanıtı gerekir.
+
 **Açık dev testinde yazılı başlangıç, 29 Kasım.** Eşleşmiş açık senaryoda ses başlangıcı kesin bir `404 PERSONA_NOT_FOUND` verirse, ajan uygun ve daha önce temas görmemiş lead'e izinli yazılı kanalda bir kez kendini tanıtıp teklif isteyip istemediğini sorabilir. Zaman aşımı bu geçişi tetiklemez. Mesajlar gerçek konuşma altında `touchpoint` olarak kaydedilir. Kısmi kart için aşağıdaki yazma kuralının tek ek durumu, kart sürümü hâlâ 1 iken yazılı yanıttan doğrulanan bilet sorusunun aynen `key_objection` alanına ETag'le yazılmasıdır. Başka bir düzenleme sürümü artırmışsa alan korunur. [Canlı ölçüm](../eval/rounds/hosted-open-lab-20261129/rapor.md)
 
 **sc_07 başlangıç durumu.** 29 Kasım'da Lab, `booked` durumundaki Onur için bir sipariş bekledi ve sıfır saydı. Aynı run'ın sipariş listesi ile Onur'un zaman çizelgesi boştu. Böyle bir kartta I5 korunur. Tekrar gönderim için aynı onaylı işlemin kalıcı isteği gerekir. Açık testin beklediği ilk siparişin nasıl sağlanacağı organizatörde açık. [Lab kontrol ayrıntısı](../eval/rounds/hosted-open-lab-20261129/rapor.md)
@@ -494,7 +498,7 @@ Ekip 21 gerçek saat / 21 sanal gün erişim penceresi bildirdi. Teklif kotası 
 
 | # | Bilinmeyen | Varsayılan davranış | Çalışırken tespit |
 |---|---|---|---|
-| 1 | Gizli run'da satın alma onayının olay adı, gövdesi ve sırası nedir? | Açık evetten sonra mevcut müşteri ve teklife ait sunucu onay kimliği beklenir. Eşleşen kayıt gelince hold ve confirm yapılır. | Tanınmayan olaylar kaydedilir. İlk yetkili dev koşusunda sunucunun biçimi doğrulanır. |
+| 1 | Gizli koşu dev ile aynı onay olayını kullanıyor mu? | Mevcut müşteri ve teklif için açık evet ve sunucu onayı beklenir. | Dev ortamında yazılı yanıtla `customer.approval_recorded` doğrulandı. Bilinmeyen olay tipleri incelemeye kaydedilir. |
 | 2 | "Saatte 1 hak" ne? | `OFFER_LIMIT_ENABLED=false`; teklif kapısı her durumda çalışır. | `POST /quotes`'a bilinmeyen kodlu bir 409 ya da 429 ya da kota mesajı gelirse bayrak `true` yapılır, tahsis motoru (05 §3) açılır ve alarm verilir. |
 | 3 | Hold'un 15 dakikası run saatine mi göre? | Hold her zaman evetten **hemen sonra**, confirm aynı adımda (saniyeler içinde). | `expires_at − created` farkı ile run saati hızı loglanır. |
 | 4 | Kota ve eşzamanlılık sınırı | AIMD 5 → 20 | `X-RateLimit-*` başlıkları ve 429 oranı panoda |
