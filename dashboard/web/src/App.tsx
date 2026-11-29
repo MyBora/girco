@@ -131,7 +131,7 @@ function Header({ feed, s, lead, setLead, route, large }: { feed: Feed; s: Snaps
   return (
     <header className="workspace-header">
       <div className="workspace-toolbar">
-        {large ? <Brand presentation /> : <Status feed={feed} s={s} />}
+        {large ? <Brand presentation /> : <Status feed={feed} s={s} compact={route === "replay"} />}
         <div className="ml-auto flex shrink-0 items-center gap-3">
           {large && <Status feed={feed} s={s} compact />}
           {s && s.leads.length > 0 && (route === "command" || route === "present") &&
@@ -141,9 +141,8 @@ function Header({ feed, s, lead, setLead, route, large }: { feed: Feed; s: Snaps
       </div>
       {feed.mode === "replay" && (
         <div className="flex items-center gap-2 border-t border-warn/30 bg-warn/[0.08] px-6 py-2 text-[12px] text-warn">
-          <span className="font-semibold tracking-[0.06em]">REPLAY</span>
-          <span className="text-warn/90">
-            Not live data. {feed.replayReason}. Snapshot taken {utcTime(s?.meta.generated_at)} UTC.
+          <span className="text-warn/90" title={feed.replayReason ?? undefined}>
+            {s?.meta.environment === "mock" ? "Recorded mock sandbox" : "Recorded official sandbox"} · {utcTime(s?.meta.generated_at)} UTC
           </span>
         </div>
       )}

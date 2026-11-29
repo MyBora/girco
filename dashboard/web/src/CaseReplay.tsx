@@ -4,13 +4,8 @@ import { EVENT_LABEL, TIER_LABEL } from "./labels";
 import { ChannelIcon, Icon } from "./ui";
 
 type Entry = Snapshot["ledger"][number];
-type Frame = { event: Entry; title: string; lines: { speaker: string; text: string }[]; detail: string; ticket: string | null };
-const milestones = [
-  { title: "Quote", types: ["quote.created"] },
-  { title: "Approval", types: ["customer.approval_recorded"] },
-  { title: "Hold", types: ["ticket_hold.created"] },
-  { title: "Order", types: ["order.confirmed_mock", "order.confirmed", "order.pending_approval"] },
-];
+type Frame = { event: Entry; title: string; lines: { speaker: string; text: string }[]; detail: string; ticket: string | null; price: string; campaign: string | null };
+const orderTypes = ["order.confirmed_mock", "order.confirmed", "order.pending_approval"];
 const titles: Record<string, string> = {
   ...EVENT_LABEL, "message.queued": "Message queued", "customer.approval_recorded": "Approval recorded",
   "order.confirmed_mock": "Mock order confirmed", "ticket_hold.released": "Hold released",
@@ -33,20 +28,20 @@ function frame(event: Entry, turns: JourneyItem[]): Frame {
   const price = (typeof amount === "number" || (typeof amount === "string" && amount.trim())) && Number.isFinite(Number(amount))
     ? new Intl.NumberFormat("en-US", {style: "currency", currency: "USD"}).format(Number(amount)) : "";
   const ticket = typeof p.tier_id === "string" ? TIER_LABEL[p.tier_id] ?? p.tier_id : null;
-  const terms = [ticket, price,
-    typeof p.campaign_code === "string" && p.campaign_code].filter(Boolean).join(" · ");
+  const campaign = typeof p.campaign_code === "string" ? p.campaign_code : null;
+  const terms = [ticket, price, campaign].filter(Boolean).join(" · ");
   let detail = terms || (typeof p.summary === "string" ? p.summary : event.summary);
   if (event.type === "customer.approval_recorded" && typeof p.source === "string") detail = "Approval source · " + p.source.replaceAll("_", " ");
-  return {event, title, lines, detail, ticket};
+  return {event, title, lines, detail, ticket, price, campaign};
 }
 
 const referenceNames = { quote_id: "Quote", approval_id: "Approval", hold_id: "Hold" };
 const dollars = new Intl.NumberFormat("en-US", {style: "currency", currency: "USD"});
 
-function OrderSources({ evidence, pause }: { evidence?: OrderEvidence; pause: () => void }) {
+function OrderSources({ evidence }: { evidence?: OrderEvidence }) {
   if (!evidence) return <p className="order-source-empty">The order record is unavailable in this snapshot.</p>;
   const matched = evidence.links.filter(link => link.status === "matched").length;
-  return <details className="order-sources" onToggle={e => { if (e.currentTarget.open) pause(); }}>
+  return <details className="order-sources">
     <summary>Inspect order references <span>{matched} / {evidence.links.length} matched</span></summary>
     <p>GET /orders · {evidence.order_id}</p>
     <dl>{evidence.links.map(link => <div key={link.field}><dt>{referenceNames[link.field]}</dt>
@@ -59,75 +54,115 @@ function OrderSources({ evidence, pause }: { evidence?: OrderEvidence; pause: ()
   </details>;
 }
 
-function Playback({ frames, customer }: { frames: Frame[]; customer: string }) {
-  const [selected, setSelected] = useState(() => {
-    const seq = new URLSearchParams(window.location.hash.split("?")[1]).get("seq");
-    const linked = frames.find(f => String(f.event.seq) === seq);
-    return (linked ?? frames.find(f => f.lines.some(l => l.speaker === "Customer")) ?? frames[0]).event.event_id;
-  });
-  const [playing, setPlaying] = useState(false);
-  const index = Math.max(0, frames.findIndex(f => f.event.event_id === selected));
-  const current = frames[index];
-  const next = frames[index + 1]?.event.event_id;
-  const list = useRef<HTMLOListElement>(null);
+function highlights(frames: Frame[], approvalMessage: string | null | undefined) {
+  const order = [...frames].reverse().find(frame => orderTypes.includes(frame.event.type));
+  const journey = (order ? frames.slice(0, frames.indexOf(order)) : [...frames]).reverse();
+  const voice = journey.find(frame => frame.event.type === "simulation.turn" && frame.lines.some(line => line.speaker === "Customer"));
+  const approval = (approvalMessage && journey.find(frame => {
+    const raw = object(frame.event.data);
+    const payload = object(raw.payload);
+    return frame.event.type === "message.received"
+      && (payload.message_id ?? raw.message_id ?? object(raw.message).message_id) === approvalMessage;
+  })) || journey.find(frame => frame.event.type === "customer.approval_recorded");
+  const quoteSequence = order?.event.order_evidence?.links.find(link => link.field === "quote_id" && link.status === "matched")?.sequence;
+  const offer = journey.find(frame => frame.event.type === "quote.created" && (quoteSequence != null
+    ? frame.event.seq === quoteSequence
+    : !approval || frame.event.seq! < approval.event.seq!));
+  return [
+    { frame: voice, label: "Voice call" },
+    { frame: offer, label: "Server quote" },
+    { frame: approval || undefined, label: "Customer approval" },
+    { frame: order, label: order?.event.type === "order.pending_approval" ? "Order pending" : "Order" },
+  ].flatMap(({ frame, label }) => frame ? [{ frame, label }] : []);
+}
+
+function Playback({ frames, customer, approvalMessage }: { frames: Frame[]; customer: string; approvalMessage?: string | null }) {
+  const stops = highlights(frames, approvalMessage);
+  const [showAll, setShowAll] = useState(false);
+  const [selected, setSelected] = useState<string>();
+  const [linkedSequence, setLinkedSequence] = useState(() => new URLSearchParams(location.hash.split("?")[1]).get("seq"));
+
   useEffect(() => {
-    if (!playing) return;
-    if (!next) { setPlaying(false); return; }
-    const timer = window.setTimeout(() => setSelected(next), 5000);
-    return () => window.clearTimeout(timer);
-  }, [playing, next]);
+    function syncLink() {
+      setLinkedSequence(new URLSearchParams(location.hash.split("?")[1]).get("seq"));
+      setSelected(undefined);
+    }
+    window.addEventListener("hashchange", syncLink);
+    return () => window.removeEventListener("hashchange", syncLink);
+  }, []);
+
+  const linked = frames.find(frame => String(frame.event.seq) === linkedSequence);
+  const allEvents = showAll || !stops.length || (!selected && !!linked && !stops.some(step => step.frame === linked));
+  const sequence = allEvents ? frames : stops.map(step => step.frame);
+  const current = sequence.find(frame => frame.event.event_id === selected) ?? (linked && sequence.includes(linked) ? linked : sequence[0]);
+  const index = sequence.indexOf(current);
+  const { event, lines, title, detail, ticket } = current;
+  const evidence = orderTypes.includes(event.type) ? event.order_evidence : undefined;
+  const amount = evidence?.ordered_usd;
+  const list = useRef<HTMLDivElement>(null);
+
   useEffect(() => {
     const panel = list.current;
-    const button = panel?.querySelector<HTMLElement>('[aria-current="step"]');
-    if (!panel || !button) return;
-    const top = button.getBoundingClientRect().top - panel.getBoundingClientRect().top;
-    if (top < 0 || top + button.offsetHeight > panel.clientHeight) panel.scrollTop += top - panel.clientHeight / 2;
-  }, [selected]);
-  function seek(i: number) { setPlaying(false); setSelected(frames[i].event.event_id); }
-  const { event, lines, title, detail } = current;
-  const evidence = event.order_evidence;
+    const active = panel?.querySelector<HTMLElement>('[aria-current="step"]');
+    if (panel && active && allEvents) {
+      const top = active.offsetTop;
+      if (top < panel.scrollTop || top + active.offsetHeight > panel.scrollTop + panel.clientHeight) {
+        panel.scrollTop = top;
+      }
+    }
+  }, [allEvents, current.event.event_id]);
+
+  function select(frame: Frame) {
+    setShowAll(allEvents);
+    setSelected(frame.event.event_id);
+  }
+
   return <div className="playback-desk">
     <div className="playback-scene">
-      <div className="scene-paper">
-        <div className="scene-byline"><span>{event.channel && <ChannelIcon channel={event.channel} size={16} />}
-          {event.channel === "whatsapp" ? "WhatsApp" : event.channel === "email" ? "Email" : event.channel === "voice" ? "Voice" : "Sandbox record"}</span><a href={`#/ledger?seq=${event.seq}`}>Event #{event.seq} ↗</a></div>
-        <div className="scene-reading" key={event.event_id}>
-          {lines.length ? lines.map((line, i) => <figure key={i}><figcaption>{line.speaker === "Customer" ? customer : line.speaker}</figcaption>
-            <blockquote>“{line.text}”</blockquote></figure>) : evidence && evidence.ordered_usd != null ? (
-            <div className="replay-receipt">
-              <h2>{title}{current.ticket && <span className="replay-tier"> · {current.ticket}</span>}</h2>
-              <p className="replay-amount">{dollars.format(Number(evidence.ordered_usd))}</p>
-              <p className="journal-status"><Icon.receipt size={16} />{evidence.local_order_match ? "Order ID matches the agent journal" : "Order ID missing from the agent journal"}</p>
-            </div>
-          ) : <><h2>{title}</h2>
-              {detail && detail !== event.type && <p>{detail}</p>}</>}
-        </div>
-        {milestones[3].types.includes(event.type) && <OrderSources key={event.event_id} evidence={event.order_evidence} pause={() => setPlaying(false)} />}
-        <div className="scene-register"><h3>{milestones[3].types.includes(event.type) ? "Events linked to this order" : `Records through event #${event.seq}`}</h3><dl>{milestones.map(m => {
-          const isOrder = milestones[3].types.includes(event.type);
-          const linked = event.order_evidence?.links.find(l => referenceNames[l.field] === m.title && l.status === "matched");
-          const seq = isOrder ? (m.title === "Order" ? event.seq : linked?.sequence) :
-            frames.slice(0,index + 1).reverse().find(f => m.types.includes(f.event.type))?.event.seq;
-          return <div key={m.title} data-seen={seq != null}><dt>{m.title}</dt><dd>{seq != null
-            ? <a href={`#/ledger?seq=${seq}`}>#{seq}</a> : <span aria-label="No event in this view yet">—</span>}</dd></div>;
-        })}</dl></div>
-      </div>
+      <article className="scene-paper" key={event.event_id}>
+        <header className="scene-byline">
+          <span>{event.channel && <ChannelIcon channel={event.channel} size={16} />}
+            {event.channel === "whatsapp" ? "WhatsApp" : event.channel === "email" ? "Email" : event.channel === "voice" ? "Voice" : "Sandbox record"}
+          </span>
+          <a href={`#/ledger?seq=${event.seq}`}>Event #{event.seq} ↗</a>
+        </header>
+        {amount != null ? <div className="scene-order">
+          <h2>{title}</h2>
+          <p className="replay-amount">{dollars.format(Number(amount))}</p>
+          {ticket && <p>{ticket}</p>}
+          <p className="journal-status"><Icon.receipt size={17} />{evidence?.local_order_match ? "Order ID matches the agent journal" : "Order ID missing from the agent journal"}</p>
+        </div> : event.type === "quote.created" && current.price ? <div className="scene-order">
+          <h2>Server quote</h2>
+          <p className="quote-amount">{current.price}</p>
+          <p>{[ticket, current.campaign].filter(Boolean).join(" · ")}</p>
+        </div> : <div className="scene-reading">
+          {lines.length ? lines.map((line, i) => <figure key={i}>
+            <figcaption>{line.speaker === "Customer" ? customer : line.speaker}</figcaption>
+            <blockquote>{line.text}</blockquote>
+          </figure>) : <><h2>{title}</h2>{detail && detail !== event.type && <p>{detail}</p>}</>}
+        </div>}
+        {orderTypes.includes(event.type) && <OrderSources evidence={evidence} />}
+      </article>
       <div className="scene-controls">
-        <button type="button" className="play-button" disabled={frames.length < 2} onClick={() => {
-          if (!playing && !next) setSelected(frames[0].event.event_id);
-          setPlaying(!playing);
-        }}>{playing ? "Pause" : !next && frames.length > 1 ? "Play again" : "Play"}</button>
-        <button type="button" disabled={index === 0} aria-label="Previous event" onClick={() => seek(index - 1)}>←</button>
-        <input type="range" aria-label="Replay position" aria-valuetext={`Event ${event.seq}: ${title}`}
-          min={0} max={frames.length - 1} value={index} onChange={e => seek(Number(e.target.value))} />
-        <button type="button" disabled={!next} aria-label="Next event" onClick={() => seek(index + 1)}>→</button>
-        <span>{index + 1} / {frames.length}</span>
+        <button type="button" disabled={index === 0} onClick={() => select(sequence[index - 1])}>← Previous</button>
+        <span>{index + 1} / {sequence.length}</span>
+        <button type="button" disabled={index === sequence.length - 1} onClick={() => select(sequence[index + 1])}>Next →</button>
       </div>
     </div>
-    <section className="scene-index"><header><h2>Event index</h2><span>Sequence</span></header>
-      <ol ref={list}>{frames.map((f,i) => <li key={f.event.event_id}><button type="button" aria-current={i === index ? "step" : undefined} onClick={() => seek(i)}>
-        <span className="index-entry">{f.event.channel ? <ChannelIcon channel={f.event.channel} size={14} /> : <span className="index-tick" aria-hidden="true" />}{f.event.type === "simulation.turn" && f.lines.length === 1 ? `Voice · ${f.lines[0].speaker}` : f.title}</span><small>#{f.event.seq}</small></button></li>)}</ol>
-    </section>
+    <nav className="scene-index" aria-label="Replay navigation">
+      <header><h2>{allEvents ? "Event log" : "Key moments"}</h2></header>
+      <div className="replay-nav-items" ref={list}>
+        {sequence.map((frame, i) => <button type="button" key={frame.event.event_id}
+          aria-current={frame === current ? "step" : undefined} onClick={() => select(frame)}>
+          <span>{allEvents ? frame.title : stops[i].label}</span><small>#{frame.event.seq}</small>
+        </button>)}
+      </div>
+      {stops.length > 0 && <button type="button" className="replay-toggle" onClick={() => {
+        setShowAll(!allEvents);
+        setSelected(current.event.event_id);
+        if (list.current) list.current.scrollTop = 0;
+      }}>{allEvents ? "Show key moments" : `All ${frames.length} events`}</button>}
+    </nav>
   </div>;
 }
 
@@ -149,7 +184,7 @@ export function CaseReplay({ s, requested, choose }: { s: Snapshot; requested: s
       {id && <label>Customer<select value={id} onChange={e => choose(e.target.value)}>
         {(ids.includes(id) ? ids : [id,...ids]).map(lid => <option key={lid} value={lid}>{names.get(lid) ?? lid} · {lid}</option>)}
       </select></label>}</header>
-    {frames.length ? <Playback key={s.meta.run_id + "/" + id} frames={frames} customer={(id && names.get(id)) || "Customer"} /> :
+    {frames.length ? <Playback key={s.meta.run_id + "/" + id} frames={frames} approvalMessage={s.lead?.lead_id === id ? s.lead.proof?.approval_message_id : null} customer={(id && names.get(id)) || "Customer"} /> :
       <p className="scene-empty">No customer events in the current ledger for this selection.</p>}
   </section>;
 }
