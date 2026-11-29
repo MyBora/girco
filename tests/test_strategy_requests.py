@@ -76,6 +76,24 @@ async def test_affordable_alternative_requires_new_preference_and_never_books():
         assert "Community Pass" in task["summary"] and not world.data["holds"] and not world.data["orders"]
 
 
+async def test_declared_iso_currency_budget_prevents_over_budget_checkout(monkeypatch):
+    async with setup() as (world, worker):
+        post = world.post
+
+        def declare_budget(path, body, headers, method):
+            status, result = post(path, body, headers, method)
+            if path == "simulations/start":
+                result["next"]["text"] = "My total budget is USD 150."
+            return status, result
+
+        monkeypatch.setattr(world, "post", declare_budget)
+        actor = elif_actor(worker)
+        await actor.run()
+        assert not world.data["orders"] and not world.data["holds"]
+        assert world.data["leads"][actor.lead_id]["budget_usd"] == 150
+        assert actor.s["budget_evidence"]["channel"] == "voice"
+
+
 async def test_same_ok_can_request_email_but_cannot_confirm_an_order():
     async with setup() as (world, worker):
         world.wa_reply = world.email_reply = "OK"
@@ -121,8 +139,11 @@ def test_source_facts_do_not_confuse_payment_numbers_prices_or_ambiguous_caps():
     assert redact("2 bilet, 231.20 USD. Teklif quote_014.") == "2 bilet, 231.20 USD. Teklif quote_014."
     assert stated_budget("İki kişi için toplam sınırım 250 USD.") == 250
     assert stated_budget("Our total budget is $250.50.") == 250.5
+    assert stated_budget("Bütçem USD 150,50.") == 150.5
     for text in ("Bütçem kişi başı 250 USD", "My budget is $250 or $280", "My budget is $1,000",
-                 "250 EUR", "Is the total $250?", "My budget is $250 per ticket"):
+                 "250 EUR", "Is the total $250?", "My budget is $250 per ticket",
+                 "My budget is USD 1,000", "My budget is USD 1 500", "My budget is USD 150-200",
+                 "My budget is USD 150 or 200", "My budget is USD 150 or $200", "My budget is USD 150 per ticket"):
         assert stated_budget(text) is None
     assert opt_out("Bu kadar yeter.", "email") == "all"
     assert asks_for_time("Şimdilik değil.") and not opt_out("Şimdilik değil.", "whatsapp")

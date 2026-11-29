@@ -49,13 +49,17 @@ def stated_budget(text):
     if re.search(r"kişi başı|bilet başı|per (?:person|ticket)|each|\?|€|£|\b(?:eur|gbp|try|tl)\b|"
                  r"\b(?:if|unless|hotel|travel|flight|otel|uçak|seyahat|eğer)\b|değil|\bnot\b", t):
         return None
-    money = r"(?:\$\s*(\d{1,7}(?:[.,]\d{1,2})?)(?!\d|[.,]\d)|(\d{1,7}(?:[.,]\d{1,2})?)\s*(?:usd|dolar|dollars?)\b)"
+    amount = r"(\d{1,7}(?:[.,]\d{1,2})?)"
+    money = rf"(?:(?:\$\s*|\busd\s+){amount}\b(?![.,]\d)|{amount}\s*(?:usd|dolar|dollars?)\b)"
     match = re.search(r"\b(?:(?:toplam )?(?:sınırım|limitim|bütçem(?:iz)?)|"
                       r"(?:my|our) (?:total )?(?:budget|limit))\s*(?:is\s+|of\s+|en fazla\s+|[:=]\s*)?"
                       + money, t)
-    if match and len(re.findall(money, t)) == 1:
-        return Decimal((match[1] or match[2]).replace(",", "."))
-    return None
+    if not match or len(re.findall(money, t)) != 1:
+        return None
+    # A spaced thousands group or a range is not a single stated cap.
+    if re.match(r"\s+(?:\d|thousand\b|million\b|bin\b|milyon\b)|\s*(?:[-–—/]|\b(?:to|or|veya|ya da|ile)\b)\s*\d", t[match.end():]):
+        return None
+    return Decimal((match[1] or match[2]).replace(",", "."))
 
 
 def mentions_other_pass(text, tier_id):
