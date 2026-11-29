@@ -17,6 +17,8 @@
 
 Lab politika uyumunu %100, fiyat doğruluğunu %0, izinsiz teması 0 ve çift siparişi 0 gösterdi. Başlangıçta ve skorlama sonrasındaki sunucu durumunda oturum, mesaj, aktivite, teklif, hold ve sipariş sayıları sıfırdı. Dolayısıyla bu koşuda fiyat teklifi, satış konuşması ve kapanış ölçülemedi.
 
+**Onur'un iki kontrolü.** Lab, sc_06 için tükenen bilet türü göstermedi (`sold_out: []`) ve 100 puan verdi. sc_07 ayrıntısında `exactly_one_order_for_the_lead` için beklenen **1**, gerçekleşen **0**. Aynı hold veya teklif altında yinelenen kayıt da görünmedi. Aynı dev run'ında Onur'un CRM aşaması `booked`, sipariş listesi ve lead zaman çizelgesi boştu. Kartın aşaması tek başına skoru karşılamıyor. Önceki onaylı işlemin yeniden gönderilebilmesi için aynı istek gövdesi ve aynı idempotency anahtarı gerekir.
+
 ## Oturum açma denemeleri
 
 Developer Workspace, Lab ve API aynı dev run'ını gösterdi. `GET /scenarios` on kaydın tamamını açık olarak döndürdü. Temasa uygun iki test lead'inde izinler run durumundan doğrulandı. Her iki lead için önce kendi açık senaryo kimliğiyle, ardından Lab'in tarif ettiği şekilde yalnızca test lead'i ve `ai_to_ai_voice` modu ile oturum başlatıldı. Dört isteğin her birine `404 PERSONA_NOT_FOUND` yanıtı geldi. Varsayılan lead yöntemi için sunucu istek kimlikleri aşağıda.
