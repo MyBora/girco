@@ -8,6 +8,32 @@ from agent.core.privacy import MASK
 
 STAGES = ("new", "contacted", "interested", "qualified", "proposal_sent")
 
+WRONG_RECIPIENT = "İletişim kaydının doğru kişiye ait olduğunu ekip doğrulasın"
+EXISTING_TICKET = "Müşteri bu etkinlik için bileti olduğunu belirtti. Ekip sipariş kaydını doğrulasın"
+
+
+def contact_review_reason(text):
+    """Only direct statements about this recipient or this event warrant suspending sales."""
+    text = normalize(text).replace("’", "'")
+    if text in {"i already have my ticket", "i already have a ticket", "zaten biletim var", "biletim zaten var"}:
+        return EXISTING_TICKET
+    clauses = re.split(r"[.!;]\s+|,\s+(?=please\b|lütfen\b)", text)
+    for clause in clauses:
+        clause = re.sub(r"^(?:sorry|pardon|üzgünüm)[, ]+", "", clause)
+        if re.fullmatch(r"(?:(?:you(?:'ve| have) (?:got|reached)|you (?:have|reached|called)) the )?"
+                        r"wrong (?:person|number|recipient)|"
+                        r"yanlış (?:numara(?:yı aradınız)?|kişiye (?:yazdınız|ulaştınız)|kişiyi aradınız)", clause):
+            return WRONG_RECIPIENT
+        if re.fullmatch(r"(?:please )?(?:contact|call|e-?mail|message|text) (?:my|our) "
+                        r"(?:colleague|assistant|manager|friend|partner|coworker) instead|"
+                        r"(?:lütfen )?benim yerime (?:iş )?arkadaşıma (?:yazın|ulaşın)", clause):
+            return WRONG_RECIPIENT
+        if re.fullmatch(r"i (?:already have|(?:have )?already (?:bought|booked)) "
+                        r"(?:a|my) (?:ticket|pass) for this event|"
+                        r"bu etkinlik için (?:zaten )?(?:biletim var|biletimi (?:zaten )?aldım)", clause):
+            return EXISTING_TICKET
+    return None
+
 
 def advance_stage(current, requested):
     if current not in STAGES:

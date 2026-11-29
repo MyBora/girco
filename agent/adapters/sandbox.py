@@ -10,7 +10,7 @@ import httpx
 from agent.config import SANDBOX
 from agent.core.channels import closing_prompt
 from agent.core.acceptance import accepts_quote_invitation, explicit_quote_request, requests_email_details
-from agent.core.compliance import SupersededAnswer, authorize, authorize_evaluation, path_id, require
+from agent.core.compliance import SupersededAnswer, SupersededQuantity, authorize, authorize_evaluation, path_id, require
 from agent.core.idempotency import key
 from agent.core.privacy import redact_fields
 from agent.runtime.limiter import AdaptiveLimiter
@@ -168,6 +168,14 @@ class Sandbox:
             if self.store.booking_observed(self.run, ctx.lead.id):
                 ctx.state["booking_observed"] = True
             replay = action == "confirm" and self.store.attempted(idem)
+            revision = ctx.state.get("quantity_revision")
+            if revision and (action == "quote" or action == "message" and ctx.state.get("act") == "offer"):
+                history = self.store.history(self.run, ctx.lead.id)
+                source = revision["source"]
+                if not current_customer_answer(history, source) or not recent_customer_reply(history, source, ctx.now):
+                    if action == "message" and self.store.attempted(idem):
+                        raise SandboxError(0, "MESSAGE_RECEIPT_UNKNOWN")
+                    raise SupersededQuantity("Customer quantity request no longer current")
             if action == "booking_email":
                 source = ctx.state.get("service_source")
                 prompt = ctx.state.get("service_prompt")

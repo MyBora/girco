@@ -29,8 +29,15 @@ def requested_quantity(text):
     counts = set()
     for match in QUANTITY.finditer(t):
         value, noun = match.groups()
+        before, after = t[:match.start()], t[match.end():]
+        # A previously bought or explicitly excluded count is not part of today's order.
+        # Evaluate each mention separately so a later actual request keeps its own count.
+        if (re.search(r"\b(?:bought|purchased|booked|already (?:have|has)|not|instead of|rather than|"
+                      r"(?:don't|don’t|do not|does not|doesn't) (?:want|need))\s+$", before)
+                or re.match(r"\s+(?:zaten )?(?:aldı[mkn]?|almıştım|almıştık|değil|istemiyorum|yerine)\b", after)):
+            continue
         if re.search(r"\b(?:up to|at (?:least|most)|about|roughly|approximately|around|"
-                     r"en (?:az|fazla|çok)|yaklaşık|tahminen) $", t[:match.start()]):
+                     r"en (?:az|fazla|çok)|yaklaşık|tahminen) $", before):
             return 0
         # Turkish 'on' is ten. In English 'on tickets' is a prepositional phrase.
         if value == "on" and not (noun.startswith(("bilet", "kişilik")) or re.search(r"\biçin\b", t)):

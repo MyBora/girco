@@ -24,9 +24,11 @@ def explicit_yes(text):
     separator = r"[,.! ]+"
     tr = (rf"(?:(?:bu |toplam )?fiyat (?:bana |benim için )?uygun{separator})?"
           rf"(?:evet{separator})?(?:almak istiyorum|satın almak istiyorum|(?:bu )?bileti alıyorum|"
-          rf"siparişi onaylıyorum)(?:{separator}(?:devam edelim|işleme devam edin))?")
+          rf"(?:bu )?siparişi onaylıyorum|(?:lütfen )?(?:bu )?siparişi oluşturun)"
+          rf"(?:{separator}(?:devam edelim|işleme devam edin))?")
     en = (rf"(?:(?:that|the|this) price (?:works for me|is fine){separator})?(?:yes{separator})?"
-          rf"(?:i (?:want to buy (?:it|the ticket)|confirm (?:the|this) order)|i'll take (?:it|the ticket))"
+          rf"(?:i (?:want to buy (?:it|the ticket)|confirm (?:the|this) order)|i'll take (?:it|the ticket)|"
+          rf"(?:please )?(?:go ahead and )?(?:book (?:it|the ticket)|place (?:the|this) order))"
           rf"(?:{separator}(?:please proceed|go ahead))?")
     return bool(re.fullmatch(tr, answer) or re.fullmatch(en, answer))
 
@@ -353,6 +355,12 @@ def whatsapp_only(text):
 
 def opt_out(text, channel):
     t = normalize(text).replace("’", "'")
+    # An instruction concerning only a third party does not change this lead's permissions.
+    # Keep coordinated objects ("my colleague or me") and any separate withdrawal intact.
+    t = re.sub(r"(?:^|(?<=[.!?;]))\s*(?:please )?(?:don't|do not|never|stop)"
+               r" (?:contact(?:ing)?|call(?:ing)?|e-?mail(?:ing)?) (?:my|our)"
+               r" (?:colleague|assistant|manager|friend|partner|coworker)\s*(?=[.!?;]|$)"
+               r"(?![.!?;]\s*(?:(?:and|or|nor) )?(?:me|myself|us|my (?:phone|number|e-?mail))\b)", "", t)
     # Handle qualified list removals first; a general request elsewhere still wins.
     email_list = (r"(?:take me off|remove me from|unsubscribe me from) (?:the|your) (?:e-?mail|mailing) list"
                   r"|remove my e-?mail address from (?:the|your) list"

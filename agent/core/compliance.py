@@ -23,6 +23,10 @@ class SupersededAnswer(Blocked):
     pass
 
 
+class SupersededQuantity(Blocked):
+    pass
+
+
 class TicketPreferenceChanged(Blocked):
     pass
 
