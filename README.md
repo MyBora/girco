@@ -2,9 +2,11 @@
 
 Girişimciler Global Connect hackathonu için outbound satış ajanı. Ajan, organizatörün sandbox'ında dünyadaki Türk girişimcilere kurgusal bir İstanbul startup etkinliğinin (15–16 Mayıs 2027) biletlerini satar. Kanallar: simüle sesli oturum (AI↔AI, metin), sanal WhatsApp ve sanal e-posta. Başarı, sandbox durumunda doğrulanabilir sonuçla ölçülür: doğru bilet ve fiyat, tek sipariş, izinlere uyum, kanallar arası bağlam.
 
-> Ajan yerelde dört bilet türünü işliyor. Student ve Investor Pass için organizatörün uygunluk kararını, ardından müşterinin güncel teklife onayını bekliyor. Sabit 100 persona davranış testinin tamamı geçti ve 21 mock sipariş oluştu. Ana track **C · Reliable Booking & Recovery**. [Site incelemesi ve yerel test raporu](eval/rounds/site-contract/rapor.md)
+> Ajan yerelde dört bilet türünü işliyor. Student ve Investor Pass için organizatörün uygunluk kararını, ardından müşterinin güncel teklife onayını bekliyor. 28 Kasım’daki `5d8de97` sürümünde 100/100 persona davranış testi geçti ve 21 mock sipariş oluştu. Ana track **C · Reliable Booking & Recovery**. [Site incelemesi ve yerel test raporu](eval/rounds/site-contract/rapor.md)
 
 ## Belgeler
+
+Satış, kanal geçişi, sipariş ve ölçüm için hangi kararların kodda çalıştığını [A–D strateji kararlarından](docs/strateji-kararlari.md) inceleyebilirsiniz. [Son yerel test ve sürüm karşılaştırması](eval/rounds/strategy-integration-local/rapor.md)
 
 Projeyi devralan ekip üyesi [güncel durum ve devir belgesinden](docs/devir/DEVIR.md) başlayabilir. [Yeni ajana gönderilecek prompt](docs/devir/sonraki-ajana-prompt.txt)
 

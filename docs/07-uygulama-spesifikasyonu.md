@@ -387,6 +387,10 @@ order = POST("/orders/confirm", {quote_id, hold_id: hold.id, approval_id: approv
 
 ---
 
+### 12.3 Gönderilmiş onayın sonucunu doğrulama
+
+Sipariş isteği gönderildikten sonra yanıt kaybolur ve yeni yazma işlemi engellenirse ajan bu durumu CRM'e kaydeder. Aynı müşteri, teklif ve rezervasyon için mevcut sipariş makbuzunu en çok üç kez sorgular. Eşleşen makbuzdaki bilet, adet, tutar ve durum doğrulandıktan sonra CRM güncellenir. Makbuz bulunamazsa veya içeriği tutarsızsa ekip için tek bir inceleme görevi açılır. Bu sırada yeni sipariş açılmaz ve iletişimi kapatan müşteriye mesaj gönderilmez. [A–D kararları](strateji-kararlari.md) · [Eşleştirilmiş test sonuçları](../eval/rounds/strategy-integration-local/rapor.md)
+
 ## 13. İnsana devir (R38)
 
 **Ne zaman:**

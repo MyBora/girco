@@ -13,6 +13,10 @@
 - Karar: korundu / geri alındı
 -->
 
+## 29 Kasım 2026 · A–D stratejileri ve sipariş makbuzunun takibi
+
+Müşterinin bildirdiği bütçe ve kanal tercihi kaynağıyla tutuluyor. Belirli dilde istenen programın teslimi izleniyor. Sonucu belirsiz siparişte makbuz takibi müşteri iletişim izninden bağımsız sürüyor. Kayıtlı değerlendirmeler vaka bazında karşılaştırılabiliyor. Aynı üç sipariş vakasında eski sürüm 1/3, yeni sürüm 3/3 geçti. Yerel test paketinde 159 test geçti. [Kararlar](strateji-kararlari.md) · [Sonuçlar](../eval/rounds/strategy-integration-local/rapor.md)
+
 ## 29 Kasım 2026 · Track B kanal değişiminde sipariş onayı
 
 Ajan, yazılı teklif açıkken diğer izinli kanala gelen yanıtın hangi soruya ait olduğunu kontrol ediyor. Program isteyen müşteriye program gidiyor. Bağlamı belirsiz onay için güncel teklif bir kez soruluyor. Aynı teklife ait açık sipariş onayı, müşteri önceki konuşmaya dönse de işleniyor. [Yerel doğrulama](../eval/rounds/track-b-checkout-local/rapor.md)
