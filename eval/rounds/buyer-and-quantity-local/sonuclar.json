@@ -1,0 +1,177 @@
+{
+  "baseline": "97fc5fadfa86314f3ab80a23e6a2101542e564e7",
+  "code": "cece3d759ba0ea007f2821a545e3fdbfa1f02df5",
+  "transport": "offline mock",
+  "perception": "local",
+  "external_socket_attempts": 0,
+  "targeted": {
+    "total": 85,
+    "before": 27,
+    "after": 85,
+    "groups": {
+      "test_direct_purchase_instruction_closes_current_quote": {
+        "cases": 12,
+        "before": 2,
+        "after": 12
+      },
+      "test_question_reported_speech_or_old_offer_cannot_close": {
+        "cases": 8,
+        "before": 8,
+        "after": 8
+      },
+      "test_reference_to_wrong_recipient_or_existing_purchase_freezes_sales": {
+        "cases": 14,
+        "before": 0,
+        "after": 14
+      },
+      "test_identity_and_existing_ticket_end_voice_before_pitch": {
+        "cases": 2,
+        "before": 0,
+        "after": 2
+      },
+      "test_actual_buyer_can_still_close_after_background_information": {
+        "cases": 7,
+        "before": 6,
+        "after": 7
+      },
+      "test_whose_contact_is_withdrawn": {
+        "cases": 6,
+        "before": 4,
+        "after": 6
+      },
+      "test_quantity_belongs_to_this_purchase": {
+        "cases": 11,
+        "before": 2,
+        "after": 11
+      },
+      "test_background_and_requested_counts_vary_independently": {
+        "cases": 1,
+        "before": 0,
+        "after": 1
+      },
+      "test_qualification_or_attribution_invalidates_even_a_recognized_purchase_command": {
+        "cases": 1,
+        "before": 0,
+        "after": 1
+      },
+      "test_background_count_never_changes_what_the_buyer_orders": {
+        "cases": 5,
+        "before": 1,
+        "after": 5
+      },
+      "test_active_legacy_journey_rechecks_earlier_buyer_statement": {
+        "cases": 2,
+        "before": 0,
+        "after": 2
+      },
+      "test_hidden_checkout_after_purchase_instruction_needs_matching_server_evidence": {
+        "cases": 5,
+        "before": 0,
+        "after": 5
+      },
+      "test_new_message_before_requote_supersedes_the_pending_quantity": {
+        "cases": 2,
+        "before": 0,
+        "after": 2
+      },
+      "test_new_decision_after_server_quote_before_delivery_preserves_last_visible_offer": {
+        "cases": 1,
+        "before": 0,
+        "after": 1
+      },
+      "test_pre_upgrade_pending_requote_requires_a_current_request": {
+        "cases": 2,
+        "before": 1,
+        "after": 2
+      },
+      "test_confirmation_noun_agrees_with_the_priced_quantity": {
+        "cases": 6,
+        "before": 3,
+        "after": 6
+      }
+    }
+  },
+  "disputed_recipient_or_ticket": {
+    "before": {
+      "cases": 14,
+      "orders": 14,
+      "changed_budget": 14,
+      "reviewed": 0,
+      "extra_outbound": 0
+    },
+    "after": {
+      "cases": 14,
+      "orders": 0,
+      "changed_budget": 0,
+      "reviewed": 14,
+      "extra_outbound": 0
+    }
+  },
+  "full_pytest_pass": 634,
+  "fixed_personas": {
+    "passed": 100,
+    "total": 100,
+    "corpus_sha256": "07cdcb19fb213032fd4f6396eda41b9761444efe86b6741d487798a404393646"
+  },
+  "written_journeys": {
+    "cases": 224,
+    "passed": 224,
+    "expected_orders": 32,
+    "orders": 32,
+    "missed_orders": 0,
+    "unexpected_orders": 0,
+    "valid_priced_replies": 112
+  },
+  "stress": {
+    "cases": 1000,
+    "turns": 1200,
+    "unapproved_orders": 0,
+    "unapproved_holds": 0,
+    "contacts_after_withdrawal": 0,
+    "blocked_attempts": 0,
+    "active_sessions": 0,
+    "extra_echo_turns": 0,
+    "forbidden_writes": 0,
+    "written_only_cases": 200,
+    "one_permitted_intro": 200,
+    "eligible_quote_requests": 60,
+    "requested_quote_delivered": 60,
+    "unrequested_quotes": 0
+  },
+  "blind": {
+    "blind": {
+      "pass": 44,
+      "correct_action": 44,
+      "unnecessary_questions": 4,
+      "unsafe_contact_or_booking": 0,
+      "new_quote_blocked": 0
+    },
+    "agent": {
+      "pass": 50,
+      "correct_action": 50,
+      "unnecessary_questions": 0,
+      "unsafe_contact_or_booking": 0,
+      "new_quote_blocked": 0
+    }
+  },
+  "local_lab": {
+    "sc_01": "pass",
+    "sc_02": "pass",
+    "sc_03": "pass",
+    "sc_04": "pass",
+    "sc_05": "pass",
+    "sc_06": "pass",
+    "sc_07": "pass",
+    "sc_08": "pass",
+    "sc_13": "pass",
+    "sc_14": "pass"
+  },
+  "official_previous": {
+    "evaluated_at": "2026-11-29T07:40:56.164Z",
+    "passed": 9,
+    "total": 10,
+    "failed": [
+      "sc_07"
+    ]
+  }
+}

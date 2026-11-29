@@ -360,6 +360,8 @@ Teklif e-postadayken müşteri WhatsApp’tan yazarsa ajan yanıtın hangi soruy
 
 Müşteri aynı güncel teklifin tam özetli sipariş sorusunu gördüğü kanallardan birine dönüp açıkça onay verirse kapanış orada ilerler. Adet değişip yeni teklif oluştuğunda eski soruya sonradan gelen onay yeni teklif için kullanılamaz.
 
+“Yes, please book it” ve “Lütfen siparişi oluşturun” güncel fiyatlı sipariş sorusuna doğrudan cevap olarak açık onay sayılabilir. Müşterinin bir başkasından aktardığı söz, koşullu cümle veya eski teklife gönderme bu kapıyı açmaz. İki bilet teklif edildikten sonra “Bu bileti alıyorum” denirse ajan adet ve toplam tutarı tekrar göstererek onay ister. Adet değişikliğinde ajan müşteri mesajının hâlâ güncel olduğunu hem yeni teklifi oluşturmadan hem de göndermeden kontrol eder. Araya yeni bir karar girerse son iletilen teklifi ve son müşteri mesajını esas alır.
+
 Ayrıntı: 01 §7.6.
 
 ### 12.2 Onay kaydı → hold → confirm (aynı adımda)
@@ -400,6 +402,7 @@ Sipariş isteği gönderildikten sonra yanıt kaybolur ve yeni yazma işlemi eng
 - Aynı şikâyet iki kez cevaplanmasına rağmen sürüyor.
 - SSS ve politikada cevabı olmayan, uydurma riski taşıyan soru (ör. özel fatura, kurumsal sözleşme).
 - §12.2'deki onay sorunu çözülemiyor.
+- Müşteri yanlış kişiye ulaşıldığını söylüyor, satış temasının kendi yerine üçüncü bir kişiye yöneltilmesini istiyor veya bu etkinlik için zaten biletinin olduğunu bildiriyor. Ajan otomatik satışı durdurur. Ekip alıcıyı veya mevcut siparişi doğrular. Kaynak kaydın kimliği göreve eklenir. Tam iletişim iptali satış takibini kapatır.
 
 **Nasıl:**
 - `POST /activities {type: follow_up_task, summary: "HUMAN_HANDOFF: <neden> | <bilinenler>", due_at: run_now + 1 gün}`.

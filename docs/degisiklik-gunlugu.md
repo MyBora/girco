@@ -2,6 +2,10 @@
 
 > 05 §7.2 biçiminde, her eval turundan sonra en üste eklenir. Kural ihlali düzeltmeleri önce gelir. Yarışma kuralları asla gevşetilmez.
 
+## 29 Kasım 2026 · Alıcı doğrulama, sipariş onayı ve değişen adet
+
+85 yeni yerel kontrolde eski sürüm 27, yeni sürüm 85 kontrolü geçti. Yanlış alıcı, üçüncü kişiye yönlendirme veya mevcut bilet beyanından sonra aynı konuşmaya bir “evet” daha eklenen 14 vakada eski sürüm 14 sipariş açtı. Yeni sürüm her vakayı tek CRM göreviyle incelemeye bıraktı. Güncel fiyatı gördükten sonra açıkça satın alma talimatı veren 12 vakada kapanışlar 2'den 12'ye çıktı. [Karşılaştırma ve yeniden çalıştırma](../eval/rounds/buyer-and-quantity-local/rapor.md)
+
 ## 29 Kasım 2026 · Lab dışı yerel satış ve dayanıklılık testleri
 
 Aynı 90 yeni kontrolde önceki sürüm 38, yeni sürüm 90 kontrolü geçti. Yalnızca yazılı izni olan müşterilerde 112 uygun teklif iletildi, açık onayı ve bütçesi bulunan 32 müşteri için tek tek sipariş oluştu. Beklenmeyen sipariş sıfır. İzin iptali, adet sınırı, gerçek e-posta talebi, hatalı teslim ve sırası değişen müşteri kararları ayrıca sınandı. Tam pytest koşusu 549/549. [Ayrıntılar ve tekrar çalıştırma](../eval/rounds/outside-lab-local/rapor.md)
