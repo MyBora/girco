@@ -262,7 +262,7 @@ def authorize(action, body, ctx, *, replay_confirm=False, requested_price_reply=
                 and (q.valid(ctx.now, ctx.version) or booked_replay)
                 and q.quote_id == body["quote_id"] == s.get("asked_quote")
                 and s.get("accept_quote") == q.quote_id and s.get("evidence")
-                and s.get("accepted_label") and explicit_yes(s.get("answer", ""))
+                and s.get("accepted_label") and explicit_yes(s.get("answer", ""), quantity=q.quantity)
                 and not s.get("open_issue"), "Missing current unconditional customer approval")
         if action != "approval":
             require(s.get("approval_id"), "No recorded approval")

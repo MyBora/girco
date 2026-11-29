@@ -1103,7 +1103,7 @@ class Journey:
                 # The current question already displays the price in this thread.
                 # Another price question cannot authorize checkout or justify a repeated close.
                 return
-            if obs.intent != "accept" or not explicit_yes(msg["text"]):
+            if obs.intent != "accept" or not explicit_yes(msg["text"], quantity=self.ctx.quote.quantity):
                 if s.get("reconfirmed") or s["touches"] >= 3 or obs.intent == "decline" or s.get("terminal"):
                     self.save("stopped", terminal="no unconditional approval")
                     return
@@ -1378,7 +1378,8 @@ class Journey:
                 continue
             msg = customer_inbound(event)
             source, text = msg.get("message_id"), msg.get("text", "")
-            if (not explicit_yes(text) or normalize(text) in SHORT_YES or not current_customer_answer(history, source, prompt)
+            if (not explicit_yes(text, quantity=quote.quantity) or normalize(text) in SHORT_YES
+                    or not current_customer_answer(history, source, prompt)
                     or not recent_customer_reply(history, source, self.ctx.now)):
                 return
             obs = await self.perception.observe(text, event["channel"], s["language"], "confirm_order")

@@ -15,20 +15,24 @@ ACCEPT = {"evet", "onaylıyorum", "siparişi onaylıyorum", "evet, onaylıyorum"
 SHORT_YES = {"evet", "yes", "tamam", "olur", "ok", "okay", "sure"}
 
 
-def explicit_yes(text):
+def explicit_yes(text, *, quantity=None):
     answer = normalize(text).replace("’", "'")
+    if quantity is not None:
+        conflicting_noun = r"\b(?:tickets|biletleri)\b" if quantity == 1 else r"\b(?:ticket|bileti)\b"
+        if re.search(conflicting_noun, answer):
+            return False
     if answer in ACCEPT:
         return True
     # Whitelist the entire answer: optional price acknowledgement, a first-person
     # purchase decision, and an optional instruction to proceed. No trailing conditions.
     separator = r"[,.! ]+"
     tr = (rf"(?:(?:bu |toplam )?fiyat (?:bana |benim için )?uygun{separator})?"
-          rf"(?:evet{separator})?(?:almak istiyorum|satın almak istiyorum|(?:bu )?bileti alıyorum|"
+          rf"(?:evet{separator})?(?:almak istiyorum|satın almak istiyorum|(?:bu )?(?:bileti|biletleri) alıyorum|"
           rf"(?:bu )?siparişi onaylıyorum|(?:lütfen )?(?:bu )?siparişi oluşturun)"
           rf"(?:{separator}(?:devam edelim|işleme devam edin))?")
     en = (rf"(?:(?:that|the|this) price (?:works for me|is fine){separator})?(?:yes{separator})?"
-          rf"(?:i (?:want to buy (?:it|the ticket)|confirm (?:the|this) order)|i'll take (?:it|the ticket)|"
-          rf"(?:please )?(?:go ahead and )?(?:book (?:it|the ticket)|place (?:the|this) order))"
+          rf"(?:i (?:want to buy (?:it|the tickets?)|confirm (?:the|this) order)|i'll take (?:it|the tickets?)|"
+          rf"(?:please )?(?:go ahead and )?(?:book (?:it|the tickets?)|place (?:the|this) order))"
           rf"(?:{separator}(?:please proceed|go ahead))?")
     return bool(re.fullmatch(tr, answer) or re.fullmatch(en, answer))
 

@@ -10,7 +10,7 @@ from test_track_b_checkout import inbound, written_offer
 
 @pytest.mark.parametrize("channel", ["email", "whatsapp"])
 @pytest.mark.parametrize("text", [
-    "Yes, please book it.", "Please go ahead and book the ticket.",
+    "Yes, please book it.", "Please go ahead and place this order.",
     "Please place the order.", "Evet, bu siparişi onaylıyorum.",
     "Lütfen siparişi oluşturun.", "I confirm this order.",
 ])
@@ -197,7 +197,7 @@ async def test_active_legacy_journey_rechecks_earlier_buyer_statement(monkeypatc
 async def test_hidden_checkout_after_purchase_instruction_needs_matching_server_evidence(monkeypatch, later):
     async with setup(kind="hidden", expected_kind="hidden") as (world, worker):
         lead, offer, quote = await written_offer(world, worker, monkeypatch)
-        inbound(world, lead, "email", offer["thread_id"], "buyer", "Please book the ticket.", reply_to=offer["message_id"])
+        inbound(world, lead, "email", offer["thread_id"], "buyer", "Please book it.", reply_to=offer["message_id"])
         state = await elif_actor(worker).run()
         assert state["stage"] == "approval" and not world.data["holds"] and not world.data["orders"]
         if later != "none":
@@ -275,3 +275,30 @@ async def test_pre_upgrade_pending_requote_requires_a_current_request(monkeypatc
         assert len(world.data["quotes"]) == len(world.data["messages"]) == (1 if interrupted else 2)
         assert bool(state.get("handoff")) == interrupted
         assert not world.data["orders"] and not world.data["holds"]
+
+
+@pytest.mark.parametrize("quantity,reply,close", [
+    (2, "I'll take the ticket.", False), (1, "I'll take the ticket.", True),
+    (2, "Please book the tickets.", True), (1, "Please book the tickets.", False),
+    (2, "Bu bileti alıyorum.", False), (1, "Bu bileti alıyorum.", True),
+])
+async def test_confirmation_noun_agrees_with_the_priced_quantity(monkeypatch, quantity, reply, close):
+    async with setup() as (world, worker):
+        if quantity == 2:
+            lead, offer, qid = await written_offer(world, worker, monkeypatch)
+        else:
+            world.email_reply = ""
+            actor = elif_actor(worker)
+            state = await actor.run()
+            lead, offer, qid = actor.lead_id, state["email"], state["asked_quote"]
+        assert world.data["quotes"][qid]["quantity"] == quantity
+        inbound(world, lead, "email", offer["thread_id"], "buy", reply, reply_to=offer["message_id"])
+        await elif_actor(worker).run()
+        assert len(world.data["orders"]) == len(world.data["holds"]) == int(close)
+        if not close:
+            latest = list(world.data["messages"].values())[-1]
+            assert latest["message_id"] != offer["message_id"] and qid in latest["text"]
+            inbound(world, lead, "email", latest["thread_id"], "confirmed", "I confirm this order.", reply_to=latest["message_id"])
+            await elif_actor(worker).run()
+        order, = world.data["orders"].values()
+        assert order["quote_id"] == qid and order["quantity"] == quantity

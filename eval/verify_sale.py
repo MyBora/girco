@@ -37,7 +37,7 @@ def verified_receipt(run, lead, state, history, rows):
             continue
         before = [e for e in history if type(e.get("sequence")) is int and e["sequence"] <= candidate["sequence"]]
         if current_customer_answer(before, evidence, prompt) and any(m.get("message_id") == evidence and
-                explicit_yes(m["text"]) for e in before if (m := customer_inbound(e))):
+                explicit_yes(m["text"], quantity=quote.quantity) for e in before if (m := customer_inbound(e))):
             approval = details
             break
     require(approval is not None, "Missing recorded approval linked to the customer confirmation")
