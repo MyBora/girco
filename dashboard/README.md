@@ -30,6 +30,7 @@ Yeni bir deneme için `--db .runtime/jury.sqlite` gibi kullanılmamış bir dosy
 | Ekran | Kaynak | Boş kalırsa nedeni |
 | --- | --- | --- |
 | Üst metrikler | `GET /orders`, `/runs/{id}/audit`, ajan durumu | Resmî skor `eval/rounds/*/scores.json` dosyasından ya da takımın Lab kaydından (`eval/rounds/hosted-*/rapor.md`) gelir |
+| CRM | Ajanın CRM kopyası (`crm_profiles`, `crm_records`), `GET /leads`, `GET /orders`; durum etiketleri takımın `crm_view.status()` fonksiyonundan | Pano 24 müşterinin hepsini aşamalarına göre gösterir. `?open=lead_012` müşteri kartını doğrudan açar |
 | Müşteri yolculuğu | `events` tablosu ve outbox (ses turları, mesajlar) | — |
 | Bilinen bilgiler | CRM lead kaydı, müşterinin söylediği bütçe, konuşmadaki itirazlar, `opt_out()`, onay mesajı | Ajan rol veya hedef sormaz, bunlar CRM'den gelir ve "not asked" olarak işaretlenir. Bütçe sorusu sorulduysa "asked once" görünür |
 | Karar | Aşama geçişleri (`decisions`) ve ajanın yazma kapısı `core.compliance.authorize`, kayıtlı durum üzerinde salt okunur çalıştırılır. Metin ajanın `journey_message` fonksiyonuyla üretilir | Program, yazılı soru, bütçe seçeneği ve sipariş araması gibi aşamalar için tek bir aday satır yoktur, gerekçe kutusunda yazar |

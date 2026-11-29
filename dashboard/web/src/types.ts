@@ -188,6 +188,58 @@ export interface PersonaRound {
   report: { total: number; passed: number; cases: { id: string; split: string; scenario: string; orders: number; failures: string[] }[] };
 }
 
+export interface CrmRow {
+  lead_id: string;
+  name: string | null;
+  status: string;
+  status_tr: string;
+  column: "new" | "active" | "waiting" | "won" | "handoff" | "closed";
+  next: string;
+  due_at: string | null;
+  deal_stage: string | null;
+  deal_stage_tr: string | null;
+  segment: string | null;
+  tier: string | null;
+  budget_usd: string | null;
+  language: string | null;
+  city: string | null;
+  country: string | null;
+  intent: number | null;
+  key_objection: string | null;
+  allowed: Channel[];
+  opted_out: boolean;
+  stage: string | null;
+  terminal: string | null;
+  handoff: string | null;
+  quote_usd: string | null;
+  campaign: string | null;
+  order: { order_id: string; state: string; amount_usd: string | null } | null;
+  eligibility: string | null;
+  last_seq: number;
+  worked: boolean;
+  activities: { type: string; summary: string; at: string | null; due_at: string | null; synced: boolean; sequence: number | null; source: string }[];
+  pending_crm: number;
+}
+
+export interface Crm {
+  rows: CrmRow[];
+  tasks: { lead_id: string; name: string | null; kind: "handoff" | "waiting"; text: string; due_at: string | null; status: string }[];
+  kpis: {
+    customers: number;
+    worked: number;
+    quotes: number;
+    won: number;
+    revenue_usd: string;
+    awaiting_approval: number;
+    eligibility_review: number;
+    handoffs: number;
+    do_not_contact: number;
+    pending_crm: number;
+  };
+  columns: { id: CrmRow["column"]; label: string }[];
+  source: string;
+}
+
 export interface Snapshot {
   meta: {
     schema: number;
@@ -244,4 +296,5 @@ export interface Snapshot {
     label: string | null;
   }[];
   drills: Drill[];
+  crm?: Crm;
 }

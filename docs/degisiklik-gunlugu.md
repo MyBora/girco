@@ -2,6 +2,10 @@
 
 > 05 §7.2 biçiminde, her eval turundan sonra en üste eklenir. Kural ihlali düzeltmeleri önce gelir. Yarışma kuralları asla gevşetilmez.
 
+## 29 Kasım 2026 · Panoda CRM ekranı ve görsel yenileme
+
+Panoya CRM ekranı eklendi: 24 müşterinin hepsi takımın `crm_view.status()` etiketleriyle aşama panosunda, görev listesi, huni ve müşteri kartı (CRM etkinlik geçmişiyle) görünüyor. Arayüz Geist yazı tipiyle yeniden düzenlendi: sohbet balonları, kural kapısının engellediği adımların kurala göre gruplanması, bağlantılı yürütme adımları ve yalnızca anlam taşıyan renkler. Sunum modu yeni mesajları ve sipariş kanıtını kendisi takip ediyor. Standart pakette 252, persona paketinde 100 test geçti. [Pano](../dashboard/README.md)
+
 ## 29 Kasım 2026 · Pano bugünkü ajana uyarlandı
 
 Pano dört bilet türünü okuyor. Student ve Investor için uygunluk başvurusu, organizatör kararı ve `pending_approval` sipariş ayrı adım olarak görünüyor; bekleyen onay başarısız kontrol sayılmıyor. Ajan mesajları artık şablon kataloğuyla eşleştirilerek etiketleniyor, böylece konuşma durumu ilerlese de eski mesajın etiketi korunuyor. Aday adımlar ajanın `journey_message` ve `authorize` fonksiyonlarıyla denetleniyor. Scoreboard, takımın Agent Testing Lab kaydını (2/10) ve 100 persona serisini (80 → 100) gösteriyor. Standart pakette 249, persona paketinde 100 test geçti. Fault lab tatbikatları bugünkü ajanla yeniden çalıştırıldı. [Pano](../dashboard/README.md) · [Senaryo](teslim/demo-senaryosu.md) · [Testler](../tests/test_dashboard.py)

@@ -21,9 +21,10 @@ from agent.core.channels import journey_message, templates
 from agent.core.compliance import Blocked, Context, authorize, budget_limit, channel_allowed, check_budget, eligibility_state
 from agent.core.models import Lead, Quote
 from agent.core.offers import REVIEW_TIERS
+from agent.runtime.crm_view import STAGES as CRM_STAGE_TR, followup as team_followup, status as team_status
 from agent.runtime.event_loop import current_customer_answer, customer_inbound, inbound
 
-SCHEMA = 4  # bump when the snapshot shape changes; the web app ignores cached snapshots of another schema
+SCHEMA = 5  # bump when the snapshot shape changes; the web app ignores cached snapshots of another schema
 STAGE_LABEL = {
     "start": "Not contacted yet",
     "voice": "Voice call in progress",
@@ -48,6 +49,23 @@ STAGE_LABEL = {
     "crm": "Writing the sale to the CRM",
     "done": "Sale verified",
     "stopped": "Stopped",
+}
+
+
+TEAM_STATUS = {
+    "Henüz işlenmedi": ("Not contacted", "new"),
+    "Akış sürüyor": ("In conversation", "active"),
+    "Yanıt veya onay bekliyor": ("Waiting for the customer", "waiting"),
+    "Uygunluk kararı bekleniyor": ("Eligibility review", "waiting"),
+    "Teslim bekleniyor": ("Program delivery", "waiting"),
+    "Sipariş onay bekliyor": ("Order awaiting approval", "waiting"),
+    "Sipariş sonucu araştırılıyor": ("Order lookup after uncertain reply", "waiting"),
+    "Bu çalıştırmada satış": ("Won this run", "won"),
+    "CRM’de biletli": ("Booked in CRM", "won"),
+    "İnsana devir": ("Human handoff", "handoff"),
+    "Takip kapalı": ("Closed", "closed"),
+    "İletişim kapalı": ("Do not contact", "closed"),
+    "Başlangıçta biletli": ("Already booked before this run", "closed"),
 }
 
 
@@ -575,9 +593,13 @@ class Builder:
                 "pending_reasons": pending_reasons,
             }
 
+        stage_label = STAGE_LABEL.get(state.get("stage"), state.get("stage"))
+        if order and order.get("state") == "pending_approval" and state.get("stage") in {"done", "crm"}:
+            # A Student/Investor order is placed but not yet confirmed by the organizer: do not call it verified.
+            stage_label = reason = "Order placed; awaiting the organizer's approval"
         return {
             "lead_id": lead_id, "name": lead_rec.get("name") or profile.get("name"), "stage": state.get("stage"),
-            "stage_label": STAGE_LABEL.get(state.get("stage"), state.get("stage")), "terminal": state.get("terminal"),
+            "stage_label": stage_label, "terminal": state.get("terminal"),
             "handoff": state.get("handoff"), "deal_stage": lead_rec.get("deal_stage"),
             "journey": journey, "facts": facts, "blockers": blockers,
             "decision": {"selected": sel, "reason": reason, "candidates": self.candidates(ctx, state, lead_id),
@@ -585,6 +607,92 @@ class Builder:
                          "evaluated_at": current["clock"]["now"]},
             "execution": execution, "proof": proof,
         }
+
+    def crm(self, orders):
+        """One CRM row per customer, with the team's own status labels (agent/runtime/crm_view)."""
+        raw = self.raw
+        try:
+            records = {r["id"]: r for r in self.view.pages("leads")}
+        except Exception:
+            records = {}
+        suppressed = {}
+        for r in raw["dnc"]:
+            suppressed.setdefault(r["lead"], set()).add(r["channel"])
+        by_order = {o.get("order_id"): o for o in orders}
+        last_seq = {}
+        for e in raw["events"]:
+            if e.get("lead_id"):
+                last_seq[e["lead_id"]] = max(last_seq.get(e["lead_id"], 0), e.get("sequence") or 0)
+        activity = {}
+        for rec in raw["crm_records"]:
+            activity.setdefault(rec["lead"], []).append(
+                {"type": rec.get("type"), "summary": rec.get("summary"), "at": rec.get("at"), "due_at": rec.get("due_at"),
+                 "synced": rec["synced"], "sequence": rec.get("sequence"), "source": rec.get("source")})
+        rows, tasks = [], []
+        for lid, profile in sorted(raw["profiles"].items()):
+            state = raw["states"].get(lid, {})
+            order = by_order.get(state.get("order_id"))
+            st = dict(state)
+            if order:
+                st["order_state"] = order.get("state")
+            perms = profile.get("permissions") or {}
+            blocked = suppressed.get(lid, set()) | set(state.get("dnc", []))
+            try:
+                label_tr = team_status(profile, st, blocked, profile.get("initial_stage"))
+                next_step = team_followup(profile, st, label_tr)
+            except (KeyError, TypeError):
+                label_tr, next_step = "Henüz işlenmedi", profile.get("next_action") or ""
+            label, column = TEAM_STATUS.get(label_tr, (label_tr, "active"))
+            rec = records.get(lid, {})
+            quote = state.get("quote") or {}
+            acts = activity.get(lid, [])
+            due = min((a["due_at"] for a in acts if a.get("due_at")), default=None)
+            allowed = [c for c in ("voice", "whatsapp", "email")
+                       if perms.get(c) and not perms.get("opted_out_all") and not {"all", c} & blocked]
+            row = {
+                "lead_id": lid, "name": profile.get("name") or rec.get("name"), "status": label, "status_tr": label_tr,
+                "column": column, "next": next_step, "due_at": due,
+                "deal_stage": profile.get("deal_stage"), "deal_stage_tr": CRM_STAGE_TR.get(profile.get("deal_stage")),
+                "segment": rec.get("segment"), "tier": state.get("tier") or rec.get("interested_tier"),
+                "budget_usd": dec(rec.get("budget_usd")), "language": rec.get("preferred_language"),
+                "city": (rec.get("location") or {}).get("city"), "country": (rec.get("location") or {}).get("country"),
+                "intent": rec.get("intent_score"), "key_objection": profile.get("key_objection"),
+                "allowed": allowed, "opted_out": bool(perms.get("opted_out_all") or "all" in blocked),
+                "stage": state.get("stage"), "terminal": state.get("terminal"), "handoff": state.get("handoff"),
+                "quote_usd": dec(quote.get("final_price_usd")), "campaign": quote.get("campaign_code"),
+                "order": ({"order_id": order.get("order_id"), "state": order.get("state"), "amount_usd": dec(order.get("amount_usd"))}
+                          if order else None),
+                "eligibility": (state.get("eligibility") or {}).get("state") if state.get("eligibility_id") else None,
+                "last_seq": last_seq.get(lid, 0), "worked": bool(state),
+                "activities": acts[-12:], "pending_crm": sum(1 for a in acts if not a["synced"]),
+            }
+            rows.append(row)
+            if column == "handoff" or any(a["type"] == "follow_up_task" for a in acts):
+                tasks.append({"lead_id": lid, "name": row["name"], "kind": "handoff",
+                              "text": next_step, "due_at": due, "status": label})
+            elif column == "waiting":
+                tasks.append({"lead_id": lid, "name": row["name"], "kind": "waiting",
+                              "text": label, "due_at": due, "status": label})
+        tasks.sort(key=lambda t: (t["kind"] != "handoff", t["due_at"] or "~", t["lead_id"]))
+        worked = [r for r in rows if r["worked"]]
+        won = [r for r in rows if r["column"] == "won" and r["order"] and r["order"]["state"] == "confirmed_mock"]
+        kpis = {
+            "customers": len(rows),
+            "worked": len(worked),
+            "quotes": sum(1 for r in rows if r["quote_usd"]),
+            "won": len(won),
+            "revenue_usd": dec(sum((Decimal(r["order"]["amount_usd"]) for r in won), Decimal("0"))),
+            "awaiting_approval": sum(1 for r in rows if r["order"] and r["order"]["state"] == "pending_approval"),
+            "eligibility_review": sum(1 for r in rows if r["status_tr"] == "Uygunluk kararı bekleniyor"),
+            "handoffs": sum(1 for r in rows if r["column"] == "handoff"),
+            "do_not_contact": sum(1 for r in rows if r["status_tr"] == "İletişim kapalı"),
+            "pending_crm": sum(r["pending_crm"] for r in rows),
+        }
+        return {"rows": rows, "tasks": tasks, "kpis": kpis,
+                "columns": [{"id": "new", "label": "Not contacted"}, {"id": "active", "label": "In conversation"},
+                            {"id": "waiting", "label": "Waiting"}, {"id": "won", "label": "Won"},
+                            {"id": "handoff", "label": "Human handoff"}, {"id": "closed", "label": "Closed"}],
+                "source": "Statuses from the team's agent/runtime/crm_view.status(); records from the agent's CRM copy and GET /leads."}
 
     def optout_report(self):
         """Contacts the sandbox recorded AFTER a customer opted out, on the opted-out scope.
@@ -708,6 +816,7 @@ class Builder:
                 "contacts_after_optout": len(optout_report["contacts_after_optout"]),
             },
             "optouts": optout_report,
+            "crm": self.crm(orders),
             "leads": leads,
             "focus_lead_id": focus,
             "lead": self.lead_view(focus, states[focus], current, audit, orders) if focus else None,

@@ -3,12 +3,14 @@ import { useNow, useSnapshot, type Feed } from "./data";
 import type { Snapshot } from "./types";
 import { CommandCenter } from "./CommandCenter";
 import { FaultLab, Ledger, Presentation, Scoreboard } from "./Views";
-import { Badge, Dot, FocusContext, Mono, ago, utcTime } from "./ui";
+import { CrmScreen } from "./Crm";
+import { Badge, Dot, FocusContext, Mono, ago, short, utcTime } from "./ui";
 import { ErrorBoundary } from "./ErrorBoundary";
 
-type Route = "command" | "present" | "faults" | "scores" | "ledger";
+type Route = "command" | "crm" | "present" | "faults" | "scores" | "ledger";
 const ROUTES: { id: Route; label: string }[] = [
   { id: "command", label: "Command Center" },
+  { id: "crm", label: "CRM" },
   { id: "faults", label: "Fault lab" },
   { id: "scores", label: "Scoreboard" },
   { id: "ledger", label: "Event ledger" },
@@ -33,66 +35,96 @@ function readLead(): string | null {
 }
 
 function ModePill({ feed, large }: { feed: Feed; large?: boolean }) {
-  const size = large ? "px-3 py-1 text-base" : "px-2 py-0.5 text-[12px]";
+  const size = large ? "px-3 py-1.5 text-[13px]" : "px-2.5 py-1 text-[11px]";
   if (feed.mode === "live")
     return (
-      <span className={`num inline-flex items-center gap-2 rounded border border-ok/50 font-medium text-ok ${size}`}>
-        <Dot tone="ok" /> LIVE
+      <span className={`num inline-flex items-center gap-2 rounded-full bg-ok/10 font-medium tracking-[0.06em] text-ok ring-1 ring-inset ring-ok/25 ${size}`}>
+        <Dot tone="ok" pulse /> LIVE
       </span>
     );
-  if (feed.mode === "replay") return <span className={`num inline-flex items-center gap-2 rounded bg-warn font-semibold text-bg ${size}`}>REPLAY</span>;
-  return <span className={`num rounded border border-line text-muted ${size}`}>{feed.mode === "loading" ? "CONNECTING" : "NO DATA"}</span>;
-}
-
-function SandboxBadge({ s }: { s: Snapshot | null }) {
-  if (!s) return null;
-  const env = s.meta.environment;
-  const failing = s.meta.sandbox_errors.length > 0;
+  if (feed.mode === "replay")
+    return <span className={`num inline-flex items-center gap-2 rounded-full bg-warn font-semibold tracking-[0.06em] text-bg ${size}`}>REPLAY</span>;
   return (
-    <span className="flex items-center gap-1.5">
-      {env === "mock" ? <Badge tone="warn">MOCK SANDBOX</Badge> : <Badge tone="accent">OFFICIAL · {env.toUpperCase()}</Badge>}
-      <span className="text-faint">{env === "mock" ? "offline fixture" : failing ? "sandbox reads failing" : "connected"}</span>
-      {failing && <Dot tone="warn" />}
+    <span className={`num inline-flex items-center gap-2 rounded-full font-medium tracking-[0.06em] text-muted ring-1 ring-inset ring-line ${size}`}>
+      {feed.mode === "loading" ? "CONNECTING" : "NO DATA"}
     </span>
   );
 }
 
-function Header({ feed, s, lead, setLead, route, large }: { feed: Feed; s: Snapshot | null; lead: string | null; setLead: (l: string | null) => void; route: Route; large?: boolean }) {
-  const now = useNow(1000);
-  const fresh = feed.lastOkAt != null && now - feed.lastOkAt < 6000 && feed.mode === "live";
+function Mark() {
   return (
-    <header className="border-b border-line bg-bg">
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 px-5 py-3">
-        <div className="flex items-baseline gap-3">
-          <span className={`font-semibold tracking-[0.22em] text-ink ${large ? "text-2xl" : "text-lg"}`}>ATLAS</span>
-          <span className="text-[12px] text-faint">{route === "present" ? "Proof of Sale" : "Command Center"}</span>
-        </div>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-muted">
-          <span>
-            run <Mono className="text-ink">{s?.meta.run_id ?? "—"}</Mono>
-          </span>
-          <SandboxBadge s={s} />
-          <span>
-            sandbox clock <Mono className="text-ink">{utcTime(s?.meta.sandbox_clock)}</Mono>
-          </span>
-          <span className="flex items-center gap-1.5">
-            <Dot tone={fresh ? "ok" : feed.mode === "replay" ? "warn" : "neutral"} />
-            events <Mono className="text-ink">#{s?.meta.max_sequence ?? 0}</Mono>
-            <span className="text-faint">· polled {ago(feed.lastOkAt, now)}</span>
-          </span>
-        </div>
-        <div className="ml-auto flex items-center gap-3">
-          {s && s.leads.length > 1 && route !== "ledger" && route !== "faults" && route !== "scores" && (
+    <span className="inline-flex h-6 w-6 items-center justify-center rounded-[7px] bg-accent-strong" aria-hidden>
+      <span className="h-2.5 w-2.5 rotate-45 rounded-[2px] bg-bg" />
+    </span>
+  );
+}
+
+function Status({ feed, s }: { feed: Feed; s: Snapshot | null }) {
+  const now = useNow(1000);
+  if (!s) return null;
+  const fresh = feed.lastOkAt != null && now - feed.lastOkAt < 6000 && feed.mode === "live";
+  const env = s.meta.environment;
+  const failing = s.meta.sandbox_errors.length > 0;
+  return (
+    <div className="hidden items-center gap-3 text-[12px] text-faint lg:flex">
+      {env === "mock" ? (
+        <Badge tone="warn">Mock sandbox</Badge>
+      ) : (
+        <Badge tone={failing ? "warn" : "accent"}>Official · {env}</Badge>
+      )}
+      <span title={`run ${s.meta.run_id}`}>
+        run <Mono className="text-muted">{short(s.meta.run_id, 14)}</Mono>
+      </span>
+      <span className="h-3 w-px bg-line" />
+      <span title="Sandbox clock (UTC)">
+        <Mono className="text-muted">{utcTime(s.meta.sandbox_clock)}</Mono> sandbox
+      </span>
+      <span className="h-3 w-px bg-line" />
+      <span className="flex items-center gap-1.5" title={`last poll ${ago(feed.lastOkAt, now)}`}>
+        <Dot tone={fresh ? "ok" : feed.mode === "replay" ? "warn" : "neutral"} />
+        <Mono className="text-muted">#{s.meta.max_sequence}</Mono> events
+      </span>
+    </div>
+  );
+}
+
+function Header({ feed, s, lead, setLead, route, large }: { feed: Feed; s: Snapshot | null; lead: string | null; setLead: (l: string | null) => void; route: Route; large?: boolean }) {
+  return (
+    <header className="sticky top-0 z-30 border-b border-line bg-bg/95 backdrop-blur-0">
+      <div className="flex h-14 items-center gap-6 px-6">
+        <a href="#/" className="flex items-center gap-2.5">
+          <Mark />
+          <span className={`font-semibold tracking-[0.18em] text-ink ${large ? "text-[17px]" : "text-[14px]"}`}>ATLAS</span>
+          {large && <span className="text-[13px] text-faint">Proof of Sale</span>}
+        </a>
+        {!large && (
+          <nav className="flex items-center gap-0.5 overflow-x-auto">
+            {ROUTES.map((r) => (
+              <a
+                key={r.id}
+                href={`#/${r.id === "command" ? "" : r.id}`}
+                className={`whitespace-nowrap rounded-md px-2.5 py-1.5 text-[13px] transition-colors ${
+                  route === r.id ? "bg-raised text-ink ring-1 ring-inset ring-line" : "text-faint hover:text-ink"
+                }`}
+              >
+                {r.label}
+              </a>
+            ))}
+          </nav>
+        )}
+        <div className="ml-auto flex items-center gap-4">
+          <Status feed={feed} s={s} />
+          {s && s.leads.length > 1 && (route === "command" || route === "present") && (
             <select
               value={lead ?? ""}
               onChange={(e) => setLead(e.target.value || null)}
-              className="num max-w-[260px] rounded border border-line bg-inset px-2 py-1 text-[12px] text-ink"
+              className="max-w-[240px] rounded-md bg-raised px-2 py-1.5 text-[12px] text-ink ring-1 ring-inset ring-line focus:outline-none"
               title="Customer shown"
             >
-              <option value="">latest active · {s.focus_lead_id}</option>
+              <option value="">Latest active · {s.leads.find((l) => l.lead_id === s.focus_lead_id)?.name ?? s.focus_lead_id}</option>
               {s.leads.map((l) => (
                 <option key={l.lead_id} value={l.lead_id}>
-                  {l.lead_id} · {l.name ?? ""} · {l.stage}
+                  {l.name ?? l.lead_id} · {l.stage}
                 </option>
               ))}
             </select>
@@ -101,8 +133,11 @@ function Header({ feed, s, lead, setLead, route, large }: { feed: Feed; s: Snaps
         </div>
       </div>
       {feed.mode === "replay" && (
-        <div className="border-t border-warn/40 bg-warn/10 px-5 py-1.5 text-[12px] text-warn">
-          REPLAY — not live data. {feed.replayReason}. Snapshot taken <Mono>{utcTime(s?.meta.generated_at)} UTC</Mono>.
+        <div className="flex items-center gap-2 border-t border-warn/30 bg-warn/[0.08] px-6 py-2 text-[12px] text-warn">
+          <span className="font-semibold tracking-[0.06em]">REPLAY</span>
+          <span className="text-warn/90">
+            Not live data. {feed.replayReason}. Snapshot taken <Mono>{utcTime(s?.meta.generated_at)} UTC</Mono>.
+          </span>
         </div>
       )}
     </header>
@@ -150,28 +185,23 @@ export default function App() {
     <FocusContext.Provider value={{ focus, focused }}>
       <div className={`flex min-h-screen flex-col bg-bg ${present ? "h-screen" : ""}`}>
         <Header feed={feed} s={s} lead={lead} setLead={setLead} route={route} large={present} />
-        {!present && (
-          <nav className="flex gap-1 overflow-x-auto border-b border-line px-5">
-            {ROUTES.map((r) => (
-              <a
-                key={r.id}
-                href={`#/${r.id === "command" ? "" : r.id}`}
-                className={`-mb-px whitespace-nowrap border-b-2 px-3 py-2 text-[13px] ${route === r.id ? "border-accent text-ink" : "border-transparent text-muted hover:text-ink"}`}
-              >
-                {r.label}
-              </a>
-            ))}
-          </nav>
-        )}
-        <main className={`flex-1 px-5 py-4 ${present ? "min-h-0" : ""}`}>
+        <main className={`mx-auto w-full max-w-[1760px] flex-1 px-6 py-6 ${present ? "min-h-0" : ""}`}>
           {!s ? (
-            <div className="py-20 text-center text-muted">
+            <div className="py-24 text-center text-[13px] text-faint">
               {feed.mode === "loading" ? "Connecting to the read-only API…" : `No data: ${feed.error ?? "API unavailable"} and no cached snapshot.`}
             </div>
           ) : (
             <ErrorBoundary resetKey={`${route}-${s.meta.generated_at}`}>
               {route === "present" ? (
                 <Presentation s={s} />
+              ) : route === "crm" ? (
+                <CrmScreen
+                  s={s}
+                  openLead={(id, presentMode) => {
+                    setLead(id);
+                    window.location.hash = presentMode ? "#/present" : "#/";
+                  }}
+                />
               ) : route === "faults" ? (
                 <FaultLab s={s} />
               ) : route === "scores" ? (
@@ -185,7 +215,7 @@ export default function App() {
           )}
         </main>
         {present && (
-          <div className="flex items-center justify-between border-t border-line px-5 py-2 text-[12px] text-faint">
+          <div className="flex items-center justify-between border-t border-line px-6 py-2.5 text-[12px] text-faint">
             <span>Same data as the Command Center · Esc to exit</span>
             <div className="flex gap-3">
               <button type="button" className="hover:text-ink" onClick={() => document.documentElement.requestFullscreen?.()}>

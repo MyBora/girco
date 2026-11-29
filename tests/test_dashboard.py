@@ -194,3 +194,28 @@ def test_server_never_replays_a_snapshot_from_another_schema(tmp_path):
     assert app.cached(None) is None
     app.cache_file(None).write_text(_json.dumps({"meta": {"schema": SCHEMA}}))
     assert app.cached(None)["meta"]["schema"] == SCHEMA
+
+
+async def test_crm_rows_use_the_team_status_and_add_up(tmp_path):
+    from agent.runtime.crm_view import status as team_status
+
+    path = tmp_path / "run.sqlite"
+    await journey(path)  # lead_014 buys
+    await journey(path, lead="lead_012", wa_reply="Bir temsilciyle görüşmek istiyorum.")
+    raw = read_agent_db(path)
+    crm = Builder(raw, MockView(raw["mock_world"]), path, tmp_path).build(None)["crm"]
+    rows = {r["lead_id"]: r for r in crm["rows"]}
+    assert len(rows) == 24 == crm["kpis"]["customers"]
+    assert rows["lead_014"]["column"] == "won" and rows["lead_014"]["order"]["state"] == "confirmed_mock"
+    assert rows["lead_012"]["column"] == "handoff" and any(t["lead_id"] == "lead_012" for t in crm["tasks"])
+    assert rows["lead_009"]["status"] == "Do not contact" and rows["lead_009"]["opted_out"]
+    profile = raw["profiles"]["lead_009"]
+    assert rows["lead_009"]["status_tr"] == team_status(profile, {}, set(), profile["initial_stage"])
+    assert crm["kpis"]["won"] == 1 and crm["kpis"]["revenue_usd"] == "231.2" and crm["kpis"]["handoffs"] == 1
+
+
+async def test_pending_order_is_never_called_verified(tmp_path):
+    path = tmp_path / "run.sqlite"
+    await review_journey(path, "lead_005", "approved")
+    view = snapshot(path, "lead_005")["lead"]
+    assert "verified" not in view["stage_label"].lower() and "awaiting" in view["decision"]["reason"]
