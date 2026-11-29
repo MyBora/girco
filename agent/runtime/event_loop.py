@@ -27,6 +27,22 @@ async def _drain(api):
         cursor = next_cursor
 
 
+def message_event(event):
+    payload = event.get("payload") or {}
+    if not event["event_type"].startswith("message.") or not payload:
+        return event
+    fields = {k: payload[k] for k in ("message_id", "channel", "thread_id", "in_reply_to", "sender")
+              if k in payload}
+    if any(event.get(k) is not None and event[k] != value for k, value in fields.items()):
+        raise ValueError("Conflicting message event envelope")
+    if event["event_type"] == "message.received" and not event.get("message"):
+        if payload.get("message"):
+            fields["message"] = payload["message"]
+        elif payload.get("direction") == "inbound" and payload.get("message_id") and isinstance(payload.get("text"), str):
+            fields["message"] = payload
+    return {**event, **fields}
+
+
 def inbound(event):
     msg = event.get("message") or event.get("payload", {}).get("message", {})
     if event.get("event_type") == "message.received" and msg.get("direction", "inbound") == "inbound":

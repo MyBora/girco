@@ -96,7 +96,7 @@ class Worker:
                 try:
                     state = await journey.run()
                     result[state["stage"]] += 1
-                    waiting_for_reply = previous_stage == state["stage"] and state["stage"] in {"wa_reply", "accept", "budget_choice"}
+                    waiting_for_reply = previous_stage == state["stage"] and state["stage"] in {"wa_reply", "accept", "budget_choice", "intro_wait"}
                 except Blocked as exc:
                     if str(exc) == "Active run changed":
                         raise

@@ -1,5 +1,7 @@
 # 06 — Sandbox Bulguları (hackathon.girisimciler.co, 28 Kasım 2026)
 
+**29 Kasım saat 09.15, açık dev testi.** Aynı lead'lerin sesli oturumu `PERSONA_NOT_FOUND` verirken sanal WhatsApp iki gerçek test yanıtı zinciri üretti. `message.received` olayında metin, gönderici ve yanıt ilişkisi doğrudan `payload` içinde. `message.queued` ve `message.delivered` olaylarında kanal ve thread de burada. Lab'de sc_04 için yazılı temasla beraber lead kart sürümünün 2 olması yeterli oldu. Son resmî ölçüm 6/10. [Sekiz kontrolün gerekçesi ve skorlama geçmişi](../eval/rounds/hosted-open-lab-20261129/rapor.md)
+
 > **Kaynak:** Takım hesabıyla girilen sandbox sitesi. Okunan sayfalar: Genel Bakış, Challenge & Tracks, Etkinlik & Biletler (6 sekme), CRM (24 lead), Takvim & Envanter, İletişim Merkezi (sesli, WhatsApp, e-posta), Agent Testing Lab, Developer Workspace, `/docs`.
 > **Yöntem:** Yalnızca okundu. Hiçbir API isteği atılmadı, anahtar oluşturulmadı, form gönderilmedi.
 > **Ham veri:** `data/seed/seed.json` (etkinlik, biletler, kampanyalar, program, slotlar, politikalar, SSS) ve `data/seed/leads.json` (24 lead), sayfalara gömülü seed'den birebir. `/docs` sayfasının metni: `data/site/docs.txt`.

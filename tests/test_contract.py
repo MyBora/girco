@@ -6,15 +6,85 @@ import httpx
 import pytest
 
 from agent.adapters.mock_sandbox import MockSandbox
-from agent.adapters.sandbox import Sandbox
+from agent.adapters.sandbox import Sandbox, SandboxError
 from agent.adapters.llm import Perception
 from agent.config import ROOT
 from agent.core.compliance import Blocked, budget_limit
 from agent.core.crm import card_patch
 from agent.core.models import Quote
 from agent.runtime.actor import Journey, bootstrap
-from agent.runtime.event_loop import collect
+from agent.runtime.event_loop import collect, current_customer_answer
 from agent.runtime.store import Store
+
+
+@pytest.mark.parametrize("reply,expected_stage", [
+    ("", "intro_wait"), ("Founder Pass teklifini istiyorum.", "accept"),
+    ("Uçak ve otel dahil mi?", "intro_wait"), ("Bana bir daha yazmayın.", "stopped")])
+async def test_open_dev_written_contact_after_missing_voice_persona(reply, expected_stage):
+    world, db = MockSandbox(), Store(":memory:")
+    world.wa_reply = reply
+    sent = []
+
+    def transport(req):
+        if req.url.path.endswith("/simulations/start"):
+            return httpx.Response(404, json={"error": {"code": "PERSONA_NOT_FOUND"}})
+        if req.method == "POST" and req.url.path.endswith("/messages"):
+            sent.append(json.loads(req.content))
+            if len(sent) > 1:
+                world.wa_reply = ""
+        return world.handle(req)
+
+    api = Sandbox("mock", db, transport=httpx.MockTransport(transport))
+    model = Perception(db)
+    try:
+        run, leads, tiers, campaigns = await bootstrap(api)
+        args = (api, model, run, leads["lead_014"], tiers, campaigns)
+        with pytest.raises(SandboxError, match="PERSONA_NOT_FOUND"):
+            await Journey(*args, wait_seconds=0).run()
+        assert not sent
+        case = {"id": "sc_13", "lead_id": "lead_014", "visibility": "open"}
+        # A separate fresh run for the named scenario uses its own idempotency key.
+        world.data["run_id"] = "open-lab"
+        api.run = None
+        run, leads, tiers, campaigns = await bootstrap(api)
+        journey = Journey(api, model, run, leads["lead_014"], tiers, campaigns, open_scenario=case, wait_seconds=0)
+        state = await journey.run()
+        assert state["stage"] == expected_stage
+        assert len(sent) == (2 if reply.startswith(("Founder", "Uçak")) else 1)
+        assert not world.data["sessions"] and not world.data["orders"]
+        assert all(row["type"] != "call_summary" for row in world.data["activities"])
+        count = len(sent)
+        await journey.run()
+        assert len(sent) == count
+    finally:
+        await model.close()
+        await api.close()
+        db.close()
+
+
+def test_hosted_flat_events_link_replies_and_restore_old_opt_out(tmp_path):
+    path = tmp_path / "events.sqlite"
+    db = Store(path)
+    prompt = dict(message_id="out", channel="whatsapp", thread_id="thread")
+    sent = dict(run_id="dev", lead_id="lead", event_id="e1", sequence=1,
+                event_type="message.queued", payload=prompt)
+    reply = dict(run_id="dev", lead_id="lead", event_id="e2", sequence=2, event_type="message.received",
+                 payload={**prompt, "message_id": "in", "in_reply_to": "out", "direction": "inbound",
+                          "sender": "synthetic_customer_ai", "text": "Bana WhatsApp üzerinden yazmayın."})
+    try:
+        db.ingest("dev", [sent, reply], "2", {"message.queued", "message.received"})
+        assert current_customer_answer(db.history("dev", "lead"), "in", prompt)
+        assert "whatsapp" in db.suppressed("dev", "lead")
+        with db.db:
+            db.db.execute("DELETE FROM dnc")
+            db.db.execute("PRAGMA user_version=3")
+    finally:
+        db.close()
+    db = Store(path)
+    try:
+        assert "whatsapp" in db.suppressed("dev", "lead")
+    finally:
+        db.close()
 
 
 @pytest.mark.parametrize("mismatch", [False, True])
@@ -25,7 +95,7 @@ async def test_partial_hosted_lead_requires_same_version_run_state(mismatch):
         response = world.handle(request)
         if request.url.path.endswith("/leads/lead_009"):
             card = response.json()
-            for field in ("permissions", "deal_stage", "budget_usd", "notes", "next_action"):
+            for field in ("permissions", "deal_stage", "budget_usd", "notes", "next_action", "key_objection"):
                 card.pop(field, None)
             if mismatch:
                 card["version"] += 1
@@ -45,6 +115,10 @@ async def test_partial_hosted_lead_requires_same_version_run_state(mismatch):
             assert budget_limit(lead, {"budget_evidence": {"amount": "100"}}) == Decimal(100)
             assert card_patch(lead, dict(source="test", summary="note", baseline={"next_action": None},
                                          fields={"next_action": "follow up"})) == {}
+            concern = dict(source="buyer", summary="question", baseline={}, fields={"key_objection": "What is included?"})
+            assert card_patch(lead, concern) == {}
+            assert card_patch(lead, concern, "What is included?") == concern["fields"]
+            assert card_patch(lead.model_copy(update={"version": 2}), concern, "What is included?") == {}
             case = {"id": "sc_05", "visibility": "open", "lead_id": lead.id}
             for invalid in (dict(case, visibility="hidden"), dict(case, lead_id="lead_014")):
                 with pytest.raises(Blocked, match="Scenario is not open"):

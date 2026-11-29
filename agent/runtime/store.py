@@ -4,7 +4,7 @@ import sqlite3
 from pathlib import Path
 from agent.core.acceptance import opt_out
 from agent.core.privacy import redact_fields
-from agent.runtime.event_loop import suppressions
+from agent.runtime.event_loop import message_event, suppressions
 
 
 class Store:
@@ -39,10 +39,10 @@ class Store:
             CREATE INDEX IF NOT EXISTS travel_cohort ON travel_trials(run,tier,language,turn_no);
         """)
         # Reapply expanded opt-out recognition to saved evidence. Existing blocks are additive.
-        if self.db.execute("PRAGMA user_version").fetchone()[0] < 3:
+        if self.db.execute("PRAGMA user_version").fetchone()[0] < 4:
             with self.db:
                 for run, lid, raw in self.db.execute("SELECT run,lead,data FROM events WHERE kind='message.received'"):
-                    self._suppress(run, lid, suppressions([json.loads(raw)]))
+                    self._suppress(run, lid, suppressions([message_event(json.loads(raw))]))
                 for run, lid, raw in self.db.execute("SELECT run,lead,data FROM leads_local"):
                     state = json.loads(raw)
                     self._suppress(run, lid, state.get("dnc", []))
@@ -51,7 +51,7 @@ class Store:
                         scope = opt_out(turn.get("text", ""), "voice")
                         if scope:
                             self._suppress(run, lid, [scope])
-                self.db.execute("PRAGMA user_version=3")
+                self.db.execute("PRAGMA user_version=4")
 
     def state(self, run, lead):
         row = self.db.execute("SELECT data FROM leads_local WHERE run=? AND lead=?", (run, lead)).fetchone()
@@ -132,7 +132,7 @@ class Store:
                 inserted = self.db.execute("INSERT OR IGNORE INTO events VALUES(?,?,?,?,?)",
                                            (run, e["event_id"], e.get("lead_id"), kind, data))
                 if inserted.rowcount and e.get("lead_id"):
-                    self._suppress(run, e["lead_id"], suppressions([e]))
+                    self._suppress(run, e["lead_id"], suppressions([message_event(e)]))
                 if kind not in known:
                     self.db.execute("INSERT OR IGNORE INTO unknown_events VALUES(?,?,?)", (run, kind, data))
             if cursor is not None:
@@ -140,7 +140,7 @@ class Store:
 
     def history(self, run, lead):
         rows = self.db.execute("SELECT data FROM events WHERE run=? AND lead=? ORDER BY rowid", (run, lead))
-        return sorted((json.loads(r[0]) for r in rows),
+        return sorted((message_event(json.loads(r[0])) for r in rows),
                       key=lambda e: e["sequence"] if type(e.get("sequence")) is int else 0)
 
     def _suppress(self, run, lead, channels):

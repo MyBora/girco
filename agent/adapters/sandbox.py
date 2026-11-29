@@ -165,6 +165,10 @@ class Sandbox:
             if self.store.booking_observed(self.run, ctx.lead.id):
                 ctx.state["booking_observed"] = True
             replay = action == "confirm" and self.store.attempted(idem)
+            if action == "message" and ctx.state.get("act") == "written_intro" and not self.store.attempted(idem):
+                prior = self.store.history(self.run, ctx.lead.id)
+                require(not any(e["event_type"] in {"message.queued", "message.received", "simulation.started"}
+                                for e in prior), "Existing contact before written introduction")
             if action == "message" and ctx.state.get("stage") == "answer_fact":
                 # After dispatch the new message itself may be the last outbound.
                 # Replay the same payload only while the original question is current.

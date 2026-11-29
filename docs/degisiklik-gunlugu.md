@@ -4,6 +4,8 @@
 
 ## 29 Kasım 2026 · Sitedeki on açık test
 
+09.15 ölçümünde aynı dev run'ında 6/10 görüldü. İki açık test lead'iyle izinli WhatsApp görüşmeleri, canlı mesaj olaylarının çözülmesi ve bir müşteri sorusunun sürüm kontrollü CRM kartına kaydı doğrulandı. İlk sekiz başarısız kontrolün dördü geçti. [Üç resmî ölçümün karşılaştırması](../eval/rounds/hosted-open-lab-20261129/rapor.md)
+
 Dev API'nin kısmi lead kartları için izin ve satış aşaması aynı run ve sürümdeki sunucu durumundan alındı. Tek bir açık senaryo ve ona bağlı lead ile çalıştırma seçeneği eklendi. İki test lead'i için persona bulunamadı ve görüşme başlamadı. Agent Testing Lab 2/10, politika uyumu %100, izinsiz temas 0 ve çift sipariş 0 gösterdi. [Senaryo sonuçları ve tekrar üretme bilgisi](../eval/rounds/hosted-open-lab-20261129/rapor.md)
 
 <!--

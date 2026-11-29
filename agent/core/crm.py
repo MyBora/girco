@@ -46,10 +46,14 @@ def handoff_reason(text):
     return None
 
 
-def card_patch(lead, record):
+def card_patch(lead, record, verified_question=None):
     changes = {}
     for field, value in record["fields"].items():
         if lead.partial_crm and field not in lead.model_fields_set:
+            # A pristine projected card can take the buyer's own verified question.
+            # Any intervening team edit advances its version; preserve those changes.
+            if field == "key_objection" and value == verified_question and lead.version == 1:
+                changes[field] = value
             continue
         current = getattr(lead, field)
         if field == "deal_stage":

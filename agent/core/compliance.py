@@ -151,10 +151,15 @@ def authorize(action, body, ctx, *, replay_confirm=False):
             name = TICKET_NAMES[s.get("tier", "pass_founder")]
             require(channel == "email" and body["subject"] in {"Your Istanbul event quote", "İstanbul etkinliği teklifiniz",
                     "Istanbul event program", "İstanbul etkinlik programı", "Community Pass",
-                    name + " application", name + " başvurunuz"}, "Unverified subject")
+                    name + " application", name + " başvurunuz", "Global Connect İstanbul", "Global Connect Istanbul"}, "Unverified subject")
     if action in {"turn", "message"}:
         act = s.get("act")
-        if act in {"student_requested", "student_documents", "student_rejected", "investor_requested", "investor_rejected",
+        if act == "written_intro":
+            require(action == "message" and s["stage"] == "written_intro" and ctx.run_kind == "dev"
+                    and s.get("open_scenario") in OPEN_SCENARIOS and s.get("voice_failure") == "PERSONA_NOT_FOUND"
+                    and not s.get("session_id") and not s.get("dnc") and s["touches"] == 0
+                    and channel == s.get("intro_channel"), "Unexpected written first contact")
+        elif act in {"student_requested", "student_documents", "student_rejected", "investor_requested", "investor_rejected",
                    "student_requested_here", "student_documents_here", "investor_requested_here"}:
             allowed = {"rejected"} if act.endswith("_rejected") else {"requested", "approved"}
             require(action == "message" and lead.interested_tier == "pass_" + act.split("_")[0],

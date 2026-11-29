@@ -100,7 +100,8 @@ class Journey:
         self.s.update(changes, stage=stage)
         reason = STOP_REASONS.get(changes.get("terminal"))
         if stage == "stopped" and reason and not record and not self.s.get("handoff") and not self.s["dnc"]:
-            record = self.record("stop-" + self.s["session_id"], "touchpoint", reason, "Otomatik satış takibi kapalı")
+            source = self.s.get("session_id") or self.s["intro_message"]["message_id"]
+            record = self.record("stop-" + source, "touchpoint", reason, "Otomatik satış takibi kapalı")
         self.api.store.save(self.api.run, self.lead_id, self.s, stage, record)
 
     def record(self, source, kind, summary, next_action, *, sequence=None, **fields):
@@ -277,7 +278,19 @@ class Journey:
             body = {"lead_id": self.lead_id, "mode": "ai_to_ai_voice"}
             if s.get("open_scenario"):
                 body["scenario_id"] = s["open_scenario"]
-            result = await self.write("start", body, "session-1")
+            try:
+                result = await self.write("start", body, "session-1")
+            except SandboxError as exc:
+                if (exc.status != 404 or exc.code != "PERSONA_NOT_FOUND" or exc.uncertain or
+                        self.ctx.run_kind != "dev" or not s.get("open_scenario")):
+                    raise
+                await self.refresh()
+                if not can_start_journey(self.ctx.lead, s["dnc"]) or s.get("terminal"):
+                    self.save("stopped", terminal=s.get("terminal") or "no permitted first contact")
+                    return
+                channel = "whatsapp" if channel_allowed(self.ctx, "whatsapp") else "email"
+                self.save("written_intro", voice_failure=exc.code, intro_channel=channel)
+                return
             self.save("voice", session_id=path_id(result["simulation_id"]), next_turn=result["next"],
                       voice_input_sequence=self.latest_sequence(),
                       voice_started=datetime.now(timezone.utc).isoformat())
@@ -540,11 +553,14 @@ class Journey:
         s = self.s
         s["act"] = act
         body = {"lead_id": self.lead_id, "channel": channel,
-                "text": journey_message(act, s, self.ctx.quote, agenda=self.ctx.agenda)}
+                "text": journey_message(act, s, self.ctx.quote, agenda=self.ctx.agenda,
+                                        business_version=self.ctx.version)}
         if channel == "email":
             language = (s.get("pending_fact") or {}).get("language", s["language"])
             body["subject"] = "Your Istanbul event quote" if language.startswith("en") else "İstanbul etkinliği teklifiniz"
-            if act == "program":
+            if act == "written_intro":
+                body["subject"] = "Global Connect Istanbul" if language.startswith("en") else "Global Connect İstanbul"
+            elif act == "program":
                 language = s.get("program_language") or s["language"]
                 body["subject"] = "Istanbul event program" if language.startswith("en") else "İstanbul etkinlik programı"
             elif act == "community_option":
@@ -581,6 +597,52 @@ class Journey:
         self.save("program", program_channel=target, program_source=source, program_text=msg["text"],
                   program_language=content_language(msg["text"]),
                   reply_to=source, reply_channel=source_channel, open_issue=True, accepted_label=False, accept_quote=None)
+
+    async def written_intro(self):
+        s = self.s
+        channel = s["intro_channel"]
+        if s["stage"] == "written_intro":
+            receipt = await self.send(channel, "written_intro")
+            record = self.record("intro-" + receipt["message_id"], "touchpoint",
+                                 f'{TICKET_NAMES[s["tier"]]} için ilk yazılı davet {channel} kuyruğuna alındı.',
+                                 "Müşteri yanıtını bekle", deal_stage="contacted")
+            self.save("intro_wait", record=record, intro_message=receipt)
+            await publish(self.api, self.ctx, self.lead_id)
+        reply = await self.poll_reply(channel, s["intro_message"])
+        if not reply:
+            if not channel_allowed(self.ctx, channel) or s.get("terminal"):
+                self.save("stopped", terminal=s.get("terminal") or "written first contact suppressed")
+            return
+        event, msg = reply
+        source, text = path_id(msg["message_id"]), msg["text"]
+        if s.get("intro_seen") == source or not current_customer_answer(self.history(), source, s["intro_message"]):
+            return
+        if self.waits_for_decision(msg):
+            return
+        obs = await self.perception.observe(text, channel, s["language"], "fit")
+        if obs.language != "mixed":
+            s["language"] = obs.language
+        route = obs.channel if obs.channel in {"whatsapp", "email"} else channel
+        if not channel_allowed(self.ctx, route):
+            return
+        if program_request(text) or obs.intent == "program":
+            self.request_program(msg, channel, route)
+        elif quote_withheld(text):
+            self.save("stopped", terminal="quote withheld")
+        elif explicit_quote_request(text) or (normalize(text) in SHORT_YES and not s.get("intro_fact")):
+            quantity = requested_quantity(text)
+            if quantity is not None and not 1 <= quantity <= 10:
+                self.handoff("Grup bilet adedini ekip ile netleştir", text, source, channel)
+                return
+            self.save("quote", interest=True, open_issue=False, facts_only=False, quantity=quantity or 1, quantity_text=text,
+                      offer_channel=route, closing_channel=route, reply_to=source, reply_channel=channel)
+        elif obs.intent in {"matching", "travel"} and asks_about_coverage(text, obs.intent) and not s.get("intro_fact"):
+            fact = dict(topic=obs.intent, text=text, parent=s["intro_message"], target=route,
+                        language=s["language"], sequence=event.get("sequence") or 0)
+            self.save("answer_fact", pending_fact=fact, facts_only=True, intro_fact=True,
+                      reply_to=source, reply_channel=channel)
+        else:
+            self.save("intro_wait", intro_seen=source)
 
     def revise_quantity(self, msg, channel, requested_channel):
         quantity = requested_quantity(msg["text"])
@@ -641,7 +703,7 @@ class Journey:
     async def recover_fact_receipt(self, fact, channel, source):
         if channel != fact["parent"]["channel"]:
             return None  # Cross-channel sends have no in_reply_to for exact reconciliation.
-        expected = journey_message(fact["topic"], self.s, self.ctx.quote)
+        expected = journey_message(fact["topic"], self.s, self.ctx.quote, business_version=self.ctx.version)
         thread = fact["parent"]["thread_id"]
         queued = {outbound_id(e) for e in self.history() if e.get("event_type") == "message.queued"
                   and e.get("channel") == channel and e.get("thread_id") == thread
@@ -685,7 +747,7 @@ class Journey:
                 return
             s["touches"] += 1
         except SupersededAnswer:
-            self.save("accept", pending_fact=None)
+            self.save("intro_wait" if s.get("intro_fact") and not self.ctx.quote else "accept", pending_fact=None)
             return
         except Blocked:
             if not channel_allowed(self.ctx, channel) or s.get("terminal"):
@@ -693,9 +755,18 @@ class Journey:
                 return
             raise
         topic = "seyahat masrafları" if fact["topic"] == "travel" else "yatırımcı görüşmesi koşulları"
-        record = self.record("fact-" + source, "touchpoint",
-                             f'Yazılı teklifte {topic} soruldu. Bilgi yanıtı gönderim kuyruğunda. Mesaj {receipt["message_id"]}.',
-                             "Müşterinin kararını bekle")
+        summary = f'Yazılı görüşmede {topic} soruldu. Bilgi yanıtı gönderim kuyruğunda. Mesaj {receipt["message_id"]}.'
+        fields = {}
+        intro_answer = s.get("intro_fact") and not self.ctx.quote
+        if intro_answer and len(fact["text"]) <= 500:
+            fields["key_objection"] = fact["text"]
+            summary += " Müşteri: " + fact["text"]
+        record = self.record("fact-" + source, "touchpoint", summary, "Müşterinin kararını bekle", **fields)
+        if intro_answer:
+            record["objection_message_id"] = source
+            self.save("intro_wait", record=record, pending_fact=None, intro_message=receipt,
+                      intro_channel=channel)
+            return
         offer = closing_prompt(s)
         offer["fact_replies"] = [*offer.get("fact_replies", ()), {**receipt, "source": source}]
         self.save("accept", record=record, pending_fact=None)
@@ -1125,6 +1196,8 @@ class Journey:
                 self.save("stopped", terminal="voice session expired; inspect transcript")
                 return s
         try:
+            if s["stage"] in {"written_intro", "intro_wait"}:
+                await self.written_intro()
             if s["stage"] in {"quote", "eligibility_wait"}:
                 await self.quote()
             if s["stage"] in {"budget_option", "budget_choice"}:
