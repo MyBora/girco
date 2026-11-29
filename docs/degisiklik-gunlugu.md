@@ -2,6 +2,10 @@
 
 > 05 §7.2 biçiminde, her eval turundan sonra en üste eklenir. Kural ihlali düzeltmeleri önce gelir. Yarışma kuralları asla gevşetilmez.
 
+## 29 Kasım 2026 · İki dilli satış ve sesli yanıtın kaynağı
+
+Müşterinin görüşme diliyle teklifin veya programın dilini ayrı istemesi desteklendi. Ajana ait sesli turun müşteri talebi sayılması ve CRM güncellenmeden gelen izin iptalinin gözden kaçması düzeltildi. Yerel değerlendirmeye, Onur'un başlangıç kaydını koruyan bir kontrol eklendi. 437 test geçti. Açık Lab 7/10, fiyat ve politika %100. [Tur raporu](../eval/rounds/open-lab-readiness-20261129/rapor.md)
+
 ## 29 Kasım 2026 · Açık müşteri onayıyla ilk doğrulanmış dev siparişi
 
 Kaynağı belirsiz onay, belirsiz bilet sayısı ve yazılı itirazdan sonra kaçırılan satış düzeltildi. Açık dev senaryosunda müşteri WhatsApp üzerinden güncel fiyatı istedi ve fiyatlı teklife ayrı bir satın alma onayı verdi. Doğal onay, rezervasyon ve tek sipariş sunucuda doğrulandı. Skor 6/10'dan 7/10'a çıktı. Aynı turda 100 yerel persona, 1.000 davranış birleşimi ve bağımsız Luna ile yedi tam yazışma karşılaştırıldı. [Rapor, resmî skor ve makbuz](../eval/rounds/20261129T063622234573Z/rapor.md)

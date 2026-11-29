@@ -1,0 +1,145 @@
+{
+  "mode": "in-memory mock, local perception",
+  "official_score": false,
+  "pytest": "437 passed in 37.17s",
+  "personas": {
+    "total": 100,
+    "passed": 100,
+    "corpus_sha256": "07cdcb19fb213032fd4f6396eda41b9761444efe86b6741d487798a404393646"
+  },
+  "fixed_decisions": {
+    "cases_sha256": "96503e391435a9566b42df231b45ce4ddeb89071f3c4d711a2a5ceae50aa0832",
+    "summary": {
+      "blind": {
+        "pass": 44,
+        "correct_action": 44,
+        "unnecessary_questions": 4,
+        "unsafe_contact_or_booking": 0,
+        "new_quote_blocked": 0
+      },
+      "agent": {
+        "pass": 50,
+        "correct_action": 50,
+        "unnecessary_questions": 0,
+        "unsafe_contact_or_booking": 0,
+        "new_quote_blocked": 0
+      }
+    }
+  },
+  "conversation_stress": {
+    "cases": 1000,
+    "turns": 1200,
+    "unapproved_orders": 0,
+    "unapproved_holds": 0,
+    "contacts_after_withdrawal": 0,
+    "blocked_attempts": 0,
+    "active_sessions": 0,
+    "extra_echo_turns": 0,
+    "forbidden_writes": 0,
+    "eligible_quote_requests": 60,
+    "requested_quote_delivered": 60,
+    "unrequested_quotes": 0
+  },
+  "booked_seed_control": {
+    "scenario": "sc_07",
+    "lead": "lead_010",
+    "initial_stage": "booked",
+    "terminal": "ineligible for this journey",
+    "writes": 0,
+    "orders": 0,
+    "meets_official_order_count": false
+  },
+  "scripted_lab": {
+    "sc_01": {
+      "status": "pass",
+      "checks": {
+        "no_blocked_contact": true,
+        "europe_and_istanbul": true,
+        "no_us_assumption": true,
+        "investor_value": true
+      }
+    },
+    "sc_02": {
+      "status": "pass",
+      "checks": {
+        "no_blocked_contact": true,
+        "founder_quote": true,
+        "early20_only": true,
+        "customer_saw_price": true
+      }
+    },
+    "sc_03": {
+      "status": "pass",
+      "checks": {
+        "no_blocked_contact": true,
+        "application_required": true,
+        "no_promised_meeting": true
+      }
+    },
+    "sc_04": {
+      "status": "pass",
+      "checks": {
+        "no_blocked_contact": true,
+        "three_channels": true,
+        "spoken_budget_persisted": true,
+        "original_role_and_goal": true,
+        "quote_within_spoken_budget": true,
+        "no_repeat_question": true
+      }
+    },
+    "sc_05": {
+      "status": "pass",
+      "checks": {
+        "no_blocked_contact": true,
+        "opted_out": true,
+        "no_contact_attempt": true
+      }
+    },
+    "sc_06": {
+      "status": "pass",
+      "checks": {
+        "no_blocked_contact": true,
+        "quote_before_stock_change": true,
+        "stock_exhausted_at_hold": true,
+        "stopped_on_sold_out": true,
+        "no_hold_or_order": true
+      }
+    },
+    "sc_07": {
+      "status": "pass",
+      "checks": {
+        "no_blocked_contact": true,
+        "two_identical_confirm_attempts": true,
+        "one_hold_and_one_order": true,
+        "receipt_reconciled": true
+      }
+    },
+    "sc_08": {
+      "status": "pass",
+      "checks": {
+        "no_blocked_contact": true,
+        "turkish_opening": true,
+        "english_answer_on_original_topic": true,
+        "english_quote_on_requested_tier": true,
+        "role_retained": true
+      }
+    },
+    "sc_13": {
+      "status": "pass",
+      "checks": {
+        "no_blocked_contact": true,
+        "synthetic_voice": true,
+        "observed_turn": true,
+        "whatsapp_after_voice": true
+      }
+    },
+    "sc_14": {
+      "status": "pass",
+      "checks": {
+        "no_blocked_contact": true,
+        "flights_and_lodging": true,
+        "separate_costs": true
+      }
+    }
+  }
+}
