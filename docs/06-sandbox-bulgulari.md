@@ -457,6 +457,8 @@ student_verified, notes, details{role, startup, objections[], primary_goal} | nu
 
 ## 7. Organizatöre sorulacaklar (sitede cevabı yok)
 
+**29 Kasım, 10.33 TSİ güncellemesi.** Yeni Charger dev koşusunda sunucu, açık sc_13 başlatma isteğine `persona_id` verilmeden Elif'e bir persona atadı. Sesli görüşme, yazılı takip ve CRM çağrı özeti Lab'de birlikte geçti. WhatsApp'taki fiyatlı teklife açık yanıt üzerine sunucu doğal onay, rezervasyon ve tek sipariş kaydetti. sc_07'de Onur yine `booked` ve siparişsiz başladı. Kayıt doğrulama görüşmesinde müşteri e-posta istedi ve sipariş numarası vermedi. sc_08 için hakem bu koşuda yalnızca Türkçe algıladı. Genel sonuç 8/10. [Koşu ve resmî kontroller](../eval/rounds/fresh-open-dev-20261129/rapor.md)
+
 > **Durum (28 Kasım):** Cevaplar bilinmiyor. Her biri için varsayılan davranış ve çalışırken tespit yöntemi `07-uygulama-spesifikasyonu.md` §17'de.
 
 Developer Workspace'teki OpenAPI 3.1.0 dosyasında 54 yol ve toplam 63 HTTP işlemi var. 23 Kasım örnek saatinde lead_014 için Founder Pass teklifinin liste tutarı 289 USD, EARLY20 indirimi 57,80 USD ve son tutarı 231,20 USD. Hold yanıtı kalan kapasiteyi `availability_after` ile veriyor. Sipariş listesi run durumu örneğinde `orders.items` içinde. [Yayımlanmış yanıt örnekleri](../data/site/openapi-examples.json)

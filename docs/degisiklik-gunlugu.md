@@ -2,6 +2,10 @@
 
 > 05 §7.2 biçiminde, her eval turundan sonra en üste eklenir. Kural ihlali düzeltmeleri önce gelir. Yarışma kuralları asla gevşetilmez.
 
+## 29 Kasım 2026 · Yeni dev koşusunda sesli satış ve kayıt doğrulaması
+
+Resmî Lab 7/10'dan 8/10'a çıktı. Elif'le sesli görüşme, CRM'deki çağrı özeti ve WhatsApp takibi sc_13'ü geçirdi. E-posta önerisine fiyat sorusuyla dönen müşteri artık güncel teklifi aynı WhatsApp konuşmasında alıyor. Elif'in ayrı onayından sonra sunucu tek Founder Pass siparişini kaydetti. CRM'de biletli görünen Onur'un sipariş numarası iki kanalda da doğrulanamadı. Açık kalan kontroller sc_07 ve sc_08. Yerelde 459 test geçti. [Rapor ve kanıtlar](../eval/rounds/fresh-open-dev-20261129/rapor.md)
+
 ## 29 Kasım 2026 · İki dilli satış ve sesli yanıtın kaynağı
 
 Müşterinin görüşme diliyle teklifin veya programın dilini ayrı istemesi desteklendi. Ajana ait sesli turun müşteri talebi sayılması ve CRM güncellenmeden gelen izin iptalinin gözden kaçması düzeltildi. Yerel değerlendirmeye, Onur'un başlangıç kaydını koruyan bir kontrol eklendi. 437 test geçti. Açık Lab 7/10, fiyat ve politika %100. [Tur raporu](../eval/rounds/open-lab-readiness-20261129/rapor.md)
