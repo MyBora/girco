@@ -24,6 +24,23 @@ class SandboxError(Exception):
         super().__init__(f"Sandbox HTTP {status}: {code}")
 
 
+async def pages(api, route, **params):
+    cursor = None
+    seen = set()
+    rows = []
+    while True:
+        page = await api.read(route, cursor=cursor, **params)
+        if isinstance(page, list):
+            return page
+        rows.extend(page["data"])
+        if not page.get("has_more"):
+            return rows
+        new = page.get("next_cursor")
+        require(new and new not in seen, "Invalid list cursor")
+        seen.add(new)
+        cursor = new
+
+
 # A new writable endpoint must declare its purpose and pass core.compliance.
 WRITES = {"start": ("POST", "simulations/start"), "turn": ("POST", "simulations/{session}/turns"),
           "booking_check": ("POST", "messages"),

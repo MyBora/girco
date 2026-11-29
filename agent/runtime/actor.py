@@ -6,7 +6,7 @@ from decimal import Decimal
 
 from pydantic import ValidationError
 
-from agent.adapters.sandbox import SandboxError
+from agent.adapters.sandbox import SandboxError, pages
 from agent.core.acceptance import (SHORT_YES, accepts_quote_invitation, asks_about_coverage, asks_for_email, asks_for_time, asks_ticket_price,
                                    asks_for_whatsapp, content_language, explicit_quote_request, explicit_yes, normalize,
                                    offers_program, only_wants_information, opt_out, permanent_language, program_request,
@@ -25,27 +25,11 @@ from agent.runtime.event_loop import (collect, current_customer_answer, customer
                                      recent_customer_reply, reply_on_other_channel)
 from agent.runtime.crm import publish
 from agent.runtime import learning
+from agent.runtime.inherited_checkout import CheckoutLocated, checkout_snapshot, confirmed_intent, index_holds, inherited_start
 
 
 OFFER_STATE_FIELDS = ("stage", "quote", "quantity", "quantity_text", "asked_quote", "closing_channel",
                       "offer_channel", "reply_to", "reply_channel", "act")
-
-
-async def pages(api, route, **params):
-    cursor = None
-    seen = set()
-    rows = []
-    while True:
-        page = await api.read(route, cursor=cursor, **params)
-        if isinstance(page, list):
-            return page
-        rows.extend(page["data"])
-        if not page.get("has_more"):
-            return rows
-        new = page.get("next_cursor")
-        require(new and new not in seen, "Invalid list cursor")
-        seen.add(new)
-        cursor = new
 
 
 async def bootstrap(api, expected_run=None, only_lead=None):
@@ -63,6 +47,9 @@ async def bootstrap(api, expected_run=None, only_lead=None):
     api.knowledge["event_facts"] = published_facts(api.knowledge["event"], api.knowledge["faq"], run["business_version"])
     leads = await load_leads(api, only_lead)
     orders = await pages(api, "orders")
+    snapshot = await api.read("runs/" + current + "/state")
+    api.verify_run(snapshot["run"])
+    api.initial_holds = index_holds(snapshot, datetime.fromisoformat(snapshot["as_of"]), include_history=True)
     api.verify_run(await api.read("runs/current"))
     api.store.remember_bookings(current, orders, leads.values())
     return run, leads, await pages(api, "tickets"), await pages(api, "campaigns")
@@ -252,6 +239,24 @@ class Journey:
     async def write(self, action, body, intent):
         if action not in {"end", "release"}:
             await publish(self.api, self.ctx, self.lead_id)
+        if action == "start" or action == "message" and self.s.get("act") == "written_intro":
+            async def refresh_first_contact():
+                await self.refresh()
+                if (not self.s.get("terminal") and not self.s["dnc"]
+                        and await inherited_start(self)):
+                    raise CheckoutLocated
+            return await self.api.write(action, body, self.ctx, intent, refresh=refresh_first_contact)
+        if action == "confirm" and self.s.get("inherited_hold"):
+            async def refresh_inherited():
+                await self.refresh()
+                snapshot = await checkout_snapshot(self)
+                if (self.api.store.attempted(key(self.api.run, self.lead_id, "confirm", intent))
+                        and matching_order(snapshot["orders"]["items"], self.lead_id, body["quote_id"], intent)):
+                    return  # The server already recorded this exact checkout.
+                evidence = await confirmed_intent(self, snapshot, intent, self.ctx.now)
+                if not evidence or any(self.s.get(k) != value for k, value in evidence.items()):
+                    raise Blocked("Inherited checkout evidence changed")
+            return await self.api.write(action, body, self.ctx, intent, refresh=refresh_inherited)
         return await self.api.write(action, body, self.ctx, intent, refresh=self.refresh)
 
     async def poll_reply(self, channel, msg, *, other_channels=False, original_offer=None):
@@ -1238,7 +1243,14 @@ class Journey:
         self.save("stopped", record=record, recovery_review=True, handoff="Sipariş makbuzu doğrulanamadı",
                   terminal="unverified order receipt")
 
+    def review_inherited(self):
+        reason = "Mevcut rezervasyon ve müşteri onayı ekipçe doğrulanmalı"
+        record = self.record("inherited-hold-review", "follow_up_task", reason, "Human handoff: " + reason)
+        self.save("stopped", record=record, recovery_review=True, handoff=reason, terminal="inherited hold review")
+
     async def release_hold(self):
+        if self.s.get("inherited_hold"):
+            return
         hid = self.s.get("hold_id")
         if hid and not self.s.get("order_id") and self.ctx.lead.deal_stage != "booked":
             try:
@@ -1375,7 +1387,12 @@ class Journey:
             self.s["dnc"] = sorted(set(self.s["dnc"]) | self.api.store.suppressed(self.api.run, self.lead_id))
             await publish(self.api, self.ctx, self.lead_id)
             try:
-                await self._advance()
+                try:
+                    await self._advance()
+                except CheckoutLocated:
+                    # First contact was never dispatched. The checkpoint now holds
+                    # the verified reservation or the team's review task.
+                    await self._advance()
             except UnverifiedEventFact:
                 fact = self.s.get("pending_fact") or self.s.get("next_turn") or {}
                 source = self.s.get("reply_to") if self.s.get("pending_fact") else self.s.get("session_id")
@@ -1500,6 +1517,11 @@ class Journey:
                 await self.checkout()
         except (Blocked, SandboxError) as exc:
             code = getattr(exc, "code", "")
+            if s.get("inherited_hold") and (isinstance(exc, Blocked) and str(exc) != "Active run changed"
+                    or code in {"OPTED_OUT", "CHANNEL_CONSENT_REQUIRED", "HOLD_EXPIRED", "HOLD_NOT_ACTIVE",
+                                "QUOTE_STALE", "ELIGIBILITY_NOT_MET", "GUEST_CONFIRMATION_MISSING", "TIER_SOLD_OUT"}):
+                self.review_inherited()
+                return s
             if code == "MESSAGE_RECEIPT_UNKNOWN":
                 self.handoff("Yanıtın gönderim kaydını ekip doğrulasın", "", s["reply_to"], s.get("reply_channel"))
             elif (s["stage"] in {"approval", "hold", "confirm"}

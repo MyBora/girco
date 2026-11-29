@@ -3,6 +3,7 @@ import json
 import sqlite3
 from pathlib import Path
 from agent.core.acceptance import asks_ticket_price, opt_out
+from agent.core.models import OrderReceipt
 from agent.core.privacy import redact_fields
 from agent.runtime.event_loop import customer_inbound, message_event, suppressions
 
@@ -28,6 +29,8 @@ class Store:
             CREATE TABLE IF NOT EXISTS dnc(run TEXT, lead TEXT, channel TEXT, PRIMARY KEY(run,lead,channel));
             CREATE TABLE IF NOT EXISTS booked_leads(run TEXT, lead TEXT, PRIMARY KEY(run,lead));
             CREATE TABLE IF NOT EXISTS booking_discrepancies(run TEXT, lead TEXT, PRIMARY KEY(run,lead));
+            CREATE TABLE IF NOT EXISTS existing_orders(run TEXT, lead TEXT, order_id TEXT, state TEXT,
+                PRIMARY KEY(run,lead,order_id,state));
             CREATE TABLE IF NOT EXISTS crm_runs(run TEXT PRIMARY KEY, environment TEXT, clock TEXT);
             CREATE TABLE IF NOT EXISTS crm_profiles(run TEXT, lead TEXT, initial_stage TEXT, data TEXT,
                 PRIMARY KEY(run,lead));
@@ -181,11 +184,21 @@ class Store:
                                   AND kind='order.confirmed_mock' LIMIT 1""", (run, lead, run, lead)).fetchone() is not None
 
     def remember_bookings(self, run, orders, leads=()):
+        current = {row["lead_id"] for row in orders if row.get("state") != "cancelled"}
+        receipts = []
+        for row in orders:
+            try:
+                receipt = OrderReceipt.model_validate(row)
+            except ValueError:
+                continue
+            receipts.append((run, receipt.lead_id, receipt.order_id, receipt.state))
         with self.db:
             self.db.executemany("INSERT OR IGNORE INTO booked_leads VALUES(?,?)",
-                                ((run, row["lead_id"]) for row in orders if row.get("state") != "cancelled"))
+                                ((run, lid) for lid in current))
+            self.db.execute("DELETE FROM existing_orders WHERE run=?", (run,))
+            self.db.executemany("INSERT OR IGNORE INTO existing_orders VALUES(?,?,?,?)", receipts)
             for lead in leads:
-                if lead.deal_stage == "booked" and not self.booking_observed(run, lead.id):
+                if lead.deal_stage == "booked" and lead.id not in current:
                     self.db.execute("INSERT OR IGNORE INTO booking_discrepancies VALUES(?,?)", (run, lead.id))
                 else:
                     self.db.execute("DELETE FROM booking_discrepancies WHERE run=? AND lead=?", (run, lead.id))

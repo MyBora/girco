@@ -15,7 +15,7 @@ from agent.runtime import learning
 
 
 WAITING = {"Yanıt veya onay bekliyor", "Uygunluk kararı bekleniyor", "Sipariş onay bekliyor",
-           "Sipariş sonucu araştırılıyor", "Teslim bekleniyor"}
+           "Sipariş sonucu araştırılıyor", "Teslim bekleniyor", "Mevcut sipariş onay bekliyor"}
 STAGES = {"booked": "Biletli", "contacted": "İletişim kuruldu", "qualified": "Nitelikli müşteri",
           "interested": "İlgileniyor", "not_interested": "İlgilenmiyor", "proposal_sent": "Teklif iletildi",
           "new": "Yeni"}
@@ -39,18 +39,24 @@ def display_time(raw):
 
 
 def status(profile, state, suppressed, initial, missing_receipt=False):
+    receipts = state.get("existing_orders", ())
+    if len(receipts) > 1 or missing_receipt and profile["deal_stage"] == "booked":
+        return "Sipariş kaydı doğrulanmalı"
     if state.get("stage") == "reconcile_order":
         return "Sipariş sonucu araştırılıyor"
     if state.get("recovery_review"):
         return "İnsana devir"
     if state.get("stage") == "program_delivery":
         return "Teslim bekleniyor"
-    if state.get("order_id") and state.get("order_state") == "pending_approval":
-        return "Sipariş onay bekliyor"
     if state.get("order_id"):
-        return "Bu çalıştırmada satış"
-    if missing_receipt and profile["deal_stage"] == "booked":
-        return "Sipariş kaydı doğrulanmalı"
+        order_state = state.get("order_state")
+        if receipts:
+            if receipts[0][0] != state["order_id"]:
+                return "Sipariş kaydı doğrulanmalı"
+            order_state = receipts[0][1]
+        return "Sipariş onay bekliyor" if order_state == "pending_approval" else "Bu çalıştırmada satış"
+    if receipts:
+        return "Mevcut sipariş onay bekliyor" if receipts[0][1] == "pending_approval" else "Mevcut sipariş"
     if initial == "booked":
         return "Başlangıçta biletli"
     if profile["permissions"]["opted_out_all"] or "all" in suppressed:
@@ -149,7 +155,15 @@ def travel_panel(db, run):
 
 def followup(profile, state, label):
     if label == "Sipariş kaydı doğrulanmalı":
+        if len(state.get("existing_orders", ())) > 1:
+            return "Sipariş listesinde birden fazla kayıt veya durum var. Ekip doğrulaması gerekiyor."
+        if state.get("order_id") and state.get("existing_orders"):
+            return "Yerel sipariş numarası sunucu kaydıyla uyuşmuyor. Ekip doğrulaması gerekiyor."
         return "CRM biletli görünüyor. Bu çalıştırmada eşleşen sipariş bulunamadı. Mevcut kayıt ekipçe doğrulanmalı."
+    if label == "Mevcut sipariş":
+        return "Sipariş sunucuda doğrulandı."
+    if label == "Mevcut sipariş onay bekliyor":
+        return "Mevcut siparişin onay sonucu bekleniyor."
     if label == "İletişim kapalı":
         return "İletişim izni kapalı"
     action = profile.get("next_action") or ""
@@ -178,6 +192,8 @@ def card(lid, profile, state, blocked, label, events, trial, deadline):
              "Uygunluk başvurusu": state.get("eligibility_id"), "Onay mesajı": state.get("evidence"),
              "Satın alma onay kaydı": state.get("approval_id"), "Rezervasyon kaydı": state.get("hold_id"),
              "Sipariş kaydı": state.get("order_id"), "Program mesajı": (state.get("program_receipt") or {}).get("message_id")}
+    if state.get("existing_orders"):
+        facts["Sunucudaki sipariş kaydı"] = ", ".join(dict.fromkeys(r[0] for r in state["existing_orders"]))
     if budget := state.get("budget_evidence"):
         facts["Müşterinin toplam bütçesi"] = f'{budget["amount"]} USD · {budget["channel"]} · {budget["source"]}'
     fields = "".join(f"<div><dt>{key}</dt><dd>{escape(value)}</dd></div>" for key, value in facts.items() if value)
@@ -210,13 +226,18 @@ def render(db, run=None, *, presentation=False):
     cards = []
     missing = set()
     if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='booking_discrepancies'").fetchone():
-        missing = {r[0] for r in db.execute("""SELECT lead FROM booking_discrepancies WHERE run=?
-            EXCEPT SELECT lead FROM events WHERE run=? AND kind='order.confirmed_mock'
-            EXCEPT SELECT lead FROM booked_leads WHERE run=?""", (run, run, run))}
+        missing = {r[0] for r in db.execute("SELECT lead FROM booking_discrepancies WHERE run=?", (run,))}
+    receipts = defaultdict(list)
+    if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='existing_orders'").fetchone():
+        for lid, oid, order_state in db.execute(
+                "SELECT lead,order_id,state FROM existing_orders WHERE run=? ORDER BY order_id,state", (run,)):
+            receipts[lid].append((oid, order_state))
     rows = db.execute("""SELECT p.lead,p.initial_stage,p.data,l.data FROM crm_profiles p
                       LEFT JOIN leads_local l ON l.run=p.run AND l.lead=p.lead WHERE p.run=? ORDER BY p.lead""", (run,))
     for lid, initial, raw, local in rows:
         profile, state = json.loads(raw), json.loads(local or "{}")
+        if lid in receipts:
+            state["existing_orders"] = receipts[lid]
         label = status(profile, state, dnc[lid], initial, lid in missing)
         counts[label] += 1
         priority = 0 if label == "İnsana devir" else 1 if label in WAITING else 2 if label == "Akış sürüyor" else 3
