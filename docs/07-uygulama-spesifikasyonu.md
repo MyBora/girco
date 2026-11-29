@@ -474,6 +474,8 @@ evidence: <turn_id|message_id>: "<müşterinin cümlesi, kısa>"
 
 ## 17. Bilinmeyenler: varsayılan davranış ve tespit
 
+**29 Kasım, açık dev testleri.** Takımın dev API'si lead kartında izinleri, satış aşamasını ve bütçeyi vermedi. Güncel izin ve aşama aynı run içindeki `/runs/{id}/state` kaydından, lead kimliği ve kart sürümü eşleştiğinde okunur. Bütçe alanı eksikse bilinmiyor kabul edilir. Müşterinin belirttiği üst sınır yine uygulanır. Kısmi kartta görünmeyen alanlara yazılmaz. İki açık test lead'inde oturum başlatma, hem belirtilen senaryoyla hem Lab'in doğrudan lead yöntemiyle `404 PERSONA_NOT_FOUND` verdi. Varsayılan test personasının nasıl atandığı açık kaldı. [Resmî dev sonucu ve istek kimlikleri](../eval/rounds/hosted-open-lab-20261129/rapor.md)
+
 **28 Kasım site incelemesi.** E-postada ve WhatsApp'ta kapanış için güncel teklife, kanala ve konuşmaya bağlı müşteri cevabı gerekir. Program isteyen müşteriye kendi biletine açık oturumlar gönderilir. Adet değişirse yeni fiyatla yeniden onay alınır. Uygunluk ve satın alma kararları Student ve Investor için ayrı doğrulanır. [İncelenen ekranlar ve yerel kanıt](../eval/rounds/site-contract/rapor.md)
 
 **28 Kasım, gizli koşu için yerel kontrol.** Açıkça seçilen `--live-hidden` kipinde işçi Founder yolculuğunu yürütebilir. Koşu türü ya da kimliği değişirse işçi durur. Dev onay yardımcısı ve dev değerlendirmesi bu kipte kapalıdır. Testte müşteri, teklif ve onay kimliği eşleştirilir. Organizatörün hangi olayla bu kaydı sağladığı hâlâ doğrulanmalıdır.

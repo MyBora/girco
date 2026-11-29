@@ -468,3 +468,5 @@ M2 yerel denemesinde 24 seed kaydından yedisi Founder yolculuğuna uygundu. Yen
 5. **"Doğru insan devri"** hangi durumda bekleniyor ve nasıl ölçülüyor (hangi activity türü ya da alan)?
 6. **Gizli değerlendirme:** Takımın agent'ı gizli run'a nasıl bağlanıyor? Bizim sürekli çalışan sürecimiz mi gizli run'da da çalışıyor, yoksa organizatör mü tetikliyor?
 7. **Personalar:** `GET /personas` yalnızca organizatöre açık. Takım `simulations/start`'ta `persona_id` vermezse lead'in personası mı kullanılıyor?
+
+29 Kasım'da Charger dev run'ında iki açık test kaydı için de varsayılan persona bulunamadı. Workspace'teki `persona_0001` yanıt biçimi örneğinde yer alıyor. Bu kimliğin yalnızca teste ayrıldığı gösterilmiyor. Agent Testing Lab mevcut run durumunu puanladı. İletişim izni ve aşama, REST lead kartında bulunmazken run durumunda aynı lead sürümüyle doğrulandı. Workspace olay listesinde `customer.approval_recorded` ve `consent.revoked` adları yayımlanmış durumda. Bu turda bu iki olayın yükü gözlenmedi. [Deneme ve skor kaydı](../eval/rounds/hosted-open-lab-20261129/rapor.md)

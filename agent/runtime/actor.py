@@ -11,7 +11,7 @@ from agent.core.acceptance import (SHORT_YES, asks_about_coverage, asks_for_emai
                                    offers_program, only_wants_information, opt_out, permanent_language, program_request, quote_withheld, whatsapp_only)
 from agent.core.channels import closing_prompt, journey_message, offer_channel
 from agent.core.compliance import (Blocked, Context, EligibilityChanged, OverBudget, SupersededAnswer,
-                                   TicketPreferenceChanged, can_start_journey, channel_allowed, check_budget, eligibility_state,
+                                   TicketPreferenceChanged, budget_limit, can_start_journey, channel_allowed, check_budget, eligibility_state,
                                    path_id, require)
 from agent.core.crm import handoff_reason
 from agent.core.idempotency import key
@@ -40,7 +40,7 @@ async def pages(api, route, **params):
         cursor = new
 
 
-async def bootstrap(api, expected_run=None):
+async def bootstrap(api, expected_run=None, only_lead=None):
     me = await api.read("me")
     run = await api.read("runs/current")
     current = api.verify_run(run)
@@ -52,13 +52,14 @@ async def bootstrap(api, expected_run=None):
     api.knowledge = {"event": await api.read("event"), "policies": await api.read("policies")}
     for name in ("agenda", "faq", "meeting-slots"):
         api.knowledge[name] = await pages(api, name)
-    leads = await load_leads(api)
+    leads = await load_leads(api, only_lead)
     api.store.remember_bookings(current, await pages(api, "orders"))
     return run, leads, await pages(api, "tickets"), await pages(api, "campaigns")
 
 
-async def load_leads(api):
-    leads = {v["id"]: Lead.model_validate(v) for v in await pages(api, "leads")}
+async def load_leads(api, only_lead=None):
+    rows = [await api.read("leads/" + path_id(only_lead))] if only_lead else await pages(api, "leads")
+    leads = {v["id"]: Lead.model_validate(v) for v in rows}
     api.store.profiles(api.run, leads.values())
     for lid, lead in leads.items():
         if lead.permissions.opted_out_all:
@@ -67,11 +68,16 @@ async def load_leads(api):
 
 
 class Journey:
-    def __init__(self, api, perception, run, lead, tickets, campaigns, helper=False, wait_seconds=30):
+    def __init__(self, api, perception, run, lead, tickets, campaigns, helper=False, wait_seconds=30, open_scenario=None):
         self.api, self.perception = api, perception
         self.campaigns, self.tickets = campaigns, tickets
         self.wait_seconds = wait_seconds
         self.lead_id = lead.id
+        self.open_scenario = None
+        if open_scenario is not None:
+            require(api.expected_kind == run["kind"] == "dev" and open_scenario.get("visibility") == "open"
+                    and open_scenario.get("lead_id") == lead.id, "Scenario is not open for this dev lead")
+            self.open_scenario = path_id(open_scenario["id"])
         s = api.store.state(api.run, lead.id)
         if not s:
             ticket = next((row for row in tickets if row["id"] == lead.interested_tier), {})
@@ -81,6 +87,8 @@ class Journey:
                 ticket_includes=ticket.get("includes") or [], catalog_version=run["business_version"],
                 list_price=str(ticket["price_usd"]) if "price_usd" in ticket else None,
                 travel_pilot=api.travel_pilot and run["kind"] == "dev")
+        if self.open_scenario:
+            s["open_scenario"] = self.open_scenario
         self.ctx = Context(lead, run["kind"], datetime.fromisoformat(run["clock"]["now"]),
                            run["business_version"], s, Quote.model_validate(s["quote"]) if s.get("quote") else None,
                            dev_helper=helper and api.expected_kind == "dev", expected_kind=api.expected_kind,
@@ -100,7 +108,7 @@ class Journey:
         if sequence is None:
             sequence = self.latest_sequence()
         baseline = {name: getattr(self.ctx.lead, name) for name in fields}
-        if "budget_usd" in baseline:
+        if baseline.get("budget_usd") is not None:
             baseline["budget_usd"] = str(baseline["budget_usd"])
         # A delivery and its reply can queue two CRM records against the same card snapshot.
         for pending in self.api.store.pending_crm(self.api.run, self.lead_id):
@@ -266,7 +274,10 @@ class Journey:
     async def voice(self):
         s = self.s
         if s["stage"] == "start":
-            result = await self.write("start", {"lead_id": self.lead_id, "mode": "ai_to_ai_voice"}, "session-1")
+            body = {"lead_id": self.lead_id, "mode": "ai_to_ai_voice"}
+            if s.get("open_scenario"):
+                body["scenario_id"] = s["open_scenario"]
+            result = await self.write("start", body, "session-1")
             self.save("voice", session_id=path_id(result["simulation_id"]), next_turn=result["next"],
                       voice_input_sequence=self.latest_sequence(),
                       voice_started=datetime.now(timezone.utc).isoformat())
@@ -902,11 +913,11 @@ class Journey:
             self.api.verify_run(current)
             community = next((t for t in await pages(self.api, "tickets") if t["id"] == "pass_community"), {})
             price = Decimal(str(community.get("price_usd", 0)))
-            budget = Decimal((s.get("budget_evidence") or {}).get("amount", self.ctx.lead.budget_usd))
+            budget = budget_limit(self.ctx.lead, s)
             quantity = s.get("quantity", 1)
             available = (community.get("availability") or community).get("available", 0)
             if (set(community.get("includes", ())) >= {"Main Stage", "Open Sessions"}
-                    and available >= quantity and 0 < price * quantity <= min(budget, self.ctx.lead.budget_usd)):
+                    and available >= quantity and budget is not None and 0 < price * quantity <= budget):
                 self.save("budget_option", community_price=str(price), community_version=current["business_version"],
                           budget_channel=route)
                 return
@@ -1059,6 +1070,11 @@ class Journey:
         async with self.api.actor_locks[self.api.run, self.lead_id]:
             saved = self.api.store.state(self.api.run, self.lead_id)
             if saved:
+                if self.open_scenario:
+                    unstarted = saved["stage"] == "start" and not saved.get("open_scenario") and not saved.get("session_id")
+                    require(unstarted or saved.get("open_scenario") == self.open_scenario,
+                            "Existing journey belongs to another test")
+                    saved["open_scenario"] = self.open_scenario
                 self.s = self.ctx.state = saved
                 self.ctx.quote = Quote.model_validate(saved["quote"]) if saved.get("quote") else None
             self.s["dnc"] = sorted(set(self.s["dnc"]) | self.api.store.suppressed(self.api.run, self.lead_id))

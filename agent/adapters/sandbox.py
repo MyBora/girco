@@ -126,7 +126,27 @@ class Sandbox:
                     or len(parts) == 3 and parts[0] == "leads" and parts[2] == "timeline"
                     or len(parts) == 3 and parts[0] == "runs" and parts[2] in {"state", "audit"}, "Unknown GET")
             path_id(parts[1])
-        return await self._request("GET", path, params={k: v for k, v in params.items() if v is not None})
+        data = await self._request("GET", path, params={k: v for k, v in params.items() if v is not None})
+        if parts[0] == "leads" and len(parts) <= 2:
+            if len(parts) == 2:
+                require(data.get("id") == parts[1], "Lead response belongs to another lead")
+            rows = (data if isinstance(data, list) else data["data"]) if path == "leads" else [data]
+            partial = [row for row in rows if "permissions" not in row or "deal_stage" not in row]
+            if partial:
+                snapshot = await self.read("runs/" + path_id(self.run) + "/state")
+                self.verify_run(snapshot["run"])
+                by_id = {row["lead_id"]: row for row in snapshot["leads"]}
+                require(len(by_id) == len(snapshot["leads"]), "Ambiguous lead state")
+                for row in partial:
+                    state = by_id.get(row["id"])
+                    require(state and row.get("version") is not None and row["version"] == state.get("version"),
+                            "No matching current lead state")
+                    for field in ("deal_stage", "permissions"):
+                        require(field in state and (field not in row or row[field] == state[field]),
+                                "Conflicting or missing lead state")
+                        row[field] = state[field]
+                    row["partial_crm"] = True
+        return data
 
     async def write(self, action, body, ctx, intent, *, refresh, if_match=None):
         method, pattern = WRITES[action]

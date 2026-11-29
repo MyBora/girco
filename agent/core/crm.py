@@ -49,6 +49,8 @@ def handoff_reason(text):
 def card_patch(lead, record):
     changes = {}
     for field, value in record["fields"].items():
+        if lead.partial_crm and field not in lead.model_fields_set:
+            continue
         current = getattr(lead, field)
         if field == "deal_stage":
             if advance_stage(current, value):
@@ -62,7 +64,7 @@ def card_patch(lead, record):
     # Append only complete entries. The activity remains the full record on a full card.
     note = f'[{record["source"]}] {record["summary"]}'
     notes = lead.notes or ""
-    if note not in notes.splitlines():
+    if (not lead.partial_crm or "notes" in lead.model_fields_set) and note not in notes.splitlines():
         merged = (notes + "\n" if notes else "") + note
         if len(merged) <= 4000:
             changes["notes"] = merged

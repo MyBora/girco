@@ -12,8 +12,8 @@ from agent.adapters.llm import Perception
 from agent.adapters.mock_sandbox import MockSandbox
 from agent.adapters.sandbox import Sandbox, SandboxError
 from agent.config import ROOT, Settings
-from agent.core.compliance import OPEN_SCENARIOS, Blocked
-from agent.runtime.actor import Journey, bootstrap
+from agent.core.compliance import OPEN_SCENARIOS, Blocked, require
+from agent.runtime.actor import Journey, bootstrap, pages
 from agent.runtime.store import Store
 from agent.runtime.worker import Worker
 
@@ -45,7 +45,17 @@ async def execute(args, db):
                   db, transport=world.transport if world else None, expected_kind=expected_kind,
                   travel_pilot=args.travel_pilot)
     try:
-        run, leads, tickets, campaigns = await bootstrap(api)
+        scenario = None
+        current = None
+        if args.open_scenario:
+            current = api.verify_run(await api.read("runs/current"))
+            matches = [s for s in await pages(api, "scenarios")
+                       if s.get("id") == args.open_scenario and s.get("visibility") == "open"]
+            require(len(matches) == 1 and matches[0].get("lead_id") == args.lead,
+                    "Open scenario does not match the requested lead")
+            scenario = matches[0]
+        run, leads, tickets, campaigns = await bootstrap(api, expected_run=current,
+                                                         only_lead=args.lead if scenario else None)
         result = {"environment": api.environment, "run_id": api.run, "kind": run["kind"],
                   "clock": run["clock"]["now"], "leads": len(leads), "tiers": len(tickets),
                   "perception": cfg.model if use_model else "local"}
@@ -64,7 +74,8 @@ async def execute(args, db):
                 await worker.watch(report)
             result.update(await worker.sweep())
         else:
-            j = Journey(api, model, run, leads[args.lead or "lead_014"], tickets, campaigns, helper)
+            j = Journey(api, model, run, leads[args.lead or "lead_014"], tickets, campaigns, helper,
+                        open_scenario=scenario)
             s = await j.run()
             result.update(stage=s["stage"], reason=s.get("terminal"), voice_turns=s["turns"],
                           messages=s["touches"], quote_id=(s.get("quote") or {}).get("quote_id"), order_id=s.get("order_id"))
@@ -103,6 +114,8 @@ def main():
     mode.add_argument("--m2", action="store_true", help="Dispatch a sweep of eligible customers across all four ticket tiers.")
     parser.add_argument("--watch", action="store_true", help="Keep the M2 worker polling until interrupted.")
     parser.add_argument("--lead", help="Limit dispatch to one CRM lead (M1 defaults to lead_014).")
+    parser.add_argument("--open-scenario", choices=OPEN_SCENARIOS,
+                        help="Bind a single dev journey to a published test scenario for its matching --lead.")
     target = parser.add_mutually_exclusive_group()
     target.add_argument("--live-dev", action="store_true", help="Connect to an authorized dev run.")
     target.add_argument("--live-hidden", action="store_true", help="Connect to an authorized hidden run without dev helpers.")
@@ -113,6 +126,8 @@ def main():
     parser.add_argument("--evaluate", nargs="?", const="milestone", choices=("milestone", "all", *OPEN_SCENARIOS),
                         help="Score the milestone, one named open scenario, or all open scenarios in an authorized dev run.")
     args = parser.parse_args()
+    if args.open_scenario and not (args.live_dev and args.m1 and args.lead):
+        parser.error("--open-scenario requires --live-dev --m1 and --lead")
     if args.travel_pilot and (args.live_hidden or args.check):
         parser.error("--travel-pilot requires a mock or dev journey")
     if args.watch and (not args.m2 or args.evaluate):

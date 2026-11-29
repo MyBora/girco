@@ -2,6 +2,10 @@
 
 > 05 §7.2 biçiminde, her eval turundan sonra en üste eklenir. Kural ihlali düzeltmeleri önce gelir. Yarışma kuralları asla gevşetilmez.
 
+## 29 Kasım 2026 · Sitedeki on açık test
+
+Dev API'nin kısmi lead kartları için izin ve satış aşaması aynı run ve sürümdeki sunucu durumundan alındı. Tek bir açık senaryo ve ona bağlı lead ile çalıştırma seçeneği eklendi. İki test lead'i için persona bulunamadı ve görüşme başlamadı. Agent Testing Lab 2/10, politika uyumu %100, izinsiz temas 0 ve çift sipariş 0 gösterdi. [Senaryo sonuçları ve tekrar üretme bilgisi](../eval/rounds/hosted-open-lab-20261129/rapor.md)
+
 <!--
 ## vX.Y — <gerçek saat> / run saati <clock.now>
 - Ne:

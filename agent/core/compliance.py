@@ -31,9 +31,17 @@ class EligibilityChanged(Blocked):
     pass
 
 
-def check_budget(quote, lead, state=None):
+def budget_limit(lead, state=None):
     declared = (state or {}).get("budget_evidence")
-    if quote.final_price_usd > lead.budget_usd or (declared and quote.final_price_usd > Decimal(declared["amount"])):
+    limits = [lead.budget_usd] if lead.budget_usd is not None else []
+    if declared:
+        limits.append(Decimal(declared["amount"]))
+    return min(limits, default=None)
+
+
+def check_budget(quote, lead, state=None):
+    limit = budget_limit(lead, state)
+    if limit is not None and quote.final_price_usd > limit:
         raise OverBudget("Quote exceeds stated budget")
 
 
@@ -155,10 +163,10 @@ def authorize(action, body, ctx, *, replay_confirm=False):
                 raise EligibilityChanged("Eligibility notice no longer current")
         elif act == "community_option":
             price = Decimal(s["community_price"])
-            declared = (s.get("budget_evidence") or {}).get("amount", lead.budget_usd)
+            limit = budget_limit(lead, s)
             require(action == "message" and s.get("stage") == "budget_option"
                     and channel == s.get("budget_channel") and s.get("community_version") == ctx.version
-                    and 0 < price * s.get("quantity", 1) <= min(Decimal(declared), lead.budget_usd),
+                    and limit is not None and 0 < price * s.get("quantity", 1) <= limit,
                     "Alternative no longer available for this budget")
         elif act == "list_price":
             require(action == "turn" and s.get("catalog_version") == ctx.version and s.get("list_price"),

@@ -79,7 +79,8 @@ class Worker:
             priority = 0 if lid in pending else self.priority(lead, state, signal > seen)
             if priority is not None:
                 # Use the CRM's own tier/goal/budget only to break ties between new leads.
-                fit = priority == 2 and lead.interested_tier in prices and lead.budget_usd >= prices[lead.interested_tier]
+                fit = (priority == 2 and lead.interested_tier in prices and lead.budget_usd is not None
+                       and lead.budget_usd >= prices[lead.interested_tier])
                 goal = priority == 2 and bool((lead.details or {}).get("primary_goal"))
                 ready.append((priority, due, -int(fit), -int(goal), -lead.intent_score, lid, signal))
 

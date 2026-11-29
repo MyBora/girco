@@ -22,7 +22,8 @@ class Lead(BaseModel):
     lead_market: str | None = None
     student_verified: bool = False
     location: dict = Field(default_factory=dict)
-    budget_usd: Decimal
+    budget_usd: Decimal | None = None
+    partial_crm: bool = False
     intent_score: float = 0
     details: dict | None = None
     notes: str | None = None

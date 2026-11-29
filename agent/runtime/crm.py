@@ -35,6 +35,8 @@ async def publish(api, ctx, lead_id):
                 if exc.status != 412 or attempt == 2:
                     raise
             else:
+                if "permissions" not in updated or "deal_stage" not in updated:
+                    updated = await api.read(route)
                 ctx.lead = Lead.model_validate(updated)
                 break
         api.store.profiles(api.run, [ctx.lead])
