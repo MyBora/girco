@@ -7,6 +7,9 @@ from agent.core.models import Quote
 from agent.core.offers import TICKET_NAMES
 
 
+MATCHING_BENEFITS = {"pass_founder": "Founder Sessions", "pass_investor": "Investor Lounge"}
+
+
 @cache
 def templates(language: str):
     return yaml.safe_load((ROOT / "agent/llm/templates" / (language + ".yaml")).read_text(encoding="utf8"))
@@ -23,7 +26,7 @@ def offer_channel(state):
     return "email" if state.get("wa") else state.get("offer_channel", "whatsapp")
 
 
-def journey_message(act, state, quote=None, *, agenda=()):
+def journey_message(act, state, quote=None, *, agenda=(), business_version=None):
     version = state.get("copy_version", 1)
     language = state["language"]
     discussed = state.get("discussed", ())
@@ -32,6 +35,10 @@ def journey_message(act, state, quote=None, *, agenda=()):
         catalog = templates("en" if language.startswith("en") else "tr")
         if act == "open":
             return catalog["market_open"].get(state.get("lead_market"), text)
+        if (version >= 4 and act == "matching" and business_version is not None
+                and state.get("catalog_version") == business_version
+                and MATCHING_BENEFITS.get(state.get("tier")) in state.get("ticket_includes", ())):
+            return catalog["matching_value"][state["tier"]] + " " + text
         trial = state.get("travel_trial", {})
         if act == "travel" and trial.get("arm") == "example" and trial["turn"] == state["turns"] + 1:
             return catalog["travel_budget_example"]

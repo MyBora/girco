@@ -17,6 +17,18 @@ def explicit_yes(text):
     return normalize(text) in ACCEPT
 
 
+def asks_for_time(text):
+    """A stand-alone request for time leaves the current offer unanswered."""
+    reply = normalize(text).replace("’", "'")
+    return bool(re.fullmatch(
+        r"(?:(?:önce|biraz|bir) )?(?:düşüneyim|düşüneceğim|düşünmek istiyorum|düşünmem (?:lazım|gerekiyor)|"
+        r"(?:ortağımla|ekibimle) (?:görüşmem|konuşmam) (?:lazım|gerekiyor)|"
+        r"(?:ortağıma|ekibime) danış(?:ayım|mam (?:gerek|gerekiyor|lazım)))"
+        r"|(?:(?:let me|i'll|i (?:need|want) to) (?:think (?:about it|it over)|"
+        r"(?:discuss (?:it|this) with|(?:speak|talk) to|check with) my (?:partner|team))"
+        r"|i need (?:some )?time to (?:think|decide))(?: first)?", reply))
+
+
 def asks_for_email(text):
     t = normalize(text)
     if opt_out(text, "whatsapp") in {"email", "all"}:

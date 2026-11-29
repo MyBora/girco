@@ -5,7 +5,7 @@ from datetime import datetime, timedelta, timezone
 from pydantic import ValidationError
 
 from agent.adapters.sandbox import SandboxError
-from agent.core.acceptance import asks_for_email, asks_for_whatsapp, explicit_yes, opt_out, whatsapp_only
+from agent.core.acceptance import asks_for_email, asks_for_time, asks_for_whatsapp, explicit_yes, opt_out, whatsapp_only
 from agent.core.channels import closing_prompt, journey_message, offer_channel
 from agent.core.compliance import (Blocked, Context, EligibilityChanged, OverBudget, SupersededAnswer,
                                    TicketPreferenceChanged, can_start_journey, channel_allowed, check_budget, eligibility_state,
@@ -69,9 +69,13 @@ class Journey:
         self.campaigns, self.tickets = campaigns, tickets
         self.wait_seconds = wait_seconds
         self.lead_id = lead.id
-        s = api.store.state(api.run, lead.id) or dict(stage="start", turns=0, touches=0, dnc=[],
+        s = api.store.state(api.run, lead.id)
+        if not s:
+            ticket = next((row for row in tickets if row["id"] == lead.interested_tier), {})
+            s = dict(stage="start", turns=0, touches=0, dnc=[],
                 language=lead.preferred_language, tier=lead.interested_tier, round=0, threads={}, observed=[],
-                known=lead.details or {}, lead_market=lead.lead_market, copy_version=3,
+                known=lead.details or {}, lead_market=lead.lead_market, copy_version=4,
+                ticket_includes=ticket.get("includes") or [], catalog_version=run["business_version"],
                 travel_pilot=api.travel_pilot and run["kind"] == "dev")
         self.ctx = Context(lead, run["kind"], datetime.fromisoformat(run["clock"]["now"]),
                            run["business_version"], s, Quote.model_validate(s["quote"]) if s.get("quote") else None,
@@ -91,9 +95,14 @@ class Journey:
         fields["next_action"] = next_action
         if sequence is None:
             sequence = max((e.get("sequence", 0) for e in self.history()), default=0)
+        baseline = {name: getattr(self.ctx.lead, name) for name in fields}
+        # A delivery and its reply can queue two CRM records against the same card snapshot.
+        for pending in self.api.store.pending_crm(self.api.run, self.lead_id):
+            if pending["baseline"].get("next_action") == baseline["next_action"]:
+                baseline["next_action"] = pending["fields"]["next_action"]
         record = dict(source=source, type=kind, summary=" ".join(summary.split())[:4000],
                       at=self.ctx.now.isoformat(), sequence=sequence, fields=fields,
-                      baseline={name: getattr(self.ctx.lead, name) for name in fields})
+                      baseline=baseline)
         if kind == "follow_up_task":
             record["due_at"] = (self.ctx.now + timedelta(days=1)).isoformat()
         return record
@@ -232,6 +241,9 @@ class Journey:
                 self.save("end_voice", after_voice="stopped", disposition="not_interested",
                           dnc=sorted(set(s["dnc"]) | ({suppression} if suppression else set())), terminal="voice declined")
                 break
+            if asks_for_time(turn["text"]):
+                self.save("end_voice", after_voice="stopped", disposition="completed", terminal="customer considering")
+                break
             quantity = requested_quantity(turn["text"])
             if quantity is not None:
                 if not 1 <= quantity <= 10:
@@ -277,7 +289,7 @@ class Journey:
                     s["travel_trial"] = {"turn": turn_no, "arm": arm, "phase": phase}
             try:
                 async with asyncio.timeout(20):
-                    text = journey_message(act, s, agenda=self.ctx.agenda)
+                    text = journey_message(act, s, agenda=self.ctx.agenda, business_version=self.ctx.version)
                     result = await self.write("turn", {"text": text}, str(s["turns"] + 1))
             except TimeoutError:
                 self.save("stopped", terminal="voice turn timed out; inspect transcript")
@@ -294,6 +306,8 @@ class Journey:
             record = None
             if "all" not in s["dnc"]:
                 next_action = "Otomatik takip kapalı"
+                if s.get("terminal") == "customer considering":
+                    next_action = "Müşteri süre istedi, otomatik takip planlanmadı"
                 if s.get("handoff"):
                     next_action = "Human handoff: " + s["handoff"]
                 elif stage == "quote":
@@ -482,6 +496,17 @@ class Journey:
         key = "email" if channel == "email" else "wa_offer"
         self.save("accept", asked_quote=self.ctx.quote.quote_id, reconfirmed=act == "clarify", **{key: prompt})
 
+    def waits_for_decision(self, msg):
+        if not asks_for_time(msg["text"]):
+            return False
+        source = path_id(msg["message_id"])
+        if self.s.get("decision_wait_id") != source:
+            record = self.record("wait-" + source, "touchpoint", f'Müşteri karar için süre istedi: {msg["text"][:800]}',
+                                 "Müşterinin kararını bekle")
+            self.save(self.s["stage"], record=record, decision_wait_id=source, accepted_label=False,
+                      accept_quote=None, evidence="")
+        return True
+
     async def messaging(self):
         s = self.s
         if s["stage"] == "whatsapp":
@@ -493,6 +518,8 @@ class Journey:
                     self.save("stopped", terminal=s.get("terminal") or "WhatsApp suppressed")
                 return
             _, msg = reply
+            if self.waits_for_decision(msg):
+                return
             obs = await self.perception.observe(msg["text"], "whatsapp", s["language"], "follow")
             if obs.language != "mixed":
                 s["language"] = obs.language
@@ -523,6 +550,8 @@ class Journey:
                 return
             event, msg = reply
             if not current_customer_answer(self.history(), msg["message_id"], prompt):
+                return
+            if self.waits_for_decision(msg):
                 return
             obs = await self.perception.observe(msg["text"], channel, s["language"], "confirm_order")
             if obs.language != "mixed":

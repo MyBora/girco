@@ -7,7 +7,7 @@ from typing import Literal
 import httpx
 from pydantic import BaseModel, ConfigDict, ValidationError
 
-from agent.core.acceptance import asks_for_email, asks_for_whatsapp, explicit_yes, normalize, opt_out
+from agent.core.acceptance import asks_for_email, asks_for_time, asks_for_whatsapp, explicit_yes, normalize, opt_out
 from agent.core.idempotency import key
 from agent.runtime.limiter import AdaptiveLimiter
 
@@ -44,7 +44,9 @@ def local(text, channel, language):
         intent = "program"
     elif any(p in t for p in ("uçak", "uçuş", "otel", "travel", "flight", "hotel")):
         intent = "travel"
-    elif any(p in t for p in ("yatırımcı", "guarantee", "investor meeting")):
+    elif (re.search(r"\b(?:matchmaking|eşleş(?:me|tir)\w*)\b", t)
+          or (re.search(r"\b(?:yatırımcı\w*|investors?)\b", t)
+              and re.search(r"\b(?:görüş\w*|tanış\w*|buluş\w*|meet(?:ing)?s?|matching|introductions?)\b", t))):
         intent = "matching"
     elif any(p in t for p in ("teklifini istiyorum", "teklif istiyorum", "teklif alabilir", "send a quote", "like a quote")):
         intent = "offer_requested"
@@ -91,7 +93,7 @@ class Perception:
         if channel in {"whatsapp", "email"} and last_act in {"offer", "clarify"}:
             last_act = "confirm_order"
         reply = normalize(text)
-        if reply in {"merhaba", "selam", "buyurun", "merhaba, buyurun", "hello", "hi"}:
+        if reply in {"merhaba", "selam", "buyurun", "merhaba, buyurun", "hello", "hi"} or asks_for_time(text):
             return base
         if reply in SHORT_YES and not (last_act == "confirm_order" and explicit_yes(text)):
             base.intent = "unclear"

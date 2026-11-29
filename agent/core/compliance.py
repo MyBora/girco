@@ -148,7 +148,7 @@ def authorize(action, body, ctx, *, replay_confirm=False):
             require(act in {"open", "travel", "matching", "fit", "follow", "offer", "clarify", "program"}, "Unknown template")
         if act == "program":
             require(s.get("program_channel") == channel and s.get("program_source"), "Missing program request")
-        require(body["text"] == journey_message(act, s, ctx.quote, agenda=ctx.agenda),
+        require(body["text"] == journey_message(act, s, ctx.quote, agenda=ctx.agenda, business_version=ctx.version),
                 "Unverified outgoing text")
         if act in {"offer", "clarify"}:
             require(ctx.quote and ctx.quote.lead_id == lead.id and ctx.quote.valid(ctx.now, ctx.version), "Stale price")

@@ -13,6 +13,10 @@
 - Karar: korundu / geri alındı
 -->
 
+## 29 Kasım 2026 · Track A kararları
+
+Kurumsal satın alma koşulları ekibe devrediliyor, süre isteyen müşterinin mevcut yazılı teklifi açık kalıyor ve eşleştirme sorusunda biletin doğrulanmış bir faydası açıklanıyor. Teklif teslimi ve müşteri yanıtı birlikte geldiğinde CRM kartının sonraki adımı son gözleme göre güncelleniyor. [Yerel doğrulama](../eval/rounds/track-a-decisions-local/rapor.md)
+
 ## 29 Kasım 2026 · Sunum ve ekip için CRM görünümü
 
 Sunumda doğrulanan satıştan örnek görüşmeye ve kaynak müşteri kaydına geçilebiliyor. Ekip görünümünde sayaçlar iş listesini filtreliyor. Seyahat deneyi, sonuçları ve tamamlanan çift sayısını aynı tabloda gösteriyor. [Tasarım kararları ve kaynakları](crm-tasarimi.md#sunum-ve-ekip-görünümü-için-alınan-kararlar)

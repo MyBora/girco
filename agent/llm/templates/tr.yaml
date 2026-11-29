@@ -48,3 +48,6 @@ investor:
   investor_requested_here: "Investor Pass başvurunuzu ilettim. Organizatör melek yatırımcı, VC veya LP profilini inceliyor."
   investor_rejected: "Organizatör Investor Pass uygunluk başvurunuzu reddetti. Bu bilet için sipariş açılmadı."
 travel_budget_example: "Uçak, otel ve vize masrafları bilete dahil değil. Örneğin, otel rezervasyonu için ayrıca bütçe ayırmanız gerekir. Etkinlik yine de ilginizi çekiyor mu?"
+matching_value:
+  pass_founder: "Founder Pass ile kurucu oturumlarına katılabilirsiniz."
+  pass_investor: "Investor Pass ile Investor Lounge’a erişebilirsiniz."

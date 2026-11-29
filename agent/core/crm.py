@@ -15,6 +15,18 @@ def advance_stage(current, requested):
 
 def handoff_reason(text):
     text = normalize(text).replace("’", "'")
+    for clause in re.split(r"[.!;]|\b(?:but|ama|ancak)\b", text):
+        if re.search(r"\b(?:no|not|never|don't|without)\b|n't\b|istemiyorum|gerekmiyor|gerek yok|istemiyoruz", clause):
+            continue
+        terms = (r"\b(?:özel fatura|kurumsal fatura|şirket(?:imiz)? adına (?:özel )?fatura|"
+                 r"satın alma (?:emri|siparişi)|kurumsal sözleşme|özel grup (?:anlaşması|indirimi)|"
+                 r"purchase order|corporate (?:invoice|contract)|custom (?:invoice|contract|group discount)|"
+                 r"invoice (?:for|to) (?:our|my) company|pay (?:by|with) (?:a )?po|"
+                 r"(?:need|require|accept|issue|use) (?:a |our )?po|po ile ödeme)\b")
+        if re.search(terms, clause) and re.search(
+                r"\?|istiyor|gerek|lazım|talep|düzenle|kesebilir|çalışıyor|kabul ed|"
+                r"\b(?:can|could|need|require|request|accept|issue|send|please|must)\b", clause):
+            return "Kurumsal satın alma veya özel fatura talebini ekip değerlendirsin"
     if any(phrase in text for phrase in ("istemiyorum", "don't", "do not", "do not want", "never mind")):
         return None
     if re.search(r"(?:insanla|temsilci(?:si)?(?:yle| ile))\s+(?:konuşmak|görüşmek)|temsilciye bağla|"
